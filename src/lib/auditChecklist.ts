@@ -130,39 +130,6 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     ],
   },
   {
-    key: "health",
-    title: "Run Account Health Analysis",
-    sections: [
-      {
-        items: [
-          { key: "health_score", type: "number", label: "Health score", percent: true },
-          { key: "health_status", type: "select", label: "Health status", options: ["Cluttered"] },
-          { key: "open_properties", type: "number", label: "Open properties" },
-          { key: "open_triggers", type: "number", label: "Open triggers" },
-          { key: "open_tasks", type: "number", label: "Open tasks" },
-          { key: "cleanup_count", type: "number", label: "Things to clean up" },
-        ],
-      },
-    ],
-  },
-  {
-    key: "views",
-    title: "Views",
-    sections: [
-      {
-        items: [
-          { key: "view_properties", type: "textarea", label: "Properties view" },
-          { key: "view_tasks", type: "textarea", label: "Tasks view" },
-          { key: "view_triggers", type: "textarea", label: "Triggers view" },
-          { key: "view_submissions", type: "textarea", label: "Submissions view" },
-          { key: "view_dates", type: "textarea", label: "Dates view" },
-          { key: "view_contacts", type: "textarea", label: "Contacts view" },
-          { key: "view_reports", type: "textarea", label: "Reports view" },
-        ],
-      },
-    ],
-  },
-  {
     key: "integrations",
     title: "Integrations",
     sections: [
@@ -263,6 +230,22 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report:
               "Enable intake form stage validation so important contract details aren't missed, and so your form triggers and conditions work as intended.",
           },
+        ],
+      },
+    ],
+  },
+  {
+    key: "health",
+    title: "Run Account Health Analysis",
+    sections: [
+      {
+        items: [
+          { key: "health_score", type: "number", label: "Health score", percent: true },
+          { key: "health_status", type: "select", label: "Health status", options: ["Cluttered"] },
+          { key: "open_properties", type: "number", label: "Open properties" },
+          { key: "open_triggers", type: "number", label: "Open triggers" },
+          { key: "open_tasks", type: "number", label: "Open tasks" },
+          { key: "cleanup_count", type: "number", label: "Things to clean up" },
         ],
       },
     ],
@@ -546,6 +529,23 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           ...templateBasics("text", "text", "text templates that go to the correct contact roles"),
           mergeCleanup("text", "text"),
           { key: "text_other", type: "textarea", label: "Other text template suggestions" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "views",
+    title: "Views",
+    sections: [
+      {
+        items: [
+          { key: "view_properties", type: "textarea", label: "Properties view" },
+          { key: "view_tasks", type: "textarea", label: "Tasks view" },
+          { key: "view_triggers", type: "textarea", label: "Triggers view" },
+          { key: "view_submissions", type: "textarea", label: "Submissions view" },
+          { key: "view_dates", type: "textarea", label: "Dates view" },
+          { key: "view_contacts", type: "textarea", label: "Contacts view" },
+          { key: "view_reports", type: "textarea", label: "Reports view" },
         ],
       },
     ],
