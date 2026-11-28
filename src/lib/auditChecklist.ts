@@ -44,6 +44,11 @@ const MERGE_FORMATS = [
 
 const PLANS = ["Lite ($9)", "Plus ($49)", "Premium ($69)", "Premium+ ($99)", "Grow ($99)", "Pro ($199)", "Scale ($399)"];
 
+// For field sections that hold fields from all over (Critical Details,
+// Contract Dates, due days).
+const SPREAD_FIELDS =
+  "Move these fields into the appropriate field sections (or create sections for them), so they only appear when they're needed and we don't need to overbuild intake form triggers. Instead of triggering individual fields, we'll trigger entire field sections, which avoids long processing times when the intake form is submitted.";
+
 const CATEGORY_TIP =
   "Start each category name with 00, 01, 02, 03 and so on, so the categories appear in the order you want them.";
 
@@ -101,6 +106,12 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         items: [
           { key: "current_plan", type: "select", label: "Current plan", options: PLANS },
           { key: "recommended_plan", type: "select", label: "Recommended plan", options: PLANS },
+          {
+            key: "plan_reason",
+            type: "textarea",
+            label: "Why recommended",
+            placeholder: "Why you're recommending this plan",
+          },
         ],
       },
       {
@@ -277,10 +288,60 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report:
               "Archive the commission fields you don't need, and move the ones you do into the appropriate groups (for example, Commission and Referral).",
           },
+          {
+            key: "no_listing_group",
+            type: "check",
+            label: "No Listing Details field group",
+            report:
+              "Put your listing management fields into their own Listing Details field group, so that service stays clean and separate. This is only needed if you offer listing management.",
+          },
+          {
+            key: "no_archived_group",
+            type: "check",
+            label: "No Archived field group",
+            report:
+              "Create a field group called Archived Fields, with an Archived field section, and move the fields you don't use into it. This cleans up your active field groups, so only the fields you actually use are there and your main views aren't cluttered.",
+          },
         ],
       },
       {
-        title: "Transaction Fields",
+        title: "Field Sections",
+        items: [
+          {
+            key: "critical_details_section",
+            type: "check",
+            label: "Critical Details section",
+            report: `We can set default priorities for these details, so they show in the health bar under Fields. ${SPREAD_FIELDS}`,
+          },
+          {
+            key: "contract_dates_section",
+            type: "check",
+            label: "Contract Dates section",
+            report: `You can see an isolated list of dates with the Timeline button in a transaction, and create snapshots in the Upcoming Dates pipeline to see those dates across multiple transactions. ${SPREAD_FIELDS}`,
+          },
+          {
+            key: "due_days_section",
+            type: "check",
+            label: "Calculated due days section",
+            report: `It's best to keep due days in the appropriate field sections, for better control of what comes into the transaction after the intake form is submitted. They should sit at the bottom of those sections, which also helps the field order match your contract and keeps like fields together, instead of jumping around during intake to find ungrouped fields. ${SPREAD_FIELDS}`,
+          },
+          {
+            key: "missing_conditional_sections",
+            type: "check",
+            label: "Missing conditional sections",
+            report:
+              "Splitting larger field sections, and grouping their fields by condition into their own sections, saves time building triggers: we trigger the section instead of each field. It also cuts intake processing time, so intake is much quicker. Add field sections to the appropriate field group, move those fields into them, then reorder them to match your contract.",
+          },
+          {
+            key: "hidden_field_sections",
+            type: "check",
+            label: "Hidden field sections",
+            report: "Move these sections to the Archived field group, since they're unused. It helps cut down the clutter.",
+          },
+        ],
+      },
+      {
+        title: "Fields",
         items: [
           {
             key: "tx_fields_multiple_groups",
@@ -291,8 +352,8 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           {
             key: "hidden_fields_unarchived",
             type: "check",
-            label: "Hidden field sections and fields unarchived",
-            report: "Move hidden fields and field sections into an Archived field group or section.",
+            label: "Hidden fields unarchived",
+            report: "Move hidden fields into an Archived field section.",
           },
           {
             key: "year_built_field",
@@ -300,6 +361,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             label: "Year built field",
             report:
               "If lead-based paint is the only reason you enter the year built, replace it with a Lead-Based Paint Yes/No choice field. It saves time entering data you don't need.",
+          },
+          {
+            key: "no_days_fields",
+            type: "check",
+            label: "No days fields",
+            report:
+              "Create days fields for all of the due dates that are calculated by a number of days. This can be a blank line in your contract for a number of days (for example, the inspection period can be X days after the contract date). You can also use them internally when the number isn't on the contract (for example, scheduling the final walkthrough 3 days before the closing date). Then a date template can calculate those dates for you, instead of you counting and entering them by hand on every transaction.",
           },
           {
             key: "days_fields_not_bottom",
