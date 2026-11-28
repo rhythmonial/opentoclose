@@ -49,6 +49,88 @@ const PLANS = ["Lite ($9)", "Plus ($49)", "Premium ($69)", "Premium+ ($99)", "Gr
 const SPREAD_FIELDS =
   "Move these fields into the appropriate field sections (or create sections for them), so they only appear when they're needed and we don't need to overbuild intake form triggers. Instead of triggering individual fields, we'll trigger entire field sections, which avoids long processing times when the intake form is submitted.";
 
+// The checks for one intake form (keys prefixed with its side).
+function intakeFormItems(side: string): ChecklistItem[] {
+  const items: [string, string, string][] = [
+    [
+      "all_fields",
+      "All fields showing or required",
+      "Show and require only the contract and intake fields, to save time filling out the form.",
+    ],
+    [
+      "approval_required",
+      "Multiple required Intake Approval fields",
+      "Require these fields on the intake form instead, to avoid the extra clicks when they're entered from the approval window. A field that's required on the intake form isn't required again in the approval process.",
+    ],
+    [
+      "documents_on",
+      "Documents on",
+      "Turn Documents off and add an internal instruction that says \"Add Contract to Documents tab\", so documents are uploaded from the transaction itself. It's best to add them there, because their file roles are already assigned.",
+    ],
+    [
+      "contacts_on",
+      "Contacts on",
+      "Turn Contacts off and add an internal instruction that says \"Add Contacts to Contacts tab\", so contacts are added from the transaction itself (at least for escrow, title, attorney, co-op agent or any other company). The intake form can't add company details, only contact information.",
+    ],
+    [
+      "no_conditions",
+      "No form conditions",
+      "Add form conditions, so the form is smaller and only shows the fields that actually need to be entered, instead of every possible field.",
+    ],
+    [
+      "no_triggers",
+      "No form triggers",
+      "Add form triggers to add the field sections and fields each transaction needs, instead of defaulting all fields, even ones that don't apply. Triggers can also add the templates the transaction needs, so you don't have to add them one by one from the transaction.",
+    ],
+    [
+      "trigger_details",
+      "Missing trigger details",
+      "Add details to every trigger summarizing what it does, so you can find triggers quickly from Sort Triggers.",
+    ],
+    [
+      "no_date_template",
+      "No date template",
+      "Add a date template trigger at the top of your triggers to calculate dates automatically, instead of adding them by hand each time. It saves time and improves accuracy, since we can set holiday rules instead of relying on manual counting.",
+    ],
+    [
+      "scattered_executions",
+      "Scattered executions",
+      "Reorder your triggers so Form Submitted triggers come first and Form Approved triggers come last. It helps processing speed.",
+    ],
+    [
+      "by_trigger_type",
+      "Organized by trigger type",
+      "Group your triggers by their condition instead of their type, so you can find them quicker when troubleshooting.",
+    ],
+    [
+      "task_doc_separate",
+      "Task & doc templates separated",
+      "Put task and document template triggers for the same condition into one trigger. Separate triggers slow processing, since the system has to read the same condition more than once.",
+    ],
+    [
+      "template_order",
+      "Unnatural template order",
+      "If you'd like your document templates in a specific order in the transaction, order their triggers in reverse, from last to first.",
+    ],
+    [
+      "no_internal_instructions",
+      "No internal instructions",
+      "Good internal instructions are the steps to approving the transaction: for example, updating defaults and settings, adding contacts and documents, verifying date calculations and field triggers, and confirming task and document triggers.",
+    ],
+    [
+      "holiday_settings_na",
+      "Date/skip holiday settings are N/A",
+      "Set defaults for the date and skip holiday settings, so you don't have to set them in the approval process. Tasks and calculated due dates with their own calculation settings keep them, so this only affects the ones without their own timeframe.",
+    ],
+    [
+      "layout_field_order",
+      "Layout matches field order",
+      "You can rearrange the intake form layout into the order things appear in your contract, for a smoother intake process.",
+    ],
+  ];
+  return items.map(([key, label, report]) => ({ key: `${side}_intake_${key}`, type: "check", label, report }));
+}
+
 const CATEGORY_TIP =
   "Start each category name with 00, 01, 02, 03 and so on, so the categories appear in the order you want them.";
 
@@ -531,6 +613,39 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           { key: "text_other", type: "textarea", label: "Other text template suggestions" },
         ],
       },
+    ],
+  },
+  {
+    key: "intake",
+    title: "Intake Form",
+    sections: [
+      {
+        title: "Templates",
+        items: [
+          {
+            key: "intake_one_bs_form",
+            type: "check",
+            label: "One B/S transaction form",
+            report:
+              "Clone your intake form and split it into separate buyer and seller intake forms, so each can trigger the right templates. It's possible to make one form work, but every trigger would need a client type condition and you'd need twice as many triggers, which can slow down intake form processing.",
+          },
+          {
+            key: "intake_multiple_listing",
+            type: "check",
+            label: "Multiple listing templates",
+            report:
+              "Merge your listing intake forms into one, and add a choice field with the different types, so each type only shows the fields it needs.",
+          },
+          {
+            key: "intake_multiple_transaction",
+            type: "check",
+            label: "Multiple transaction templates",
+            report:
+              "Merge your transaction intake forms, and add choice fields with the different types, so each type only shows the fields it needs. For example, commercial and mobile home intake forms can be merged, since many of their fields are similar.",
+          },
+        ],
+      },
+      { title: "Buyer Intake Form", items: intakeFormItems("buyer") },
     ],
   },
   {
