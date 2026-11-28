@@ -308,6 +308,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Field Sections",
         items: [
           {
+            key: "unnatural_section_order",
+            type: "check",
+            label: "Unnatural order",
+            report:
+              "You can use the intake form layout to change how field sections appear in the intake form, but it's best to order your field sections in the order they happen in the transaction. For example, loan details may be at the top of the contract but don't actually happen until later in the transaction. Place each field section where it belongs in the field editor, then rearrange the layout in the intake form. It makes both intake and the transaction process much smoother.",
+          },
+          {
             key: "critical_details_section",
             type: "check",
             label: "Critical Details section",
@@ -381,6 +388,20 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             label: "Text areas not below due days or at the bottom",
             report:
               "Move text area fields to the bottom of their field sections, below the due days. They're larger boxes and leave an unnecessary gap in your field sections.",
+          },
+          {
+            key: "contact_detail_fields",
+            type: "check",
+            label: "Contact details as fields",
+            report:
+              "Instead of adding contact details as fields, it's best to add an intake form internal instruction reminding you to add the contact. It avoids entering the same information twice. For example, an HOA Yes/No field can add the internal instruction \"Add HOA Company to Contacts\", where you can pick from your stored HOA companies and their contact info, instead of a field that's defaulted or conditionally appears for you to type the HOA company's name. The same goes for contacts like Home Warranty, Title and Escrow.",
+          },
+          {
+            key: "yes_no_not_status",
+            type: "check",
+            label: "Yes/No fields instead of status",
+            report:
+              "Choice fields for Yes/No answers can become status fields, to save space and keep progress in one field. For example, an Appraisal Yes/No field can become Appraisal with Need (for yes) and N/A (for no), then take your other appraisal Yes/No fields as options, like Requested, Ordered, Scheduled, Complete, Appraised and Under Value. Review your Yes/No fields to see where merging them makes sense.",
           },
         ],
       },
