@@ -646,6 +646,8 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         ],
       },
       { title: "Buyer Intake Form", items: intakeFormItems("buyer") },
+      { title: "Seller Intake Form", items: intakeFormItems("seller") },
+      { title: "Listing Intake Form", items: intakeFormItems("listing") },
     ],
   },
   {
