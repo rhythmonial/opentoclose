@@ -60,6 +60,16 @@ export function ReportForm({
     edits.current += 1;
     setStatus("changed");
   };
+  // Clears every answer to start the checklist over (and un-completes it).
+  function refreshForm() {
+    if (!window.confirm("Clear every answer on this checklist and start fresh? This can't be undone.")) return;
+    const next = { ...latest.current, checklist: {} };
+    latest.current = next;
+    setReport(next);
+    edits.current += 1;
+    setComplete(false);
+    void save(false);
+  }
   // Saves on its own a moment after the last change.
   useEffect(() => {
     if (status !== "changed") return;
@@ -103,6 +113,13 @@ export function ReportForm({
                       ? "Couldn't save"
                       : ""}
             </span>
+            <button
+              type="button"
+              onClick={refreshForm}
+              className="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/5"
+            >
+              Refresh Form
+            </button>
             <label className="flex items-center gap-1.5 text-sm text-ink">
               <input
                 type="checkbox"
