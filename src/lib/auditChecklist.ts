@@ -655,14 +655,167 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     title: "Views",
     sections: [
       {
+        title: "Properties View",
         items: [
-          { key: "view_properties", type: "textarea", label: "Properties view" },
-          { key: "view_tasks", type: "textarea", label: "Tasks view" },
-          { key: "view_triggers", type: "textarea", label: "Triggers view" },
-          { key: "view_submissions", type: "textarea", label: "Submissions view" },
-          { key: "view_dates", type: "textarea", label: "Dates view" },
-          { key: "view_contacts", type: "textarea", label: "Contacts view" },
-          { key: "view_reports", type: "textarea", label: "Reports view" },
+          {
+            key: "view_no_pending_table",
+            type: "check",
+            label: "No Pending table",
+            report:
+              'Create a table called "Transactions/Pending" with important details like deadlines and agent info, to review your transactions in one place. Ideally, you\'ll use it for day-to-day transaction coordination instead of going into each transaction, since the health bar and all the transaction details can be opened from this view.',
+          },
+          {
+            key: "view_no_listings_table",
+            type: "check",
+            label: "No Listings table",
+            report:
+              'Create a table called "Listings" with important details like deadlines and agent and seller info, to review your listings in one place. Ideally, you\'ll use it for day-to-day transaction coordination instead of going into each listing, since the health bar and all the listing details can be opened from this view.',
+          },
+          {
+            key: "view_no_closed_table",
+            type: "check",
+            label: "No Closed table",
+            report:
+              'Create a table called "Closed" with important details like the contract and closing dates and agent info, to keep your closed transactions in one place, away from your pending ones.',
+          },
+          {
+            key: "view_no_terminated_table",
+            type: "check",
+            label: "No Terminated table",
+            report:
+              'Create a table called "Terminated/Cancelled" with important details like the contract date, termination date and reason, and agent info, to review your terminated transactions in one place, away from your pending and closed ones.',
+          },
+          {
+            key: "view_tables_no_segments",
+            type: "check",
+            label: "Tables without segments",
+            report:
+              "Create table segments. Tables are great for the important details you want easy access to, and segments let you dig deeper into those properties. For example, your Transactions/Pending table may show deadlines and agent info, and segments can filter for specific agents, reporting data, inspection dates and details, commission breakdowns and more.",
+          },
+          {
+            key: "view_properties",
+            type: "textarea",
+            label: "Other recommendations",
+          },
+        ],
+      },
+      {
+        title: "Tasks View",
+        items: [
+          {
+            key: "view_tasks_no_snapshots",
+            type: "check",
+            label: "No snapshots",
+            report:
+              'Add a snapshot called "Tasks Due" to see all of the tasks due in the next 3 days.',
+          },
+          {
+            key: "view_tasks_no_pending",
+            type: "check",
+            label: "No Pending snapshot",
+            report:
+              'Add a snapshot called "Pending Tasks" to see all of the transaction tasks due in the next week.',
+          },
+          {
+            key: "view_tasks_no_listings",
+            type: "check",
+            label: "No Listings snapshot",
+            report:
+              'Add a snapshot called "Listing Tasks" to see all of the listing tasks due in the next week.',
+          },
+          {
+            key: "view_tasks_no_critical",
+            type: "check",
+            label: "No Critical snapshot",
+            report:
+              'Add a snapshot called "Critical Tasks" to see all of the tasks marked critical in one place, to complete first thing in the morning.',
+          },
+          {
+            key: "view_tasks",
+            type: "textarea",
+            label: "Other recommendations",
+          },
+        ],
+      },
+      {
+        title: "Triggers View",
+        items: [
+          {
+            key: "view_triggers_no_snapshots",
+            type: "check",
+            label: "No snapshots",
+            report:
+              'Add a snapshot called "Triggers Due" to see all of the triggers due in the next 3 days.',
+          },
+          {
+            key: "view_triggers_no_errors",
+            type: "check",
+            label: "No Triggers with Errors snapshot",
+            report:
+              'Add a snapshot called "Triggers with Error(s)" to make sure no triggers get stuck and go unsent.',
+          },
+          {
+            key: "view_triggers",
+            type: "textarea",
+            label: "Other recommendations",
+          },
+        ],
+      },
+      {
+        title: "Submissions View",
+        items: [
+          {
+            key: "view_submissions_no_snapshots",
+            type: "check",
+            label: "No snapshots",
+            report:
+              'Create a snapshot called "Intake Submissions" to see all of your submissions in one place.',
+          },
+          {
+            key: "view_submissions",
+            type: "textarea",
+            label: "Other recommendations",
+          },
+        ],
+      },
+      {
+        title: "Dates View",
+        items: [
+          {
+            key: "view_dates_no_snapshots",
+            type: "check",
+            label: "No snapshots",
+            report:
+              'Create a snapshot called "Upcoming Dates" to see the upcoming deadlines for all of your transactions in one place.',
+          },
+          {
+            key: "view_dates",
+            type: "textarea",
+            label: "Other recommendations",
+          },
+        ],
+      },
+      {
+        title: "Contacts View",
+        items: [
+          {
+            key: "view_contacts_no_snapshots",
+            type: "check",
+            label: "No snapshots",
+            report:
+              'Create a snapshot called "All Contacts" to see and search all of your contacts.',
+          },
+          {
+            key: "view_contacts",
+            type: "textarea",
+            label: "Other recommendations",
+          },
+        ],
+      },
+      {
+        title: "Reports View",
+        items: [
+          { key: "view_reports", type: "textarea", label: "Recommendations" },
         ],
       },
     ],
