@@ -428,11 +428,25 @@ function itemOutputAs(item: ChecklistItem, v: ChecklistValues): Output | null {
 
 function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
   const pairOf = new Map(REPORT_PAIRS.flatMap(([a, b]) => [[a, b] as const]));
-  // A to-do's heading: an empty box to tick, then its title.
-  const todoTitle = (label: string, todo: boolean) => {
+  // A to-do's heading: a checkbox the client can tick in their PDF viewer
+  // (and save), then its title.
+  const form = w.doc.getForm();
+  const todoTitle = (key: string, label: string, todo: boolean) => {
     w.ensure(30);
     const x = todo ? M + 16 : M;
-    if (todo) w.page.drawRectangle({ x: M + 1, y: w.y - 10.5, width: 9.5, height: 9.5, borderColor: NAVY, borderWidth: 0.9 });
+    if (todo) {
+      const box = form.createCheckBox(`todo.${key}`);
+      box.addToPage(w.page, {
+        x: M + 0.5,
+        y: w.y - 11,
+        width: 10.5,
+        height: 10.5,
+        borderColor: NAVY,
+        borderWidth: 0.9,
+        backgroundColor: WHITE,
+        textColor: NAVY,
+      });
+    }
     w.page.drawText(plain(label), { x, y: w.y - 10.5, size: 10.5, font: w.bold, color: INK });
     w.y -= 15;
   };
@@ -491,11 +505,11 @@ function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
           } else line(o, M, W - 2 * M);
           w.y -= 4;
         } else if (o.kind === "block") {
-          todoTitle(o.label, o.todo);
+          todoTitle(o.key, o.label, o.todo);
           w.markdown(o.text);
           w.y -= 4;
         } else if (o.kind === "list") {
-          todoTitle(o.label, o.todo);
+          todoTitle(o.key, o.label, o.todo);
           w.markdown(`${o.text}\n${o.list.map((x) => `- ${x}`).join("\n")}`);
           w.y -= 4;
         } else if (o.kind === "checklist") {
