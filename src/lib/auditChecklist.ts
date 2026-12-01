@@ -82,6 +82,16 @@ function intakeFormItems(side: string): ChecklistItem[] {
       "Add form conditions, so the form is smaller and only shows the fields that actually need to be entered, instead of every possible field.",
     ],
     [
+      "empty_condition",
+      "Empty condition",
+      "Scan through your form conditions to make sure each one has a dynamic add set.",
+    ],
+    [
+      "fields_in_form_fields",
+      "Field(s) used in form fields",
+      "Scan through your form conditions to make sure the fields they add dynamically are removed from the form fields, or set in their field settings not to show by default.",
+    ],
+    [
       "no_triggers",
       "No form triggers",
       "Add form triggers to add the field sections and fields each transaction needs, instead of defaulting all fields, even ones that don't apply. Triggers can also add the templates the transaction needs, so you don't have to add them one by one from the transaction.",
