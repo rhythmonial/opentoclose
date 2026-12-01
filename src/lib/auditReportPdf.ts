@@ -449,7 +449,7 @@ function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
       if (sec.title) {
         w.ensure(34);
         w.y -= 4;
-        w.page.drawText(plain(sec.title), { x: M, y: w.y - 13, size: 13, font: w.bold, color: NAVY });
+        w.page.drawText(plain(sec.title).toUpperCase(), { x: M, y: w.y - 12, size: 12, font: w.bold, color: SOFT });
         w.y -= 21;
       }
       // The account health numbers: tiles, three to a row.
