@@ -295,6 +295,26 @@ export async function auditReportPdf({
     w.y -= 7;
   };
 
+  // Introduction, and how to work through the report.
+  heading("Welcome to your OTC Audit");
+  w.markdown(
+    `Thank you for trusting me with your Open to Close account! I went through it step by step, from your account details and settings to your fields, templates, intake forms and views. This report is your to-do list: each item is something I recommend changing, with why it helps.`,
+  );
+  w.y -= 6;
+  w.ensure(30);
+  w.page.drawText("How to use this report", { x: M, y: w.y - 10.5, size: 10.5, font: bold, color: INK });
+  w.y -= 15;
+  w.markdown(
+    [
+      videoLink
+        ? "1. **Watch your walkthrough video** (the link above) alongside this report. It follows the same order."
+        : "1. **Read through each section** in order. Each step builds on the one before it.",
+      "2. **Save this PDF** to your computer, then open it in Adobe Acrobat or Reader, Preview (Mac), or Chrome or Edge.",
+      "3. **Tick each box** as you finish that item, then save the file (Ctrl+S, or Cmd+S on a Mac) to keep your progress. Phone apps and email previews may not keep your ticks.",
+      "4. **Want me to make these updates for you?** See the last section of this report.",
+    ].join("\n"),
+  );
+
   // The checklist: each step with what was found and recommended (steps
   // with nothing filled in are left out).
   checklistBlocks(w, report.checklist, heading);
