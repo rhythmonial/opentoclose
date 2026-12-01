@@ -231,6 +231,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         items: [
           { key: "team_members", type: "number", label: "Team members" },
           {
+            key: "one_tc_team",
+            type: "check",
+            label: "Only 1 TC team",
+            report:
+              "Create a Listing team for easy filtering in your views. You'll be able to keep all of your listings under one team and your transactions under another.",
+          },
+          {
             key: "teams_improvements",
             type: "check",
             label: "Teams can use improvements",
