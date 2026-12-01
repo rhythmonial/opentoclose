@@ -5,6 +5,7 @@ import {
   AUDIT_CHECKLIST,
   duplicateGroups,
   nameCount,
+  prefixCheck,
   withCommas,
   type ChecklistItem,
   type ChecklistValues,
@@ -178,6 +179,48 @@ function Item({
           <span className={LABEL}>{item.label}</span>
         </label>
       );
+    case "prefixes": {
+      const text = str(item.key);
+      const check = prefixCheck(text);
+      return (
+        <div className={`flex flex-col gap-1.5 ${wide}`}>
+          <span className={LABEL}>{item.label}</span>
+          <textarea
+            value={text}
+            onChange={(e) => onChange(item.key, e.target.value)}
+            rows={3}
+            placeholder="Paste template names here, one per line, and the ones without a matching prefix show below"
+            className={`${INPUT} [field-sizing:content] max-h-72`}
+          />
+          {check.count > 0 && (
+            <div
+              className={`rounded-lg px-3 py-2 text-sm ${
+                !check.style || check.missing.length ? "bg-danger/5 text-danger" : "bg-success-soft text-success"
+              }`}
+            >
+              <div className="font-semibold">
+                {check.count} template{check.count === 1 ? "" : "s"} &middot;{" "}
+                {!check.style
+                  ? "No prefixes found"
+                  : check.missing.length
+                    ? `${check.missing.length} without a prefix like the rest (most look like "${check.style}")`
+                    : `All have a matching prefix ("${check.style}")`}
+              </div>
+              {check.missing.length > 0 && (
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {check.missing.map((m, i) => (
+                    <li key={i}>
+                      {m.name}
+                      {m.reason === "different style" && <span className="text-xs text-ink-soft"> &middot; different style</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
     case "duplicates": {
       const text = str(item.key);
       const groups = duplicateGroups(text);

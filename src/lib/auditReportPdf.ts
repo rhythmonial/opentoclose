@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
 import { AUDIT_FEE, AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
-import { AUDIT_CHECKLIST, duplicateNames, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
+import { AUDIT_CHECKLIST, duplicateNames, prefixCheck, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
 // like become plain ones (anything else outside it becomes "?").
@@ -394,6 +394,20 @@ function itemOutput(item: ChecklistItem, v: ChecklistValues): Output | null {
     case "duplicates": {
       const dups = duplicateNames(str(item.key));
       return dups.length ? { kind: "list", label: item.label.replace(/\s*\(.*\)$/, ""), text: item.report, list: dups } : null;
+    }
+    case "prefixes": {
+      if (!str(item.key)) return null;
+      const check = prefixCheck(str(item.key));
+      const label = item.label.replace(/\s*\(.*\)$/, "");
+      if (!check.style) return { kind: "block", label, text: item.reportNone };
+      return check.missing.length
+        ? {
+            kind: "list",
+            label,
+            text: `${item.report.replace(/:$/, "")} (like ${check.style}):`,
+            list: check.missing.map((m) => (m.reason === "no prefix" ? m.name : `${m.name} (different style)`)),
+          }
+        : null;
     }
   }
 }

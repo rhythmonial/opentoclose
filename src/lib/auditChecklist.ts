@@ -25,7 +25,11 @@ export type ChecklistItem =
   // another when it isn't.
   | { key: string; type: "toggle"; label: string; reportOn: string; reportOff: string }
   // Paste template names (one per line); the duplicates are listed.
-  | { key: string; type: "duplicates"; label: string; report: string };
+  | { key: string; type: "duplicates"; label: string; report: string }
+  // Paste template names (one per line); the ones without a prefix like the
+  // rest are listed. `report` leads that list; `reportNone` is for when no
+  // template has a prefix.
+  | { key: string; type: "prefixes"; label: string; report: string; reportNone: string };
 
 export type ChecklistSection = { title?: string; items: ChecklistItem[] };
 export type ChecklistStep = { key: string; title: string; sections: ChecklistSection[] };
@@ -145,9 +149,10 @@ function templateBasics(prefix: string, kind: string, findBy: string): Checklist
     },
     {
       key: `${prefix}_missing_prefix`,
-      type: "check",
-      label: "Template titles missing prefix",
-      report: `Add a prefix to the front of each ${kind} template title: B (buyer), S (seller), L (listing), and any other client types you use. This makes it easier to find ${findBy}.`,
+      type: "prefixes",
+      label: "Template titles missing prefix (paste the template names, one per line)",
+      report: `These ${kind} templates don't have a prefix like the rest. Add one to the front of each title, so it's easier to find ${findBy}:`,
+      reportNone: `Add a prefix to the front of each ${kind} template title: B (buyer), S (seller), L (listing), and any other client types you use. This makes it easier to find ${findBy}.`,
     },
     {
       key: `${prefix}_unorganized`,
@@ -563,9 +568,10 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           },
           {
             key: "doc_missing_prefix",
-            type: "check",
-            label: "Template titles missing prefix",
-            report:
+            type: "prefixes",
+            label: "Template titles missing prefix (paste the template names, one per line)",
+            report: "These document templates don't have a prefix like the rest. Add one to the front of each title, so they're easier to find:",
+            reportNone:
               "Add a prefix to the front of each document template title: G (general), T (transaction), B (buyer), S (seller), L (listing), and any other client types you use. This makes them easier to find.",
           },
           {
@@ -895,6 +901,58 @@ export function duplicateGroups(text: string) {
 }
 
 export const nameCount = (text: string) => text.split("\n").filter((l) => l.trim()).length;
+
+// Template title prefixes: "B - Name", "B: Name", "B | Name", "(B) Name",
+// "[B] Name" or "B Name", where the B can be a client type spelled out
+// ("(Buyer)") or a short code.
+const PREFIX_WORDS = new Set(
+  "buyer buyers seller sellers listing listings dual both all general gen transaction transactions trans rental rentals lease landlord tenant referral commercial internal admin team agent new construction".split(" "),
+);
+const PREFIX_FORMATS = {
+  paren: { re: /^\(\s*([^()]{1,24}?)\s*\)\s*\S/, show: (t: string) => `(${t}) Name` },
+  bracket: { re: /^\[\s*([^[\]]{1,24}?)\s*\]\s*\S/, show: (t: string) => `[${t}] Name` },
+  dash: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*[-–—]\s*\S/, show: (t: string) => `${t} - Name` },
+  colon: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*:\s*\S/, show: (t: string) => `${t}: Name` },
+  pipe: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*\|\s*\S/, show: (t: string) => `${t} | Name` },
+  bare: { re: /^([A-Z]{1,2}|[A-Z]\/[A-Z])\s+\S/, show: (t: string) => `${t} Name` },
+} as const;
+type PrefixFormat = keyof typeof PREFIX_FORMATS;
+
+// A short code ("B", "BS", "B/S", "LL") or a client type word.
+const looksLikePrefix = (t: string) => /^[A-Za-z]{1,3}$|^[A-Za-z][/&+][A-Za-z]$/.test(t) || PREFIX_WORDS.has(t.toLowerCase());
+
+function titlePrefix(name: string): { format: PrefixFormat; token: string } | null {
+  for (const format of Object.keys(PREFIX_FORMATS) as PrefixFormat[]) {
+    const m = name.match(PREFIX_FORMATS[format].re);
+    if (m && looksLikePrefix(m[1].trim())) return { format, token: m[1].trim() };
+  }
+  return null;
+}
+
+// The format most titles use, and the titles that don't use it (no prefix,
+// or a different style).
+export function prefixCheck(text: string) {
+  const names = text
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const found = names.map((name) => ({ name, prefix: titlePrefix(name) }));
+  const counts = new Map<PrefixFormat, number>();
+  for (const f of found) if (f.prefix) counts.set(f.prefix.format, (counts.get(f.prefix.format) ?? 0) + 1);
+  const main = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  if (!main) return { count: names.length, style: null, missing: [] as { name: string; reason: string }[] };
+  const tokens = new Map<string, number>();
+  for (const f of found) if (f.prefix?.format === main) tokens.set(f.prefix.token, (tokens.get(f.prefix.token) ?? 0) + 1);
+  const example = [...tokens.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  // A three-letter word used once ("HOA - Request Docs") is more likely
+  // the start of the name than a prefix.
+  const real = (p: { format: PrefixFormat; token: string } | null) =>
+    !!p && !(/^[A-Za-z]{3}$/.test(p.token) && !PREFIX_WORDS.has(p.token.toLowerCase()) && (tokens.get(p.token) ?? 0) < 2);
+  const missing = found
+    .filter((f) => f.prefix?.format !== main || !real(f.prefix))
+    .map((f) => ({ name: f.name, reason: f.prefix?.format !== main && real(f.prefix) ? "different style" : "no prefix" }));
+  return { count: names.length, style: PREFIX_FORMATS[main].show(example), missing };
+}
 
 // 1234567 -> "1,234,567" (digits only kept).
 export const withCommas = (v: string) => {
