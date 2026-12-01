@@ -230,6 +230,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Organization",
         items: [
           { key: "team_members", type: "number", label: "Team members" },
+          { key: "team_count", type: "number", label: "Number of teams" },
           {
             key: "one_tc_team",
             type: "check",
@@ -1009,6 +1010,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   recommended_plan: "Recommended plan",
   plan_reason: "Reason for recommendation",
   team_members: "# of team members",
+  team_count: "# of teams",
   one_tc_team: "Separate your TC and listing teams",
   teams_improvements: "Improve your teams",
   integrations: "Your current integrations",
@@ -1078,6 +1080,13 @@ const REPORT_LABELS: Record<string, string | null> = {
   view_contacts_no_snapshots: "Add an All Contacts snapshot",
   view_reports: "Recommendations",
 };
+// Facts shown side by side on the report.
+export const REPORT_PAIRS: [string, string][] = [
+  ["current_plan", "recommended_plan"],
+  ["team_members", "team_count"],
+  ["timezone", "email_address"],
+];
+
 // Template sections share their items ("{kind}" is the template type).
 const TEMPLATE_KINDS: Record<string, string> = { email: "email", task: "task", doc: "document", text: "text", date: "date", field: "field" };
 const TEMPLATE_LABELS: Record<string, string> = {

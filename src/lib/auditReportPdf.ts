@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
 import { AUDIT_FEE, AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
-import { AUDIT_CHECKLIST, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
+import { AUDIT_CHECKLIST, REPORT_PAIRS, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
 // like become plain ones (anything else outside it becomes "?").
@@ -356,11 +356,15 @@ type Output =
   | { kind: "list"; label: string; text: string; list: string[] }
   | { kind: "checklist"; label: string; options: { name: string; on: boolean }[] };
 
-function itemOutput(item: ChecklistItem, v: ChecklistValues): Output | null {
+// Facts (plans, counts, settings they have) aren't to-dos; everything else
+// gets a box to tick off.
+const FACT_TYPES = new Set(["select", "multiselect", "number", "checklist"]);
+
+function itemOutput(item: ChecklistItem, v: ChecklistValues): (Output & { key: string; todo: boolean }) | null {
   const label = reportLabel(item);
   if (label === null) return null;
   const out = itemOutputAs(item, v);
-  return out ? { ...out, label } : null;
+  return out ? { ...out, label, key: item.key, todo: !FACT_TYPES.has(item.type) && item.key !== "plan_reason" } : null;
 }
 
 function itemOutputAs(item: ChecklistItem, v: ChecklistValues): Output | null {
@@ -423,33 +427,75 @@ function itemOutputAs(item: ChecklistItem, v: ChecklistValues): Output | null {
 }
 
 function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
+  const pairOf = new Map(REPORT_PAIRS.flatMap(([a, b]) => [[a, b] as const]));
+  // A to-do's heading: an empty box to tick, then its title.
+  const todoTitle = (label: string, todo: boolean) => {
+    w.ensure(30);
+    const x = todo ? M + 16 : M;
+    if (todo) w.page.drawRectangle({ x: M + 1, y: w.y - 10.5, width: 9.5, height: 9.5, borderColor: NAVY, borderWidth: 0.9 });
+    w.page.drawText(plain(label), { x, y: w.y - 10.5, size: 10.5, font: w.bold, color: INK });
+    w.y -= 15;
+  };
+  const line = (o: { label: string; text: string }, x: number, width: number) =>
+    w.runs([{ text: `${o.label}: `, bold: true }, { text: o.text }], { x, width, size: 10.5 });
   AUDIT_CHECKLIST.forEach((step) => {
     const sections = step.sections
-      .map((sec) => ({ sec, outs: sec.items.map((i) => itemOutput(i, values)).filter((o): o is Output => o !== null) }))
+      .map((sec) => ({ sec, outs: sec.items.map((i) => itemOutput(i, values)).filter((o) => o !== null) }))
       // A section with only the integrations list still counts if anything's checked.
       .filter(({ outs }) => outs.some((o) => o.kind !== "checklist" || o.options.some((x) => x.on)));
     if (sections.length === 0) return;
     heading(step.title);
     for (const { sec, outs } of sections) {
       if (sec.title) {
-        w.ensure(28);
-        w.y -= 2;
-        w.page.drawText(sec.title.toUpperCase(), { x: M, y: w.y - 9, size: 8.5, font: w.bold, color: SOFT });
-        w.y -= 16;
+        w.ensure(34);
+        w.y -= 4;
+        w.page.drawText(plain(sec.title), { x: M, y: w.y - 13, size: 13, font: w.bold, color: NAVY });
+        w.y -= 21;
       }
+      // The account health numbers: tiles, three to a row.
+      if (step.key === "health") {
+        const tiles = outs.filter((o) => o.kind === "line");
+        const gap = 10;
+        const tileW = (W - 2 * M - 2 * gap) / 3;
+        const tileH = 50;
+        tiles.forEach((o, i) => {
+          if (i % 3 === 0) w.ensure(tileH + gap);
+          const x = M + (i % 3) * (tileW + gap);
+          const top = w.y;
+          w.page.drawRectangle({ x, y: top - tileH, width: tileW, height: tileH, color: TINT });
+          w.page.drawText(plain(o.label).toUpperCase(), { x: x + 10, y: top - 15, size: 7.5, font: w.bold, color: SOFT });
+          let size = 18;
+          const value = plain(o.text);
+          while (size > 9 && w.bold.widthOfTextAtSize(value, size) > tileW - 20) size -= 1;
+          w.page.drawText(value, { x: x + 10, y: top - 38, size, font: w.bold, color: NAVY });
+          if (i % 3 === 2 || i === tiles.length - 1) w.y -= tileH + gap;
+        });
+        continue;
+      }
+      const drawn = new Set<string>();
       for (const o of outs) {
+        if (drawn.has(o.key)) continue;
         if (o.kind === "line") {
-          w.runs([{ text: `${o.label}: `, bold: true }, { text: o.text }], { x: M, width: W - 2 * M, size: 10.5 });
+          // Paired facts sit side by side.
+          const mate = pairOf.has(o.key) ? outs.find((x) => x.key === pairOf.get(o.key) && x.kind === "line") : undefined;
+          if (mate && mate.kind === "line") {
+            drawn.add(mate.key);
+            w.ensure(30);
+            const colW = (W - 2 * M) / 2;
+            const top = w.y;
+            line(o, M, colW - 10);
+            const left = w.y;
+            w.y = top;
+            line(mate, M + colW, colW - 10);
+            w.y = Math.min(left, w.y);
+          } else line(o, M, W - 2 * M);
+          w.y -= 4;
         } else if (o.kind === "block") {
-          w.ensure(30);
-          w.page.drawText(plain(o.label), { x: M, y: w.y - 10.5, size: 10.5, font: w.bold, color: INK });
-          w.y -= 15;
+          todoTitle(o.label, o.todo);
           w.markdown(o.text);
           w.y -= 4;
         } else if (o.kind === "list") {
-          w.ensure(30);
-          w.page.drawText(plain(o.label), { x: M, y: w.y - 10.5, size: 10.5, font: w.bold, color: INK });
-          w.y -= 15;
+          todoTitle(o.label, o.todo);
           w.markdown(`${o.text}\n${o.list.map((x) => `- ${x}`).join("\n")}`);
           w.y -= 4;
         } else if (o.kind === "checklist") {
