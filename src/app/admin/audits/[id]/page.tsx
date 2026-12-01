@@ -181,8 +181,17 @@ export default async function AuditRequestPage({
                   >
                     Open form
                   </Link>
-                  <a href={`/admin/audits/${r.id}/report/pdf`} className="text-sm font-semibold text-accent hover:underline">
-                    Download PDF
+                  <a
+                    href={`/admin/audits/${r.id}/report/pdf`}
+                    title="Download PDF"
+                    aria-label="Download PDF"
+                    className="rounded-lg p-2 text-accent hover:bg-accent-soft/40"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 3v12" />
+                      <path d="M7 10l5 5 5-5" />
+                      <path d="M5 21h14" />
+                    </svg>
                   </a>
                 </span>
               </div>

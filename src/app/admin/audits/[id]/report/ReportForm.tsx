@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { type AuditReport } from "@/lib/auditReport";
-import { formatYmd } from "@/lib/audits";
 import { saveAuditReport } from "../../actions";
 import { ChecklistFields } from "./ChecklistFields";
 
@@ -31,21 +30,7 @@ export function ReportForm({
   const [report, setReport] = useState(initial);
   const [complete, setComplete] = useState(initialComplete);
   const [status, setStatus] = useState<"saving" | "saved" | "error" | "changed" | null>(null);
-  const [delivered, setDelivered] = useState(initialDelivered);
-
-  // Downloading the PDF delivers it: today becomes its delivered date (if
-  // it hasn't one), shown here too.
-  async function download() {
-    if (status === "changed") await save();
-    // A file download, so this page stays open.
-    const link = document.createElement("a");
-    link.href = `/admin/audits/${id}/report/pdf`;
-    link.click();
-    if (!delivered) {
-      const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-      setDelivered(formatYmd(today));
-    }
-  }
+  const delivered = initialDelivered;
 
   // The latest report and a count of edits, so a save sends what's on the
   // page and an edit made while it saves still gets saved after.
@@ -116,42 +101,54 @@ export function ReportForm({
             <button
               type="button"
               onClick={refreshForm}
-              className="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/5"
+              title="Refresh form (clear every answer)"
+              aria-label="Refresh form"
+              className="rounded-lg p-2 text-danger hover:bg-danger/10"
             >
-              Refresh Form
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+                <path d="M3 21v-5h5" />
+              </svg>
             </button>
-            <label className="flex items-center gap-1.5 text-sm text-ink">
-              <input
-                type="checkbox"
-                checked={complete}
-                onChange={(e) => {
-                  setComplete(e.target.checked);
-                  void save(e.target.checked);
-                }}
-                className="h-4 w-4"
-              />
-              Report is complete
-            </label>
+            {/* Red with unsaved changes, blue once saved. */}
             <button
               type="button"
               onClick={() => save(complete, true)}
-              className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white"
+              title={status === "changed" || status === "error" ? "Save (unsaved changes)" : "Save"}
+              aria-label="Save"
+              className={`rounded-lg p-2 ${status === "changed" || status === "error" ? "text-danger hover:bg-danger/10" : "text-accent hover:bg-accent-soft/40"}`}
             >
-              Save
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+                <path d="M7 3v5h8V3" />
+                <rect x="7" y="13" width="10" height="8" rx="1" />
+              </svg>
             </button>
+            {/* Marks the report complete (its client link works from then on). */}
             <button
               type="button"
-              onClick={download}
-              className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent"
+              onClick={() => {
+                setComplete(true);
+                void save(true, true);
+              }}
+              title={complete ? "Report has been run. Run again to save the latest answers." : "Run the report (marks it complete)"}
+              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white ${complete ? "bg-success" : "bg-danger"}`}
             >
-              Download PDF
+              {complete && (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+              )}
+              Run Report
             </button>
           </div>
         </div>
 
         <p className="mb-3 text-xs text-ink-faint print:hidden">
           Work through each step as you audit. Changes save on their own; text boxes take Markdown (
-          <code>- bullets</code>, <code>**bold**</code>). Download PDF gives the report from what you fill in.
+          <code>- bullets</code>, <code>**bold**</code>). Run Report when you&rsquo;re done; download the PDF from the audit page.
         </p>
 
         {/* The report. */}
