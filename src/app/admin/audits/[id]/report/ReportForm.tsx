@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { type AuditReport } from "@/lib/auditReport";
+import { formatYmd } from "@/lib/audits";
 import { saveAuditReport } from "../../actions";
 import { ChecklistFields } from "./ChecklistFields";
 
@@ -30,7 +31,24 @@ export function ReportForm({
   const [report, setReport] = useState(initial);
   const [complete, setComplete] = useState(initialComplete);
   const [status, setStatus] = useState<"saving" | "saved" | "error" | "changed" | null>(null);
-  const delivered = initialDelivered;
+  const [delivered, setDelivered] = useState(initialDelivered);
+
+  // Run Report: saves it as complete, then opens the PDF in a new tab (to
+  // record the walkthrough video beside it). Opening it delivers it, so
+  // today becomes its delivered date if it hasn't one.
+  async function runReport() {
+    // Opened now, while it's still the click, so it isn't blocked as a popup.
+    const tab = window.open("", "_blank");
+    setComplete(true);
+    await save(true, true);
+    const url = `/admin/audits/${id}/report/pdf?view=1`;
+    if (tab) tab.location.href = url;
+    else window.open(url, "_blank");
+    if (!delivered) {
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      setDelivered(formatYmd(today));
+    }
+  }
 
   // The latest report and a count of edits, so a save sends what's on the
   // page and an edit made while it saves still gets saved after.
@@ -129,11 +147,12 @@ export function ReportForm({
             {/* Marks the report complete (its client link works from then on). */}
             <button
               type="button"
-              onClick={() => {
-                setComplete(true);
-                void save(true, true);
-              }}
-              title={complete ? "Report has been run. Run again to save the latest answers." : "Run the report (marks it complete)"}
+              onClick={() => void runReport()}
+              title={
+                complete
+                  ? "Report has been run. Run again to save the latest answers and open the PDF."
+                  : "Run the report: marks it complete and delivered, and opens the PDF in a new tab"
+              }
               className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white ${complete ? "bg-success" : "bg-danger"}`}
             >
               {complete && (
