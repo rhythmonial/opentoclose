@@ -102,6 +102,11 @@ function intakeFormItems(side: string): ChecklistItem[] {
       "Add details to every trigger summarizing what it does, so you can find triggers quickly from Sort Triggers.",
     ],
     [
+      "no_action_in_details",
+      "No action in trigger details",
+      "Add what each trigger adds or removes to its details, so you can find it quickly. For example: \"Sewer = YES, Add Docs & Tasks\".",
+    ],
+    [
       "no_date_template",
       "No date template",
       "Add a date template trigger at the top of your triggers to calculate dates automatically, instead of adding them by hand each time. It saves time and improves accuracy, since we can set holiday rules instead of relying on manual counting.",
