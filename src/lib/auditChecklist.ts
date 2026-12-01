@@ -97,6 +97,11 @@ function intakeFormItems(side: string): ChecklistItem[] {
       "Add form triggers to add the field sections and fields each transaction needs, instead of defaulting all fields, even ones that don't apply. Triggers can also add the templates the transaction needs, so you don't have to add them one by one from the transaction.",
     ],
     [
+      "triggers_may_not_pass",
+      "Triggers may not pass",
+      "Some conditions may keep your triggers from passing. They're listed in red at the top of Form Triggers, so take a look at those and make changes.",
+    ],
+    [
       "trigger_details",
       "Missing trigger details",
       "Add details to every trigger summarizing what it does, so you can find triggers quickly from Sort Triggers.",
@@ -110,6 +115,11 @@ function intakeFormItems(side: string): ChecklistItem[] {
       "no_date_template",
       "No date template",
       "Add a date template trigger at the top of your triggers to calculate dates automatically, instead of adding them by hand each time. It saves time and improves accuracy, since we can set holiday rules instead of relying on manual counting.",
+    ],
+    [
+      "most_on_approval",
+      "Most on Approval",
+      "Switch these triggers from Form Approved to Form Submitted. Only use Form Approved when the field that drives the condition is filled in after the form is submitted (but before it's approved).",
     ],
     [
       "scattered_executions",
