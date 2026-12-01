@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AUDIT_CHECKLIST,
-  duplicateNames,
+  duplicateGroups,
+  nameCount,
   withCommas,
   type ChecklistItem,
   type ChecklistValues,
@@ -178,26 +179,36 @@ function Item({
         </label>
       );
     case "duplicates": {
-      const dups = duplicateNames(str(item.key));
-      const any = str(item.key).trim().length > 0;
+      const text = str(item.key);
+      const groups = duplicateGroups(text);
+      const count = nameCount(text);
       return (
         <div className={`flex flex-col gap-1.5 ${wide}`}>
           <span className={LABEL}>{item.label}</span>
           <textarea
-            value={str(item.key)}
+            value={text}
             onChange={(e) => onChange(item.key, e.target.value)}
             rows={3}
-            placeholder="Paste template names here, one per line"
+            placeholder="Paste template names here, one per line, and the duplicates show below"
             className={`${INPUT} [field-sizing:content] max-h-72`}
           />
-          {any && (
-            <div className={`rounded-lg px-3 py-2 text-sm ${dups.length ? "bg-danger/5 text-danger" : "bg-success-soft text-success"}`}>
-              {dups.length ? (
-                <>
-                  <span className="font-semibold">{dups.length} duplicate{dups.length === 1 ? "" : "s"}:</span> {dups.join(", ")}
-                </>
-              ) : (
-                "No duplicates found."
+          {count > 0 && (
+            <div className={`rounded-lg px-3 py-2 text-sm ${groups.length ? "bg-danger/5 text-danger" : "bg-success-soft text-success"}`}>
+              <div className="font-semibold">
+                {count} template{count === 1 ? "" : "s"} &middot;{" "}
+                {groups.length ? `${groups.length} duplicated` : "No duplicates found"}
+              </div>
+              {groups.length > 0 && (
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {groups.map((g) => (
+                    <li key={g.name}>
+                      {g.name} <span className="font-semibold">({g.count}x)</span>
+                      {g.variants.length > 1 && (
+                        <span className="text-xs text-ink-soft"> &middot; as {g.variants.map((v) => `"${v}"`).join(", ")}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}

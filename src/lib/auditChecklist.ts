@@ -864,17 +864,37 @@ export type ChecklistValues = Record<string, string | boolean | string[]>;
 // Template names that appear more than once (ignoring case and spacing),
 // each listed once in the form first seen.
 export function duplicateNames(text: string): string[] {
-  const seen = new Map<string, { name: string; count: number }>();
+  return duplicateGroups(text).map((g) => `${g.name} (${g.count}x)`);
+}
+
+// A template name for comparing: case, spacing, dashes and punctuation
+// aside, and without copy markers ("Copy of …", "… (copy)", "… (2)").
+function sameName(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/^copy of\s+/, "")
+    .replace(/[\s-]*(?:\(\s*copy\s*\d*\s*\)|-\s*copy(?:\s*\d+)?|\(\s*\d+\s*\))\s*$/, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+// Names pasted one per line, grouped where they're the same template.
+export function duplicateGroups(text: string) {
+  const seen = new Map<string, { name: string; count: number; variants: string[] }>();
   for (const line of text.split("\n")) {
     const name = line.replace(/\s+/g, " ").trim();
     if (!name) continue;
-    const k = name.toLowerCase();
+    const k = sameName(name) || name.toLowerCase();
     const e = seen.get(k);
-    if (e) e.count++;
-    else seen.set(k, { name, count: 1 });
+    if (e) {
+      e.count++;
+      if (!e.variants.includes(name)) e.variants.push(name);
+    } else seen.set(k, { name, count: 1, variants: [name] });
   }
-  return [...seen.values()].filter((e) => e.count > 1).map((e) => `${e.name} (${e.count}x)`);
+  return [...seen.values()].filter((e) => e.count > 1);
 }
+
+export const nameCount = (text: string) => text.split("\n").filter((l) => l.trim()).length;
 
 // 1234567 -> "1,234,567" (digits only kept).
 export const withCommas = (v: string) => {
