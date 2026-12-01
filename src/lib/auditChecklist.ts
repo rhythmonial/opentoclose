@@ -655,6 +655,18 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     title: "Views",
     sections: [
       {
+        title: "Dashboard View",
+        items: [
+          {
+            key: "view_no_dashboard",
+            type: "check",
+            label: "No dashboard",
+            report:
+              "Add Property History, Intake Form Submissions, Triggers by Property and Property Notifications to your dashboard.",
+          },
+        ],
+      },
+      {
         title: "Properties View",
         items: [
           {
