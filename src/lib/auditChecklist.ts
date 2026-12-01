@@ -232,7 +232,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     title: "Global Settings",
     sections: [
       {
-        title: "Settings",
+        title: "Personal Settings",
         items: [
           {
             key: "timezone",
@@ -256,6 +256,11 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report:
               "Add a sentence to every text template sent to agents saying \"Please do not reply.\" Texts are best for outgoing messages only: incoming messages won't attach to a specific property, which creates confusion and extra back-and-forth to figure out which property an agent meant.",
           },
+        ],
+      },
+      {
+        title: "Application Settings",
+        items: [
           {
             key: "health_bar_hidden",
             type: "check",
@@ -263,6 +268,11 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report:
               "Show the health bar on the property table. The goal is to work directly from the property table instead of jumping in and out of transactions to complete tasks, send emails and manage documents.",
           },
+        ],
+      },
+      {
+        title: "Contact Roles",
+        items: [
           {
             key: "contact_roles_unorganized",
             type: "check",
@@ -277,6 +287,11 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report: "{{detail}}",
             detail: { type: "textarea", label: "Your contact role recommendations" },
           },
+        ],
+      },
+      {
+        title: "Documents",
+        items: [
           {
             key: "documents_trigger_file_role",
             type: "toggle",
@@ -298,6 +313,11 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             label: "File sorting is alphabetical (not user order)",
             report: "Change file sorting from alphabetical to user sorted.",
           },
+        ],
+      },
+      {
+        title: "File Roles",
+        items: [
           {
             key: "file_role_recommendations",
             type: "check",
@@ -305,6 +325,11 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report: "{{detail}}",
             detail: { type: "textarea", label: "Your file role recommendations" },
           },
+        ],
+      },
+      {
+        title: "Intake Forms",
+        items: [
           {
             key: "intake_validation_disabled",
             type: "check",
