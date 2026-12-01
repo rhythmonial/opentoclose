@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
 import { AUDIT_FEE, AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
-import { AUDIT_CHECKLIST, duplicateNames, prefixCheck, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
+import { AUDIT_CHECKLIST, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
 // like become plain ones (anything else outside it becomes "?").
@@ -357,6 +357,13 @@ type Output =
   | { kind: "checklist"; label: string; options: { name: string; on: boolean }[] };
 
 function itemOutput(item: ChecklistItem, v: ChecklistValues): Output | null {
+  const label = reportLabel(item);
+  if (label === null) return null;
+  const out = itemOutputAs(item, v);
+  return out ? { ...out, label } : null;
+}
+
+function itemOutputAs(item: ChecklistItem, v: ChecklistValues): Output | null {
   const str = (k: string) => (typeof v[k] === "string" ? (v[k] as string).trim() : "");
   const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
   switch (item.type) {

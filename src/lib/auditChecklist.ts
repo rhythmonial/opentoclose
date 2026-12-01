@@ -1000,6 +1000,129 @@ export function prefixCheck(text: string) {
   return { count: names.length, style: PREFIX_FORMATS[main].show(example), missing };
 }
 
+// What the client's report calls each item: a to-do for recommendations,
+// "Your …" for facts. null leaves it out of the report. The checklist form
+// keeps its own labels.
+const REPORT_LABELS: Record<string, string | null> = {
+  missing_contact_info: null,
+  current_plan: "Your current plan",
+  recommended_plan: "Recommended plan",
+  plan_reason: "Reason for recommendation",
+  team_members: "# of team members",
+  one_tc_team: "Separate your TC and listing teams",
+  teams_improvements: "Improve your teams",
+  integrations: "Your current integrations",
+  timezone: "Your time zone",
+  email_address: "Your email provider",
+  email_signature_inaccurate: "Update your default email signature",
+  phone_numbers_active: "Use your Twilio number for outgoing texts only",
+  health_bar_hidden: "Show the health bar on your property table",
+  contact_roles_unorganized: "Organize your contact roles",
+  contact_role_recommendations: "Update your contact roles",
+  documents_trigger_file_role: "Review the documents trigger file role setting",
+  broker_signed_button: "Update the broker signed button setting",
+  file_sorting_alphabetical: "Change how your files are sorted",
+  file_role_recommendations: "Update your file roles",
+  intake_validation_disabled: "Enable intake form stage validation",
+  health_score: "Your health score",
+  health_status: "Your health status",
+  open_properties: "Open properties",
+  open_triggers: "Open triggers",
+  open_tasks: "Open tasks",
+  cleanup_count: "Things to clean up",
+  address_group: "Move your Address field group's fields",
+  commission_group: "Clean up your Commission field group",
+  no_listing_group: "Create a Listing Details field group",
+  no_archived_group: "Create an Archived Fields field group",
+  unnatural_section_order: "Order your field sections by the transaction process",
+  critical_details_section: "Spread out your Critical Details fields",
+  contract_dates_section: "Spread out your Contract Dates fields",
+  due_days_section: "Move your due days into their field sections",
+  missing_conditional_sections: "Add conditional field sections",
+  hidden_field_sections: "Archive your hidden field sections",
+  tx_fields_multiple_groups: "Keep your transaction fields in one field group",
+  hidden_fields_unarchived: "Archive your hidden fields",
+  year_built_field: "Replace the Year Built field",
+  no_days_fields: "Add days fields for your calculated due dates",
+  days_fields_not_bottom: "Move days fields to the bottom of their sections",
+  text_areas_not_bottom: "Move text areas to the bottom of their sections",
+  contact_detail_fields: "Replace contact detail fields with internal instructions",
+  yes_no_not_status: "Turn Yes/No fields into status fields",
+  task_needs_cleaning: "Break up your task templates by category",
+  task_missing_triggers: "Add task triggers",
+  task_missing_due_dates: "Add due dates to your tasks",
+  task_no_critical: "Mark your critical tasks",
+  task_no_child: "Use parent and child tasks",
+  doc_needs_cleaning: "Break up your document templates by category",
+  doc_missing_file_roles: "Add file roles to your document templates",
+  doc_no_excluded: "Mark your internal documents as excluded",
+  date_multiple: "Clean up your date templates",
+  field_templates_used: "Replace field templates with intake form triggers",
+  intake_one_bs_form: "Split your buyer and seller intake forms",
+  intake_multiple_listing: "Merge your listing intake forms",
+  intake_multiple_transaction: "Merge your transaction intake forms",
+  view_no_dashboard: "Set up your dashboard",
+  view_no_pending_table: "Create a Transactions/Pending table",
+  view_no_listings_table: "Create a Listings table",
+  view_no_closed_table: "Create a Closed table",
+  view_no_terminated_table: "Create a Terminated/Cancelled table",
+  view_tables_no_segments: "Add segments to your tables",
+  view_tasks_no_snapshots: "Add a Tasks Due snapshot",
+  view_tasks_no_pending: "Add a Pending Tasks snapshot",
+  view_tasks_no_listings: "Add a Listing Tasks snapshot",
+  view_tasks_no_critical: "Add a Critical Tasks snapshot",
+  view_triggers_no_snapshots: "Add a Triggers Due snapshot",
+  view_triggers_no_errors: "Add a Triggers with Error(s) snapshot",
+  view_submissions_no_snapshots: "Add an Intake Submissions snapshot",
+  view_dates_no_snapshots: "Add an Upcoming Dates snapshot",
+  view_contacts_no_snapshots: "Add an All Contacts snapshot",
+  view_reports: "Recommendations",
+};
+// Template sections share their items ("{kind}" is the template type).
+const TEMPLATE_KINDS: Record<string, string> = { email: "email", task: "task", doc: "document", text: "text", date: "date", field: "field" };
+const TEMPLATE_LABELS: Record<string, string> = {
+  no_categories: "Categorize your {kind} templates",
+  missing_prefix: "Add a prefix to these {kind} template titles",
+  unorganized: "Organize your {kind} templates",
+  duplicates: "Delete duplicate {kind} templates",
+  needs_cleaning: "Clean up the merge fields in your {kind} templates",
+  other: "More {kind} template recommendations",
+};
+// Each intake form's items (buyer_intake_…, seller_intake_…, listing_intake_…).
+const INTAKE_LABELS: Record<string, string> = {
+  all_fields: "Show and require only the fields you need",
+  approval_required: "Require approval fields on the intake form instead",
+  documents_on: "Turn off Documents",
+  contacts_on: "Turn off Contacts",
+  no_conditions: "Add form conditions",
+  empty_condition: "Set a dynamic add for every condition",
+  fields_in_form_fields: "Remove dynamically added fields from your form fields",
+  no_triggers: "Add form triggers",
+  triggers_may_not_pass: "Fix the triggers that may not pass",
+  trigger_details: "Add details to your triggers",
+  no_action_in_details: "Add each trigger's action to its details",
+  no_date_template: "Add a date template trigger",
+  most_on_approval: "Switch your triggers from Approved to Submitted",
+  scattered_executions: "Reorder your trigger executions",
+  by_trigger_type: "Group your triggers by condition",
+  task_doc_separate: "Combine your task and document template triggers",
+  template_order: "Order your document template triggers in reverse",
+  no_internal_instructions: "Add internal instructions",
+  holiday_settings_na: "Set your date and skip holiday defaults",
+  layout_field_order: "Rearrange your intake form layout to match your contract",
+};
+
+// The item's heading in the client's report (null: not in the report).
+export function reportLabel(item: ChecklistItem): string | null {
+  if (item.key in REPORT_LABELS) return REPORT_LABELS[item.key];
+  const intake = item.key.match(/^(?:buyer|seller|listing)_intake_(.+)$/);
+  if (intake && INTAKE_LABELS[intake[1]]) return INTAKE_LABELS[intake[1]];
+  const tpl = item.key.match(/^(email|task|doc|text|date|field)_(.+)$/);
+  if (tpl && TEMPLATE_LABELS[tpl[2]]) return TEMPLATE_LABELS[tpl[2]].replace("{kind}", TEMPLATE_KINDS[tpl[1]]);
+  if (/^view_/.test(item.key) && item.type === "textarea") return "More recommendations";
+  return item.label;
+}
+
 // 1234567 -> "1,234,567" (digits only kept).
 export const withCommas = (v: string) => {
   const digits = v.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
