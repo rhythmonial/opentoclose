@@ -37,12 +37,10 @@ Josie`,
     subject: "Your OTC Audit Report is ready",
     body: `Hi {{first_name}}!
 
-Your OTC Audit is complete! Here's everything:
+Your OTC Audit is complete! Watch and download your walkthrough here:
+{{video_link}}
 
-Recorded walkthrough: {{video_link}}
-Written report: {{report_link}}
-
-The report breaks down what to fix, work on, and improve across your fields, dates, emails, tasks, forms, and views. Watch the walkthrough first, then use the report as your checklist.
+The report attached breaks down what to fix, work on, and improve across your fields, dates, emails, tasks, forms, and views. Watch the walkthrough alongside the report and use it as your checklist.
 
 Have questions? Just reply to this email.
 
