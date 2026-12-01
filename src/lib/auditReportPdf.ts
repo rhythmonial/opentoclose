@@ -1,5 +1,5 @@
 import "server-only";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
 import { AUDIT_FEE, AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
 import { AUDIT_CHECKLIST, REPORT_PAIRS, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
@@ -42,8 +42,8 @@ function inline(text: string): Run[] {
     else if (m[4] !== undefined) out.push(...inline(m[4]).map((r) => ({ ...r, italic: true })));
     else if (m[5] !== undefined) out.push({ text: m[5] });
     else if (m[6] !== undefined) {
+      // A clickable link on its words.
       out.push({ text: m[6], link: m[7] });
-      if (m[6].trim() !== m[7]) out.push({ text: ` (${m[7]})` });
     }
     last = m.index + m[0].length;
   }
@@ -139,7 +139,11 @@ class Writer {
         this.page.drawText(wd.text, { x: cx, y: this.y - size, size, font: f, color });
         const ww = f.widthOfTextAtSize(wd.text, size);
         if (wd.run.link) {
-          this.page.drawRectangle({ x: cx, y: this.y - size - 1.5, width: ww, height: 0.5, color: NAVY });
+          // Underlined and clickable, joined to the word before it when it's
+          // the same link.
+          const sp = i > 0 && wd.space && line[i - 1].run.link === wd.run.link ? f.widthOfTextAtSize(" ", size) : 0;
+          this.page.drawRectangle({ x: cx - sp, y: this.y - size - 1.5, width: ww + sp, height: 0.5, color: NAVY });
+          this.link(wd.run.link, cx - sp, this.y - size - 3, ww + sp, size + 4);
         }
         cx += ww;
       });
@@ -161,6 +165,18 @@ class Writer {
     }
     if (line.length) flush();
   }
+  // A clickable area on the page that opens `url`.
+  link(url: string, x: number, y: number, width: number, height: number) {
+    const annot = this.doc.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: [x, y, x + width, y + height],
+      Border: [0, 0, 0],
+      A: { Type: "Action", S: "URI", URI: PDFString.of(url) },
+    });
+    this.page.node.addAnnot(this.doc.context.register(annot));
+  }
+
   newPage() {
     this.page = this.doc.addPage([W, H]);
     this.y = H - M;
@@ -266,16 +282,6 @@ export async function auditReportPdf({
   });
   w.y = lowest - 4;
 
-  if (videoLink) {
-    const lines = w.wrap(`Your recorded walkthrough: ${videoLink}`, font, 9.5, W - 2 * M - 16);
-    const h = lines.length * 13 + 10;
-    w.ensure(h);
-    w.page.drawRectangle({ x: M, y: w.y - h, width: W - 2 * M, height: h, color: TINT });
-    lines.forEach((line, i) => {
-      w.page.drawText(line, { x: M + 8, y: w.y - 14 - i * 13, size: 9.5, font, color: NAVY });
-    });
-    w.y -= h + 6;
-  }
 
   const heading = (label: string, about?: string) => {
     w.y -= 12;
@@ -306,7 +312,9 @@ export async function auditReportPdf({
   w.y -= 15;
   w.markdown(
     [
-      "1. **Watch your walkthrough video** (the link is in the email this report came with) alongside this report. It follows the same order.",
+      videoLink
+        ? `1. **[Watch your walkthrough video](${videoLink.replace(/[()\s]/g, encodeURIComponent)})** alongside this report. It follows the same order.`
+        : "1. **Watch your walkthrough video** alongside this report. It follows the same order.",
       "2. **Save this PDF** to your computer, then open it in Adobe Acrobat or Reader, Preview (Mac), or Chrome or Edge.",
       "3. **Tick each box** as you finish that item, then save the file (Ctrl+S, or Cmd+S on a Mac) to keep your progress. Phone apps and email previews may not keep your ticks.",
       "4. **Want me to make these updates for you?** See the last section of this report.",
