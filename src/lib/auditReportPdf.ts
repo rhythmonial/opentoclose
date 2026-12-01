@@ -392,7 +392,7 @@ function itemOutput(item: ChecklistItem, v: ChecklistValues): Output | null {
         ? { kind: "block", label: item.label, text: item.reportOn }
         : { kind: "block", label: item.label.replace(/ is yes$/i, ""), text: item.reportOff };
     case "duplicates": {
-      const dups = duplicateNames(str(item.key));
+      const dups = duplicateNames(str(item.key), arr(`${item.key}__detail`));
       return dups.length ? { kind: "list", label: item.label.replace(/\s*\(.*\)$/, ""), text: item.report, list: dups } : null;
     }
     case "prefixes": {
@@ -400,6 +400,9 @@ function itemOutput(item: ChecklistItem, v: ChecklistValues): Output | null {
       const check = prefixCheck(str(item.key));
       const label = item.label.replace(/\s*\(.*\)$/, "");
       if (!check.style) return { kind: "block", label, text: item.reportNone };
+      // The ones unticked are left out.
+      const skip = arr(`${item.key}__detail`);
+      check.missing = check.missing.filter((m) => !skip.includes(m.name));
       return check.missing.length
         ? {
             kind: "list",

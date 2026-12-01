@@ -210,8 +210,10 @@ function Item({
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {check.missing.map((m, i) => (
                     <li key={i}>
-                      {m.name}
-                      {m.reason === "different style" && <span className="text-xs text-ink-soft"> &middot; different style</span>}
+                      <Pick name={m.name} itemKey={item.key} values={values} onChange={onChange}>
+                        {m.name}
+                        {m.reason === "different style" && <span className="text-xs text-ink-soft"> &middot; different style</span>}
+                      </Pick>
                     </li>
                   ))}
                 </ul>
@@ -245,10 +247,12 @@ function Item({
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {groups.map((g) => (
                     <li key={g.name}>
-                      {g.name} <span className="font-semibold">({g.count}x)</span>
-                      {g.variants.length > 1 && (
-                        <span className="text-xs text-ink-soft"> &middot; as {g.variants.map((v) => `"${v}"`).join(", ")}</span>
-                      )}
+                      <Pick name={g.name} itemKey={item.key} values={values} onChange={onChange}>
+                        {g.name} <span className="font-semibold">({g.count}x)</span>
+                        {g.variants.length > 1 && (
+                          <span className="text-xs text-ink-soft"> &middot; as {g.variants.map((v) => `"${v}"`).join(", ")}</span>
+                        )}
+                      </Pick>
                     </li>
                   ))}
                 </ul>
@@ -259,6 +263,37 @@ function Item({
       );
     }
   }
+}
+
+// A found template, ticked to go in the report; unticked ones are saved in
+// the item's `__detail` list and left out.
+function Pick({
+  name,
+  itemKey,
+  values,
+  onChange,
+  children,
+}: {
+  name: string;
+  itemKey: string;
+  values: ChecklistValues;
+  onChange: (key: string, value: string | boolean | string[]) => void;
+  children: React.ReactNode;
+}) {
+  const key = `${itemKey}__detail`;
+  const skip = Array.isArray(values[key]) ? (values[key] as string[]) : [];
+  const on = !skip.includes(name);
+  return (
+    <label className={`flex cursor-pointer items-start gap-2 ${on ? "" : "text-ink-faint line-through"}`}>
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={() => onChange(key, on ? [...skip, name] : skip.filter((x) => x !== name))}
+        className="mt-0.5 h-4 w-4 shrink-0"
+      />
+      <span>{children}</span>
+    </label>
+  );
 }
 
 // Digits only (a percent can have a decimal point). Anything else typed is

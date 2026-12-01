@@ -869,8 +869,11 @@ export type ChecklistValues = Record<string, string | boolean | string[]>;
 
 // Template names that appear more than once (ignoring case and spacing),
 // each listed once in the form first seen.
-export function duplicateNames(text: string): string[] {
-  return duplicateGroups(text).map((g) => `${g.name} (${g.count}x)`);
+// `skip`: the ones unticked, left out of the report.
+export function duplicateNames(text: string, skip: string[] = []): string[] {
+  return duplicateGroups(text)
+    .filter((g) => !skip.includes(g.name))
+    .map((g) => `${g.name} (${g.count}x)`);
 }
 
 // A template name for comparing: case, spacing, dashes and punctuation
@@ -887,9 +890,7 @@ function sameName(name: string) {
 // Names pasted one per line, grouped where they're the same template.
 export function duplicateGroups(text: string) {
   const seen = new Map<string, { name: string; count: number; variants: string[] }>();
-  for (const line of text.split("\n")) {
-    const name = line.replace(/\s+/g, " ").trim();
-    if (!name) continue;
+  for (const name of pastedNames(text)) {
     const k = sameName(name) || name.toLowerCase();
     const e = seen.get(k);
     if (e) {
@@ -900,7 +901,19 @@ export function duplicateGroups(text: string) {
   return [...seen.values()].filter((e) => e.count > 1);
 }
 
-export const nameCount = (text: string) => text.split("\n").filter((l) => l.trim()).length;
+// Pasted names, one per line, without list bullets or numbering.
+export const pastedNames = (text: string) =>
+  text
+    .split("\n")
+    .map((l) =>
+      l
+        .replace(/^\s*(?:[*•·▪◦]|\d+[.)])\s+/, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean);
+
+export const nameCount = (text: string) => pastedNames(text).length;
 
 // Template title prefixes: "B - Name", "B: Name", "B | Name", "(B) Name",
 // "[B] Name" or "B Name", where the B can be a client type spelled out
@@ -924,7 +937,11 @@ const looksLikePrefix = (t: string) => /^[A-Za-z]{1,3}$|^[A-Za-z][/&+][A-Za-z]$/
 function titlePrefix(name: string): { format: PrefixFormat; token: string } | null {
   for (const format of Object.keys(PREFIX_FORMATS) as PrefixFormat[]) {
     const m = name.match(PREFIX_FORMATS[format].re);
-    if (m && looksLikePrefix(m[1].trim())) return { format, token: m[1].trim() };
+    if (!m) continue;
+    const token = m[1].trim();
+    // Anything in brackets at the start ("(Buyer Agent)") is a prefix.
+    const bracketed = (format === "paren" || format === "bracket") && token.split(/\s+/).length <= 3;
+    if (bracketed || looksLikePrefix(token)) return { format, token };
   }
   return null;
 }
@@ -932,10 +949,7 @@ function titlePrefix(name: string): { format: PrefixFormat; token: string } | nu
 // The format most titles use, and the titles that don't use it (no prefix,
 // or a different style).
 export function prefixCheck(text: string) {
-  const names = text
-    .split("\n")
-    .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+  const names = pastedNames(text);
   const found = names.map((name) => ({ name, prefix: titlePrefix(name) }));
   const counts = new Map<PrefixFormat, number>();
   for (const f of found) if (f.prefix) counts.set(f.prefix.format, (counts.get(f.prefix.format) ?? 0) + 1);
