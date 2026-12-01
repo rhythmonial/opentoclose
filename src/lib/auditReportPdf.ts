@@ -306,9 +306,7 @@ export async function auditReportPdf({
   w.y -= 15;
   w.markdown(
     [
-      videoLink
-        ? "1. **Watch your walkthrough video** (the link above) alongside this report. It follows the same order."
-        : "1. **Read through each section** in order. Each step builds on the one before it.",
+      "1. **Watch your walkthrough video** (the link is in the email this report came with) alongside this report. It follows the same order.",
       "2. **Save this PDF** to your computer, then open it in Adobe Acrobat or Reader, Preview (Mac), or Chrome or Edge.",
       "3. **Tick each box** as you finish that item, then save the file (Ctrl+S, or Cmd+S on a Mac) to keep your progress. Phone apps and email previews may not keep your ticks.",
       "4. **Want me to make these updates for you?** See the last section of this report.",
