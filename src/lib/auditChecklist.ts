@@ -882,6 +882,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
               'Create a snapshot called "All Contacts" to see and search all of your contacts.',
           },
           {
+            key: "view_contacts_no_connections",
+            type: "check",
+            label: "No contact connections",
+            report:
+              "Add assistants as connections to your main contacts, to save time adding them by hand. Contact connections aren't added when the main contact is entered through the intake form, so turn Contacts off in your intake form to take advantage of this feature.",
+          },
+          {
             key: "view_contacts",
             type: "textarea",
             label: "Other recommendations",
@@ -1078,6 +1085,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   view_submissions_no_snapshots: "Add an Intake Submissions snapshot",
   view_dates_no_snapshots: "Add an Upcoming Dates snapshot",
   view_contacts_no_snapshots: "Add an All Contacts snapshot",
+  view_contacts_no_connections: "Add contact connections",
   view_reports: "Recommendations",
 };
 // Facts shown side by side on the report.
