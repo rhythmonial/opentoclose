@@ -32,6 +32,7 @@ export async function sendSesEmail({
   text,
   headers = {},
   tags = {},
+  fromName = CAMPAIGN_FROM_NAME,
 }: {
   to: string;
   subject: string;
@@ -39,12 +40,13 @@ export async function sendSesEmail({
   text: string;
   headers?: Record<string, string>;
   tags?: Record<string, string>;
+  fromName?: string;
 }): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
   if (!sesConfigured()) return { ok: false, error: "Amazon SES isn't set up yet (add the AWS_SES keys in Vercel)." };
   try {
     const res = await ses().send(
       new SendEmailCommand({
-        FromEmailAddress: `${CAMPAIGN_FROM_NAME} <${CAMPAIGN_FROM_EMAIL}>`,
+        FromEmailAddress: `${fromName.replace(/[<>"]/g, "")} <${CAMPAIGN_FROM_EMAIL}>`,
         ReplyToAddresses: [CAMPAIGN_FROM_EMAIL],
         Destination: { ToAddresses: [to] },
         ConfigurationSetName: process.env.AWS_SES_CONFIGURATION_SET || undefined,
@@ -53,7 +55,7 @@ export async function sendSesEmail({
           Simple: {
             Subject: { Data: subject, Charset: "UTF-8" },
             Body: { Html: { Data: html, Charset: "UTF-8" }, Text: { Data: text, Charset: "UTF-8" } },
-            Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })),
+            Headers: Object.keys(headers).length ? Object.entries(headers).map(([Name, Value]) => ({ Name, Value })) : undefined,
           },
         },
       }),

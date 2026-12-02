@@ -1,9 +1,11 @@
 import "server-only";
 
-// Transactional email via Resend's REST API. Without RESEND_API_KEY
-// (e.g. local dev) messages are skipped, so support keeps working before
-// email is configured.
-const FROM = process.env.EMAIL_FROM ?? "TC Optimize <support@tcoptimize.com>";
+import { sendSesEmail, sesConfigured } from "@/lib/ses";
+
+// The site's own notification emails (support questions, replies and the
+// like), sent through Amazon SES like campaigns. Without the SES keys
+// (e.g. local dev) messages are skipped, so the site keeps working.
+const FROM_NAME = process.env.EMAIL_FROM_NAME ?? "OTC Setup with Josie";
 
 export const SUPPORT_INBOX =
   process.env.SUPPORT_INBOX_EMAIL ?? "setup@tcoptimize.com";
@@ -31,9 +33,8 @@ export async function sendEmail({
   ctaLabel: string;
   ctaUrl: string;
 }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.warn(`RESEND_API_KEY not set; skipped email "${subject}" to ${to}`);
+  if (!sesConfigured()) {
+    console.warn(`Amazon SES not set up; skipped email "${subject}" to ${to}`);
     return;
   }
 
@@ -46,25 +47,12 @@ export async function sendEmail({
   <p style="color:#597ea2;font-size:12px">TC Optimize &middot; Save Time, Make Cents</p>
 </div>`;
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: FROM,
-        to,
-        subject,
-        html,
-        text: `${heading}\n\n${body}\n\n${ctaLabel}: ${ctaUrl}`,
-      }),
-    });
-    if (!res.ok) {
-      console.error(`Email "${subject}" to ${to} failed: ${await res.text()}`);
-    }
-  } catch (err) {
-    console.error(`Email "${subject}" to ${to} failed:`, err);
-  }
+  const res = await sendSesEmail({
+    to,
+    subject,
+    html,
+    text: `${heading}\n\n${body}\n\n${ctaLabel}: ${ctaUrl}`,
+    fromName: FROM_NAME,
+  });
+  if (!res.ok) console.error(`Email "${subject}" to ${to} failed: ${res.error}`);
 }
