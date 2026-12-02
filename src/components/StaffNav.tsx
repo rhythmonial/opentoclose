@@ -12,6 +12,7 @@ const LINKS = [
 ];
 
 const DEV_LINKS = [
+  { href: "/dashboard/leads", label: "Leads" },
   { href: "/dashboard/tasks", label: "Tasks" },
   { href: "/dashboard/resources", label: "Resources" },
 ];

@@ -1,0 +1,134 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+
+// The Leads tab (the email list): add, edit, import, tag, unsubscribe and
+// delete. Runs as the signed-in staff member, so the staff-only policies
+// apply.
+
+type Result = { ok: boolean; error?: string };
+const UUID = /^[0-9a-f-]{36}$/i;
+const ids = (list: string[]) => list.filter((id) => UUID.test(id)).slice(0, 5000);
+const clean = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const tagName = (t: string) =>
+  t
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9 _-]+/g, "")
+    .replace(/\s+/g, "-")
+    .slice(0, 40);
+export type ContactInput = {
+  id?: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  company: string;
+  phone: string;
+  tags: string[];
+  notes: string;
+  unsubscribed: boolean;
+};
+
+function done() {
+  revalidatePath("/dashboard/leads");
+}
+
+export async function saveContact(input: ContactInput): Promise<Result & { id?: string }> {
+  const email = clean(input.email, 254).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+  const supabase = await createClient();
+  const row = {
+    email,
+    first_name: clean(input.first_name) || null,
+    last_name: clean(input.last_name) || null,
+    company: clean(input.company) || null,
+    phone: clean(input.phone, 40) || null,
+    tags: [...new Set(input.tags.map(tagName).filter(Boolean))].slice(0, 30),
+    notes: clean(input.notes, 5000) || null,
+    updated_at: new Date().toISOString(),
+  };
+  if (input.id && UUID.test(input.id)) {
+    const { data: current } = await supabase.from("email_contacts").select("unsubscribed_at").eq("id", input.id).maybeSingle();
+    if (!current) return { ok: false, error: "That lead no longer exists." };
+    const unsubscribed_at = input.unsubscribed ? (current.unsubscribed_at ?? new Date().toISOString()) : null;
+    const { error } = await supabase.from("email_contacts").update({ ...row, unsubscribed_at }).eq("id", input.id);
+    if (error) return { ok: false, error: error.message.includes("email_contacts_email_key") ? "Another lead has that email." : error.message };
+    done();
+    return { ok: true, id: input.id };
+  }
+  const { data, error } = await supabase
+    .from("email_contacts")
+    .insert({ ...row, source: "manual", unsubscribed_at: input.unsubscribed ? new Date().toISOString() : null })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: error.message.includes("email_contacts_email_key") ? "That email is already a lead." : error.message };
+  done();
+  return { ok: true, id: data.id };
+}
+
+export type ImportRow = { email: string; first_name?: string; last_name?: string; company?: string; phone?: string };
+
+// One chunk of an import (the page sends them in chunks).
+export async function importContacts(
+  rows: ImportRow[],
+  tags: string[],
+): Promise<Result & { added?: number; updated?: number; skipped?: number }> {
+  if (!Array.isArray(rows) || rows.length > 1000) return { ok: false, error: "Too many rows at once." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("email_contacts_import", {
+    rows: rows.map((r) => ({
+      email: clean(r.email, 254),
+      first_name: clean(r.first_name),
+      last_name: clean(r.last_name),
+      company: clean(r.company),
+      phone: clean(r.phone, 40),
+    })),
+    add_tags: [...new Set(tags.map(tagName).filter(Boolean))].slice(0, 10),
+  });
+  if (error) return { ok: false, error: error.message };
+  done();
+  const d = (data ?? {}) as { added?: number; updated?: number; skipped?: number };
+  return { ok: true, added: d.added ?? 0, updated: d.updated ?? 0, skipped: d.skipped ?? 0 };
+}
+
+export async function tagContacts(list: string[], tag: string, add: boolean): Promise<Result> {
+  const t = tagName(tag);
+  if (!t) return { ok: false, error: "Enter a tag." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("email_contacts_tag", { ids: ids(list), tag: t, add });
+  if (error) return { ok: false, error: error.message };
+  done();
+  return { ok: true };
+}
+
+// Ids go in the request's web address, so they're sent in small groups.
+function groups(list: string[]) {
+  const all = ids(list);
+  const out: string[][] = [];
+  for (let i = 0; i < all.length; i += 150) out.push(all.slice(i, i + 150));
+  return out;
+}
+
+export async function setContactsUnsubscribed(list: string[], unsubscribed: boolean): Promise<Result> {
+  const supabase = await createClient();
+  for (const group of groups(list)) {
+    const q = supabase.from("email_contacts");
+    const { error } = unsubscribed
+      ? await q.update({ unsubscribed_at: new Date().toISOString() }).in("id", group).is("unsubscribed_at", null)
+      : await q.update({ unsubscribed_at: null }).in("id", group);
+    if (error) return { ok: false, error: error.message };
+  }
+  done();
+  return { ok: true };
+}
+
+export async function deleteContacts(list: string[]): Promise<Result> {
+  const supabase = await createClient();
+  for (const group of groups(list)) {
+    const { error } = await supabase.from("email_contacts").delete().in("id", group);
+    if (error) return { ok: false, error: error.message };
+  }
+  done();
+  return { ok: true };
+}
