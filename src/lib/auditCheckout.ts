@@ -23,7 +23,7 @@ export async function auditCheckoutUrl(
             unit_amount: AUDIT_FEE * 100,
             product_data: {
               name: "OTC Audit",
-              description: "A recorded walkthrough and written report of your Open to Close account.",
+              description: "A full review of your Open to Close account: a written report and a slideshow walkthrough.",
             },
           },
         },

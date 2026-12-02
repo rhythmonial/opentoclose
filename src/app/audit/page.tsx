@@ -7,21 +7,23 @@ import { AuditForm } from "./AuditForm";
 export const metadata: Metadata = {
   title: "$55 OTC Audit | OTC Setup with Josie",
   description:
-    "A review of your Open to Close account with a recorded walkthrough and written report of what's broken, missing, or could be optimized.",
+    "A full review of your Open to Close account, with a written report and a slideshow walkthrough of what's broken, missing, or could be optimized.",
 };
 
 // What the audit covers, then how it's delivered.
 const CHECKS = [
-  ["Fields", "Audit your field order for intake and workflow efficiency."],
-  ["Dates", "Confirm date calculations and intake trigger functionality."],
-  ["Emails", "Verify accuracy with your merge fields and templates."],
-  ["Tasks", "Make sure the tasks and templates you need are in place."],
-  ["Forms", "Review your intake form setup and suggest improvements."],
-  ["Views", "Make sure the property, contact, and task views needed are in place."],
+  ["Account & Teams", "Review your plan, team setup, and account details."],
+  ["Integrations", "Check which integrations are connected and in use."],
+  ["Global Settings", "Review your personal, application, contact role, document, file role, and intake settings."],
+  ["Account Health", "Run your account health analysis and flag what needs cleaning up."],
+  ["Fields", "Audit your field groups, sections, and field order for intake and workflow efficiency."],
+  ["Templates", "Review your email, task, document, date, field, and text templates for duplicates, prefixes, and merge fields."],
+  ["Intake Forms", "Review your intake forms, conditions, triggers, and date calculations, and suggest improvements."],
+  ["Views", "Make sure the dashboard, property, task, trigger, date, and contact views you need are in place."],
 ];
 const TERMS = [
   ["Turn-Around Time", "All deliverables will be emailed within 5 business days from your Audit Date."],
-  ["Deliverables", "A recorded walkthrough and a written report on what to fix, work on, or improve."],
+  ["Deliverables", "A written report with a to-do list of every fix, plus a slideshow walkthrough showing where to find each correction in your account."],
   ["Bonus Offer", `Your $${AUDIT_FEE} is credited toward implementation if you hire us to make the updates.`],
 ];
 
@@ -80,8 +82,8 @@ export default async function AuditPage({
             </dl>
           </div>
           <p className="mx-auto mt-5 max-w-2xl text-center text-sm font-semibold text-gold">
-            We take 5 audits a week. Audit dates are first come, first served, and this offer expires on
-            12/31/26.
+            We take 10 audits a week through the end of the year. Audit dates are first come, first served,
+            and this offer expires on 12/31/26.
           </p>
         </div>
       </section>

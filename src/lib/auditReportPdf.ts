@@ -313,8 +313,8 @@ export async function auditReportPdf({
   w.markdown(
     [
       videoLink
-        ? `1. **[Watch your walkthrough video](${videoLink.replace(/[()\s]/g, encodeURIComponent)})** alongside this report. It follows the same order.`
-        : "1. **Watch your walkthrough video** alongside this report. It follows the same order.",
+        ? `1. **[Open your slideshow walkthrough](${videoLink.replace(/[()\s]/g, encodeURIComponent)})** alongside this report. It shows where to find each correction in your account, in the same order.`
+        : "1. **Open your slideshow walkthrough** alongside this report. It shows where to find each correction in your account, in the same order.",
       "2. **Save this PDF** to your computer, then open it in Adobe or Reader, Preview (Mac), or Chrome or Edge.",
       "3. **Tick each box** as you finish that item, then save the file (Ctrl+S, or Cmd+S on a Mac) to keep your progress. Phone apps and email previews may not keep your ticks.",
       "4. **Want me to make these updates for you?** See the last section of this report.",

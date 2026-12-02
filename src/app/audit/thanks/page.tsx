@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const STEPS = [
   "You'll receive an email within 24 hours with your Audit Date.",
   `If you chose to share your Open to Close login directly, text it to ${AUDIT_TEXT_NUMBER} ("OTC Audit for [your name] at [your team] - username, password").`,
-  "Within 5 business days of your Audit Date, you'll get a recorded walkthrough and a written report on what to fix, work on, or improve.",
+  "Within 5 business days of your Audit Date, you'll get a written report and a slideshow walkthrough on what to fix, work on, or improve.",
   "If you'd like us to make the updates, your audit fee is credited toward implementation.",
 ];
 

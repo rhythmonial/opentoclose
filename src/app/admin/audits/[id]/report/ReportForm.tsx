@@ -34,7 +34,7 @@ export function ReportForm({
   const [delivered, setDelivered] = useState(initialDelivered);
 
   // Run Report: saves it as complete, then opens the PDF in a new tab (to
-  // record the walkthrough video beside it). Opening it delivers it, so
+  // build the walkthrough beside it). Opening it delivers it, so
   // today becomes its delivered date if it hasn't one.
   async function runReport() {
     // Opened now, while it's still the click, so it isn't blocked as a popup.
@@ -203,7 +203,7 @@ export function ReportForm({
           </dl>
           {videoLink && (
             <p className="mt-3 rounded-lg bg-accent-soft/50 px-3 py-2 text-sm text-navy">
-              <span className="font-semibold">Your recorded walkthrough:</span>{" "}
+              <span className="font-semibold">Your slideshow walkthrough:</span>{" "}
               <a href={videoLink} className="break-all underline">
                 {videoLink}
               </a>

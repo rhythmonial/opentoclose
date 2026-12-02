@@ -164,7 +164,7 @@ export default async function AuditRequestPage({
             </div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink">Video link</span>
+                <span className="text-sm font-medium text-ink">Walkthrough link</span>
                 <LinkInput name="video_link" initial={r.video_link ?? ""} />
                 {r.video_link && (
                   <a href={r.video_link} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent">

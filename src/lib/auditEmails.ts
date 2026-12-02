@@ -21,7 +21,7 @@ I'm looking forward to getting you going!`,
     subject: "Your OTC Audit is booked for {{audit_date}}",
     body: `Hi {{first_name}}!
 
-You're all set! Your OTC Audit is booked for {{audit_date}}, and you'll get your recorded walkthrough and written report by {{report_due}}.
+You're all set! Your OTC Audit is booked for {{audit_date}}, and you'll get your written report and slideshow walkthrough by {{report_due}}.
 {{#no_login}}
 If you chose to share your login directly, please text it to 813-906-6019 before your Audit Date:
 "OTC Audit for {{name}} at {{team}} - username, password"
@@ -37,10 +37,10 @@ Josie`,
     subject: "Your OTC Audit Report is ready",
     body: `Hi {{first_name}}!
 
-Your OTC Audit is complete! Watch and download your walkthrough here:
+Your OTC Audit is complete! Here's your slideshow walkthrough, showing where to find each correction in your account:
 {{video_link}}
 
-The report attached breaks down what to fix, work on, and improve across your fields, dates, emails, tasks, forms, and views. Watch the walkthrough alongside the report and use it as your checklist.
+The report attached breaks down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the walkthrough alongside the report and use the report as your checklist.
 
 Have questions? Just reply to this email.
 
