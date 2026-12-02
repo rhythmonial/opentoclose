@@ -1,0 +1,241 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { oneClickUrl, renderCampaign, unsubscribeUrl, CAMPAIGN_FROM_EMAIL } from "@/lib/campaignRender";
+import { sendSesEmail } from "@/lib/ses";
+
+type Result = { ok: boolean; error?: string };
+const UUID = /^[0-9a-f-]{36}$/i;
+const BATCH = 50;
+const AT_ONCE = 8;
+
+async function staff() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  return supabase;
+}
+type Db = Awaited<ReturnType<typeof staff>>;
+
+export async function createCampaign() {
+  const supabase = await staff();
+  const { data, error } = await supabase
+    .from("email_campaigns")
+    .insert({ name: `New campaign ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York" })}` })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "Couldn't create the campaign.");
+  redirect(`/dashboard/leads/campaigns/${data.id}`);
+}
+
+export async function duplicateCampaign(id: string) {
+  if (!UUID.test(id)) return;
+  const supabase = await staff();
+  const { data: c } = await supabase.from("email_campaigns").select("*").eq("id", id).maybeSingle();
+  if (!c) return;
+  const { data } = await supabase
+    .from("email_campaigns")
+    .insert({ name: `${c.name} (copy)`, subject: c.subject, preview_text: c.preview_text, format: c.format, body: c.body, tags: c.tags, exclude_tags: c.exclude_tags })
+    .select("id")
+    .single();
+  if (data) redirect(`/dashboard/leads/campaigns/${data.id}`);
+}
+
+export type CampaignDraft = {
+  name: string;
+  subject: string;
+  preview_text: string;
+  format: "markdown" | "html";
+  body: string;
+  tags: string[];
+  exclude_tags: string[];
+};
+
+export async function saveCampaign(id: string, d: CampaignDraft): Promise<Result> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown campaign." };
+  const supabase = await staff();
+  const { error } = await supabase
+    .from("email_campaigns")
+    .update({
+      name: d.name.trim().slice(0, 200) || "Untitled campaign",
+      subject: d.subject.slice(0, 300),
+      preview_text: d.preview_text.slice(0, 300),
+      format: d.format === "html" ? "html" : "markdown",
+      body: d.body.slice(0, 500000),
+      tags: d.tags.slice(0, 30),
+      exclude_tags: d.exclude_tags.slice(0, 30),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .in("status", ["draft", "scheduled"]);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+// Everyone who'd get it: subscribed, not bounced or marked as spam, with
+// any of the tags (everyone if none) and none of the excluded tags.
+async function recipients(supabase: Db, tags: string[], exclude: string[]) {
+  const out: { id: string; email: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase
+      .from("email_contacts")
+      .select("id, email")
+      .is("unsubscribed_at", null)
+      .is("bounced_at", null)
+      .is("complained_at", null);
+    if (tags.length) q = q.overlaps("tags", tags);
+    if (exclude.length) q = q.not("tags", "ov", `{${exclude.map((t) => `"${t.replace(/"/g, "")}"`).join(",")}}`);
+    const { data } = await q.order("created_at").range(from, from + 999);
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+export async function countRecipients(tags: string[], exclude: string[]): Promise<number> {
+  return (await recipients(await staff(), tags, exclude)).length;
+}
+
+async function sendOne(
+  campaign: { id: string; subject: string; preview_text: string; format: string; body: string },
+  contact: { email: string; first_name: string | null; last_name: string | null; company: string | null; unsubscribe_token: string },
+  test = false,
+) {
+  const msg = renderCampaign(campaign, contact, unsubscribeUrl(contact.unsubscribe_token));
+  return sendSesEmail({
+    to: contact.email,
+    subject: test ? `[Test] ${msg.subject}` : msg.subject,
+    html: msg.html,
+    text: msg.text,
+    headers: {
+      "List-Unsubscribe": `<${oneClickUrl(contact.unsubscribe_token)}>, <mailto:${CAMPAIGN_FROM_EMAIL}?subject=unsubscribe>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+    tags: { campaign: campaign.id },
+  });
+}
+
+// A test to one address (merge fields from that lead if they're on the
+// list, otherwise blank).
+export async function sendTest(id: string, to: string): Promise<Result> {
+  const email = to.trim().toLowerCase();
+  if (!UUID.test(id) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+  const supabase = await staff();
+  const { data: c } = await supabase.from("email_campaigns").select("*").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, error: "Unknown campaign." };
+  const { data: lead } = await supabase
+    .from("email_contacts")
+    .select("email, first_name, last_name, company, unsubscribe_token")
+    .ilike("email", email)
+    .maybeSingle();
+  const res = await sendOne(
+    c,
+    lead ?? { email, first_name: null, last_name: null, company: null, unsubscribe_token: "00000000-0000-0000-0000-000000000000" },
+    true,
+  );
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
+}
+
+// Queues an email for everyone it goes to, then the page sends them in
+// batches (sendBatch).
+export async function startCampaign(id: string): Promise<Result & { total?: number }> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown campaign." };
+  const supabase = await staff();
+  const { data: c } = await supabase.from("email_campaigns").select("*").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, error: "Unknown campaign." };
+  if (c.status !== "draft" && c.status !== "scheduled") return { ok: false, error: "This campaign has already been sent." };
+  if (!c.subject.trim() || !c.body.trim()) return { ok: false, error: "Add a subject and a message first." };
+  const list = await recipients(supabase, c.tags, c.exclude_tags);
+  if (list.length === 0) return { ok: false, error: "No one matches these tags." };
+  for (let i = 0; i < list.length; i += 500) {
+    const { error } = await supabase
+      .from("email_sends")
+      .upsert(
+        list.slice(i, i + 500).map((r) => ({ campaign_id: id, contact_id: r.id, email: r.email })),
+        { onConflict: "campaign_id,contact_id", ignoreDuplicates: true },
+      );
+    if (error) return { ok: false, error: error.message };
+  }
+  await supabase.from("email_campaigns").update({ status: "sending", started_at: new Date().toISOString() }).eq("id", id);
+  revalidatePath("/dashboard/leads/campaigns");
+  return { ok: true, total: list.length };
+}
+
+// Sends the next batch. Returns how many are left (0 when it's done).
+export async function sendBatch(id: string): Promise<Result & { left?: number; sent?: number; failed?: number }> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown campaign." };
+  const supabase = await staff();
+  const { data: c } = await supabase.from("email_campaigns").select("*").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, error: "Unknown campaign." };
+  if (c.status !== "sending") return { ok: true, left: 0 };
+  const { data: queued } = await supabase
+    .from("email_sends")
+    .select("id, contact_id, email_contacts(email, first_name, last_name, company, unsubscribe_token, unsubscribed_at, bounced_at, complained_at)")
+    .eq("campaign_id", id)
+    .eq("status", "queued")
+    .limit(BATCH);
+  let sent = 0;
+  let failed = 0;
+  const rows = queued ?? [];
+  for (let i = 0; i < rows.length; i += AT_ONCE) {
+    await Promise.all(
+      rows.slice(i, i + AT_ONCE).map(async (row) => {
+        const contact = row.email_contacts;
+        // Unsubscribed (or bounced) since it was queued: skip them.
+        if (!contact || contact.unsubscribed_at || contact.bounced_at || contact.complained_at) {
+          await supabase.from("email_sends").update({ status: "skipped" }).eq("id", row.id);
+          return;
+        }
+        const res = await sendOne(c, contact);
+        if (res.ok) {
+          sent++;
+          await supabase
+            .from("email_sends")
+            .update({ status: "sent", message_id: res.messageId, sent_at: new Date().toISOString() })
+            .eq("id", row.id);
+        } else {
+          failed++;
+          await supabase.from("email_sends").update({ status: "failed", error: res.error }).eq("id", row.id);
+        }
+      }),
+    );
+  }
+  // Stop on the first batch where nothing could send (keys missing,
+  // account paused), leaving the rest queued to resume.
+  if (rows.length > 0 && sent === 0 && failed > 0) {
+    const { data: last } = await supabase.from("email_sends").select("error").eq("campaign_id", id).eq("status", "failed").limit(1).maybeSingle();
+    await supabase.from("email_sends").update({ status: "queued", error: null }).eq("campaign_id", id).eq("status", "failed");
+    return { ok: false, error: last?.error ?? "Couldn't send." };
+  }
+  const { count } = await supabase
+    .from("email_sends")
+    .select("id", { count: "exact", head: true })
+    .eq("campaign_id", id)
+    .eq("status", "queued");
+  if (!count) {
+    await supabase.from("email_campaigns").update({ status: "sent", finished_at: new Date().toISOString() }).eq("id", id);
+    revalidatePath("/dashboard/leads/campaigns");
+  }
+  return { ok: true, left: count ?? 0, sent, failed };
+}
+
+// Stops a send part-way: the rest aren't sent.
+export async function cancelCampaign(id: string): Promise<Result> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown campaign." };
+  const supabase = await staff();
+  await supabase.from("email_sends").update({ status: "skipped" }).eq("campaign_id", id).eq("status", "queued");
+  await supabase.from("email_campaigns").update({ status: "canceled", finished_at: new Date().toISOString() }).eq("id", id);
+  revalidatePath("/dashboard/leads/campaigns");
+  return { ok: true };
+}
+
+export async function deleteCampaign(id: string) {
+  if (!UUID.test(id)) return;
+  const supabase = await staff();
+  await supabase.from("email_campaigns").delete().eq("id", id).in("status", ["draft", "scheduled", "canceled"]);
+  redirect("/dashboard/leads/campaigns");
+}

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { LeadsList } from "./LeadsList";
+import { LeadsTabs } from "./LeadsTabs";
 
 export const metadata: Metadata = { title: "Leads | OTC Setup with Josie" };
 
@@ -37,7 +38,8 @@ export default async function LeadsPage({
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="font-display text-2xl font-bold text-navy">Leads</h1>
-      <p className="mt-1 text-sm text-ink-soft">
+      <LeadsTabs active="leads" />
+      <p className="mt-4 text-sm text-ink-soft">
         Everyone you can email: site sign-ups, audit requests and the lists you import.
       </p>
       <LeadsList contacts={contacts} initial={{ q: sp.q ?? "", tag: sp.tag ?? "", status: sp.status ?? "" }} />

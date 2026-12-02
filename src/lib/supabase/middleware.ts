@@ -13,6 +13,9 @@ const PUBLIC_PATHS = [
   "/invite",
   "/audit",
   "/api/stripe/webhook",
+  "/unsubscribe",
+  "/api/unsubscribe",
+  "/api/ses/events",
 ];
 
 export async function updateSession(request: NextRequest) {
