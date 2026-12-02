@@ -51,8 +51,8 @@ export function ImportContacts({
   const [ruleCol, setRuleCol] = useState<number | null>(null);
   const [ruleValue, setRuleValue] = useState("");
   const [ruleStage, setRuleStage] = useState<ContactStage>("subscriber");
-  // A column whose values become tags, one per value ("STP MemberPress,
-  // WordPress" -> from-stp-memberpress and from-wordpress).
+  // A column whose values become tags, one per word ("STPMemberPress
+  // WordPress" -> stpmemberpress and wordpress).
   const [tagCol, setTagCol] = useState<number | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export function ImportContacts({
       // The list's own tag: import-<file name> ("Master Client List.csv" ->
       // import-master-client-list).
       if (!tags) setTags(slug(file.name.replace(/\.[^.]+$/, "")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
-      // A source-like column becomes tags ("from-…") by default.
+      // A source-like column becomes tags by default.
       const src = t.columns.findIndex((c) => /source|origin|from|list/i.test(c));
       setTagCol(src >= 0 ? src : null);
     } catch {
@@ -100,10 +100,9 @@ export function ImportContacts({
           tagCol === null
             ? []
             : (r[tagCol] ?? "")
-                .split(/[,;|/\n]+/)
+                .split(/[\s,;|/]+/)
                 .map((v) => slug(v))
-                .filter(Boolean)
-                .map((v) => `from-${v}`);
+                .filter(Boolean);
         return {
           email: cell(r, "email"),
           first_name: first,
@@ -260,7 +259,7 @@ export function ImportContacts({
                       ))}
                     </select>
                     <span className="text-xs text-ink-faint">
-                      (each value becomes its own tag: &ldquo;STP MemberPress, WordPress&rdquo; &rarr; from-stp-memberpress and from-wordpress)
+                      (each word becomes its own tag: &ldquo;STPMemberPress WordPress&rdquo; &rarr; stpmemberpress and wordpress)
                     </span>
                   </label>
                   {map.email !== undefined && (
