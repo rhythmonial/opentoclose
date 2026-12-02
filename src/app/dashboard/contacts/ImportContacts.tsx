@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CONTACT_FILE_ACCEPT, readContactFile, type ContactTable } from "@/lib/contactFiles";
+import { CONTACT_STAGES, type ContactStage } from "@/lib/contactStages";
 import { importContacts, type ImportRow } from "./email-actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
@@ -16,11 +17,12 @@ const FIELDS: { key: Field; label: string; guess: RegExp }[] = [
   { key: "phone", label: "Phone", guess: /phone|mobile|cell/i },
 ];
 
-// Import a list (CSV, Excel, vCard): match its columns, tag everyone in it,
+// Import a list (CSV, Excel, vCard): match its columns, choose the stage
+// (with an exception for rows whose column says something), tag everyone,
 // confirm they're people Josie knows, then add them in chunks. Anyone
 // already on the list keeps their details and subscription; missing
-// details are filled in and the tags added.
-export function ImportLeads({
+// details are filled in, tags added, and their stage only moves up.
+export function ImportContacts({
   tagOptions,
   onClose,
   onDone,
@@ -33,6 +35,13 @@ export function ImportLeads({
   const [fileName, setFileName] = useState("");
   const [map, setMap] = useState<Record<Field, number>>({} as Record<Field, number>);
   const [tags, setTags] = useState("");
+  const [stage, setStage] = useState<ContactStage>("subscriber");
+  // "Rows where [column] says [value] are [stage] instead."
+  const [ruleCol, setRuleCol] = useState<number | null>(null);
+  const [ruleValue, setRuleValue] = useState("");
+  const [ruleStage, setRuleStage] = useState<ContactStage>("subscriber");
+  // A column whose values become tags ("Pipedrive" -> from-pipedrive).
+  const [tagCol, setTagCol] = useState<number | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -52,6 +61,9 @@ export function ImportLeads({
       }
       setMap(guessed);
       if (!tags) setTags(`import-${new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}`);
+      // A source-like column becomes tags ("from-…") by default.
+      const src = t.columns.findIndex((c) => /source|origin|from|list/i.test(c));
+      setTagCol(src >= 0 ? src : null);
     } catch {
       setError("Couldn't read that file. Try a CSV or Excel (.xlsx) file with a header row.");
     }
@@ -69,10 +81,20 @@ export function ImportLeads({
           first = parts.shift() ?? "";
           last = parts.join(" ");
         }
-        return { email: cell(r, "email"), first_name: first, last_name: last, company: cell(r, "company"), phone: cell(r, "phone") };
+        const ruled = ruleCol !== null && ruleValue.trim() && (r[ruleCol] ?? "").toLowerCase().includes(ruleValue.trim().toLowerCase());
+        const fromTag = tagCol !== null && (r[tagCol] ?? "").trim() ? [`from-${(r[tagCol] ?? "").trim()}`] : [];
+        return {
+          email: cell(r, "email"),
+          first_name: first,
+          last_name: last,
+          company: cell(r, "company"),
+          phone: cell(r, "phone"),
+          stage: ruled ? ruleStage : stage,
+          tags: fromTag,
+        };
       })
       .filter((r) => r.email);
-  }, [table, map]);
+  }, [table, map, stage, ruleCol, ruleValue, ruleStage, tagCol]);
   const valid = rows.filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)).length;
 
   async function run() {
@@ -98,7 +120,7 @@ export function ImportLeads({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4" onClick={onClose}>
       <div className="mt-10 w-full max-w-2xl rounded-xl bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-bold text-navy">Import leads</h2>
+        <h2 className="font-display text-lg font-bold text-navy">Import contacts</h2>
 
         {result ? (
           <div className="mt-4 flex flex-col gap-3 text-sm text-ink">
@@ -158,6 +180,74 @@ export function ImportLeads({
                       </label>
                     ))}
                   </div>
+                </div>
+
+                <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg px-3 py-3">
+                  <label className="flex flex-wrap items-center gap-2 text-sm text-ink">
+                    Everyone in this list is a
+                    <select value={stage} onChange={(e) => setStage(e.target.value as ContactStage)} className={`${INPUT} py-1.5`}>
+                      {CONTACT_STAGES.map((st) => (
+                        <option key={st.key} value={st.key}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
+                    except rows where
+                    <select
+                      value={ruleCol ?? ""}
+                      onChange={(e) => setRuleCol(e.target.value === "" ? null : Number(e.target.value))}
+                      className={`${INPUT} py-1.5`}
+                    >
+                      <option value="">(no exception)</option>
+                      {table.columns.map((c, i) => (
+                        <option key={i} value={i}>
+                          {c || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                    {ruleCol !== null && (
+                      <>
+                        says
+                        <input value={ruleValue} onChange={(e) => setRuleValue(e.target.value)} placeholder="e.g. Pipedrive" className={`${INPUT} w-36 py-1.5`} />
+                        , who are
+                        <select value={ruleStage} onChange={(e) => setRuleStage(e.target.value as ContactStage)} className={`${INPUT} py-1.5`}>
+                          {CONTACT_STAGES.map((st) => (
+                            <option key={st.key} value={st.key}>
+                              {st.label}
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    )}
+                  </div>
+                  <label className="flex flex-wrap items-center gap-2 text-sm text-ink">
+                    Tag each row with where it came from, using
+                    <select
+                      value={tagCol ?? ""}
+                      onChange={(e) => setTagCol(e.target.value === "" ? null : Number(e.target.value))}
+                      className={`${INPUT} py-1.5`}
+                    >
+                      <option value="">(no column)</option>
+                      {table.columns.map((c, i) => (
+                        <option key={i} value={i}>
+                          {c || `Column ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-xs text-ink-faint">(a value like &ldquo;STP&rdquo; becomes the tag from-stp)</span>
+                  </label>
+                  {map.email !== undefined && (
+                    <p className="text-xs text-ink-soft">
+                      {CONTACT_STAGES.map((st) => {
+                        const n = rows.filter((r) => r.stage === st.key).length;
+                        return n ? `${n.toLocaleString()} ${n === 1 ? st.label.toLowerCase() : st.plural.toLowerCase()}` : null;
+                      })
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
                 </div>
 
                 <label className="flex flex-col gap-1">

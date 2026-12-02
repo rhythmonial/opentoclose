@@ -1130,6 +1130,7 @@ export type Database = {
           company: string | null
           phone: string | null
           tags: string[]
+          stage: string
           source: string
           notes: string | null
           lead_id: string | null
@@ -1148,6 +1149,7 @@ export type Database = {
           company?: string | null
           phone?: string | null
           tags?: string[]
+          stage?: string
           source?: string
           notes?: string | null
           lead_id?: string | null
@@ -1166,6 +1168,7 @@ export type Database = {
           company?: string | null
           phone?: string | null
           tags?: string[]
+          stage?: string
           source?: string
           notes?: string | null
           lead_id?: string | null
@@ -1188,6 +1191,7 @@ export type Database = {
           body: string
           tags: string[]
           exclude_tags: string[]
+          stages: string[]
           status: string
           scheduled_at: string | null
           started_at: string | null
@@ -1204,6 +1208,7 @@ export type Database = {
           body?: string
           tags?: string[]
           exclude_tags?: string[]
+          stages?: string[]
           status?: string
           scheduled_at?: string | null
           started_at?: string | null
@@ -1220,6 +1225,7 @@ export type Database = {
           body?: string
           tags?: string[]
           exclude_tags?: string[]
+          stages?: string[]
           status?: string
           scheduled_at?: string | null
           started_at?: string | null

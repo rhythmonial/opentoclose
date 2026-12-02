@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
 import { setUrlParam } from "@/lib/urlState";
-import { deleteContacts, saveContact, setContactsUnsubscribed, tagContacts } from "./email-actions";
-import { ImportLeads } from "./ImportLeads";
+import { CONTACT_STAGES, STAGE_STYLE, stageLabel, type ContactStage } from "@/lib/contactStages";
+import { deleteContacts, saveContact, setContactsStage, setContactsUnsubscribed, tagContacts } from "./email-actions";
+import { ImportContacts } from "./ImportContacts";
 
 type Contact = Tables<"email_contacts">;
 
@@ -25,17 +26,18 @@ export function contactStatus(c: Contact) {
 
 const STATUSES = ["Subscribed", "Unsubscribed", "Bounced", "Marked as spam"];
 
-export function LeadsList({
+export function ContactsList({
   contacts,
   initial,
 }: {
   contacts: Contact[];
-  initial: { q: string; tag: string; status: string };
+  initial: { q: string; tag: string; status: string; stage: string };
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initial.q);
   const [tag, setTag] = useState(initial.tag);
   const [status, setStatus] = useState(initial.status);
+  const [stage, setStage] = useState(initial.stage);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
@@ -55,14 +57,18 @@ export function LeadsList({
       (c) =>
         (!tag || c.tags.includes(tag)) &&
         (!status || contactStatus(c) === status) &&
+        (!stage || c.stage === stage) &&
         (!needle ||
           [c.email, c.first_name, c.last_name, c.company, c.phone].some((v) => v?.toLowerCase().includes(needle))),
     );
-  }, [contacts, q, tag, status]);
+  }, [contacts, q, tag, status, stage]);
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const c of contacts) out[contactStatus(c)] = (out[contactStatus(c)] ?? 0) + 1;
+    for (const c of contacts) {
+      out[contactStatus(c)] = (out[contactStatus(c)] ?? 0) + 1;
+      out[c.stage] = (out[c.stage] ?? 0) + 1;
+    }
     return out;
   }, [contacts]);
 
@@ -84,26 +90,34 @@ export function LeadsList({
     return res.ok;
   }
 
-  const filter = (key: "q" | "tag" | "status", value: string) => {
+  const filter = (key: "q" | "tag" | "status" | "stage", value: string) => {
     if (key === "q") setQ(value);
     if (key === "tag") setTag(value);
     if (key === "status") setStatus(value);
+    if (key === "stage") setStage(value);
     setUrlParam(key, value);
     setShown(PAGE);
   };
 
   return (
     <div className="mt-6 flex flex-col gap-4">
-      {/* Totals. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["All leads", contacts.length] as const, ...STATUSES.slice(0, 3).map((s) => [s, counts[s] ?? 0] as const)].map(
-          ([label, n]) => (
-            <div key={label} className="rounded-xl border border-border bg-surface px-4 py-3">
-              <div className="font-caption text-[11px] font-semibold uppercase tracking-wide text-ink-faint">{label}</div>
+      {/* By stage (click to filter). */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[{ key: "", plural: "All contacts" }, ...CONTACT_STAGES].map((st) => {
+          const n = st.key ? (counts[st.key] ?? 0) : contacts.length;
+          const on = stage === st.key;
+          return (
+            <button
+              key={st.key || "all"}
+              type="button"
+              onClick={() => filter("stage", st.key)}
+              className={`rounded-xl border px-4 py-3 text-left ${on ? "border-accent bg-accent-soft/40" : "border-border bg-surface hover:border-accent/50"}`}
+            >
+              <div className="font-caption text-[11px] font-semibold uppercase tracking-wide text-ink-faint">{st.plural}</div>
               <div className="font-display text-2xl font-bold text-navy">{n.toLocaleString()}</div>
-            </div>
-          ),
-        )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Filters and actions. */}
@@ -126,7 +140,7 @@ export function LeadsList({
           <option value="">Any status</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {s} ({(counts[s] ?? 0).toLocaleString()})
             </option>
           ))}
         </select>
@@ -135,7 +149,7 @@ export function LeadsList({
           onClick={() => setEditing("new")}
           className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft/40"
         >
-          Add lead
+          Add contact
         </button>
         <button
           type="button"
@@ -179,6 +193,20 @@ export function LeadsList({
             Remove tag
           </button>
           <span className="mx-1 h-5 w-px bg-border" />
+          <select
+            value=""
+            disabled={busy}
+            onChange={(e) => e.target.value && bulk(() => setContactsStage([...selected], e.target.value))}
+            className={`${INPUT} py-1.5`}
+            aria-label="Set stage"
+          >
+            <option value="">Set stage…</option>
+            {CONTACT_STAGES.map((st) => (
+              <option key={st.key} value={st.key}>
+                {st.label}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             disabled={busy}
@@ -191,7 +219,7 @@ export function LeadsList({
             type="button"
             disabled={busy}
             onClick={async () => {
-              if (window.confirm(`Delete ${selected.size} lead${selected.size === 1 ? "" : "s"}? This can't be undone.`)) {
+              if (window.confirm(`Delete ${selected.size} contact${selected.size === 1 ? "" : "s"}? This can't be undone.`)) {
                 if (await bulk(() => deleteContacts([...selected]))) setSelected(new Set());
               }
             }}
@@ -228,6 +256,7 @@ export function LeadsList({
                 />
               </th>
               <th className="px-3 py-2 font-semibold">Name</th>
+              <th className="px-3 py-2 font-semibold">Stage</th>
               <th className="px-3 py-2 font-semibold">Email</th>
               <th className="px-3 py-2 font-semibold">Company</th>
               <th className="px-3 py-2 font-semibold">Tags</th>
@@ -254,6 +283,11 @@ export function LeadsList({
                     />
                   </td>
                   <td className="px-3 py-2 font-medium text-ink">{contactName(c) || <span className="text-ink-faint">—</span>}</td>
+                  <td className="px-3 py-2">
+                    <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[c.stage] ?? ""}`}>
+                      {stageLabel(c.stage)}
+                    </span>
+                  </td>
                   <td className="px-3 py-2 text-ink">{c.email}</td>
                   <td className="px-3 py-2 text-ink-soft">{c.company}</td>
                   <td className="px-3 py-2">
@@ -274,8 +308,8 @@ export function LeadsList({
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-8 text-center text-sm text-ink-faint">
-                  {contacts.length === 0 ? "No leads yet. Import a list or add one." : "No leads match."}
+                <td colSpan={8} className="px-3 py-8 text-center text-sm text-ink-faint">
+                  {contacts.length === 0 ? "No contacts yet. Import a list or add one." : "No contacts match."}
                 </td>
               </tr>
             )}
@@ -304,7 +338,7 @@ export function LeadsList({
         />
       )}
       {importing && (
-        <ImportLeads
+        <ImportContacts
           tagOptions={tags.map(([t]) => t)}
           onClose={() => setImporting(false)}
           onDone={() => router.refresh()}
@@ -333,11 +367,12 @@ function LeadEditor({
     phone: contact?.phone ?? "",
     tags: (contact?.tags ?? []).join(", "),
     notes: contact?.notes ?? "",
+    stage: (contact?.stage ?? "subscriber") as ContactStage,
     unsubscribed: Boolean(contact?.unsubscribed_at),
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
 
   async function save() {
@@ -351,7 +386,7 @@ function LeadEditor({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4" onClick={onClose}>
       <div className="mt-10 w-full max-w-lg rounded-xl bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-bold text-navy">{contact ? "Edit lead" : "Add lead"}</h2>
+        <h2 className="font-display text-lg font-bold text-navy">{contact ? "Edit contact" : "Add contact"}</h2>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-xs font-semibold text-ink-soft">Email</span>
@@ -372,6 +407,16 @@ function LeadEditor({
           <label className="flex flex-col gap-1">
             <span className="text-xs font-semibold text-ink-soft">Phone</span>
             <input value={f.phone} onChange={set("phone")} className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1 sm:col-span-2">
+            <span className="text-xs font-semibold text-ink-soft">Stage</span>
+            <select value={f.stage} onChange={set("stage")} className={INPUT}>
+              {CONTACT_STAGES.map((st) => (
+                <option key={st.key} value={st.key}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-xs font-semibold text-ink-soft">Tags (separate with commas)</span>
@@ -397,7 +442,7 @@ function LeadEditor({
           )}
           {contact && (
             <p className="text-xs text-ink-faint sm:col-span-2">
-              From: {contact.source === "site" ? "the site" : contact.source === "import" ? "an import" : "added by hand"}
+              Added {contact.source === "site" ? "from the site" : contact.source === "import" ? "by an import" : "by hand"}
             </p>
           )}
         </div>

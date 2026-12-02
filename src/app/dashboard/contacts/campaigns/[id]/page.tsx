@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { sesConfigured } from "@/lib/ses";
-import { LeadsTabs } from "../../LeadsTabs";
+import { ContactsTabs } from "../../ContactsTabs";
 import { CampaignEditor } from "./CampaignEditor";
 
 export const metadata: Metadata = { title: "Campaign | OTC Setup with Josie" };
@@ -24,11 +24,12 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   // Tags to choose from (with how many subscribed leads have each), and a
   // lead to preview the merge fields with.
   const tagCounts = new Map<string, number>();
+  const stageCounts: Record<string, number> = {};
   let sample: { email: string; first_name: string | null; last_name: string | null; company: string | null } | null = null;
   for (let from = 0; ; from += 1000) {
     const { data } = await supabase
       .from("email_contacts")
-      .select("email, first_name, last_name, company, tags")
+      .select("email, first_name, last_name, company, tags, stage")
       .is("unsubscribed_at", null)
       .is("bounced_at", null)
       .is("complained_at", null)
@@ -36,6 +37,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       .range(from, from + 999);
     for (const c of data ?? []) {
       for (const t of c.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+      stageCounts[c.stage] = (stageCounts[c.stage] ?? 0) + 1;
       if (!sample && c.first_name) sample = c;
     }
     if (!data || data.length < 1000) break;
@@ -64,11 +66,12 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Leads</h1>
-      <LeadsTabs active="campaigns" />
+      <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
+      <ContactsTabs active="campaigns" />
       <CampaignEditor
         campaign={campaign}
         tagOptions={[...tagCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))}
+        stageCounts={stageCounts}
         sample={sample ?? { email: "pam@example.com", first_name: "Pam", last_name: "Smith", company: "Smith Team" }}
         stats={stats}
         canSend={sesConfigured()}

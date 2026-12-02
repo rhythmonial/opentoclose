@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { isStage, type ContactStage } from "@/lib/contactStages";
 
-// The Leads tab (the email list): add, edit, import, tag, unsubscribe and
+// The Contacts tab: add, edit, import, tag, set stages, unsubscribe and
 // delete. Runs as the signed-in staff member, so the staff-only policies
 // apply.
 
@@ -27,11 +28,12 @@ export type ContactInput = {
   phone: string;
   tags: string[];
   notes: string;
+  stage: ContactStage;
   unsubscribed: boolean;
 };
 
 function done() {
-  revalidatePath("/dashboard/leads");
+  revalidatePath("/dashboard/contacts");
 }
 
 export async function saveContact(input: ContactInput): Promise<Result & { id?: string }> {
@@ -46,6 +48,7 @@ export async function saveContact(input: ContactInput): Promise<Result & { id?: 
     phone: clean(input.phone, 40) || null,
     tags: [...new Set(input.tags.map(tagName).filter(Boolean))].slice(0, 30),
     notes: clean(input.notes, 5000) || null,
+    stage: isStage(input.stage) ? input.stage : "subscriber",
     updated_at: new Date().toISOString(),
   };
   if (input.id && UUID.test(input.id)) {
@@ -67,7 +70,15 @@ export async function saveContact(input: ContactInput): Promise<Result & { id?: 
   return { ok: true, id: data.id };
 }
 
-export type ImportRow = { email: string; first_name?: string; last_name?: string; company?: string; phone?: string };
+export type ImportRow = {
+  email: string;
+  first_name?: string;
+  last_name?: string;
+  company?: string;
+  phone?: string;
+  stage?: ContactStage;
+  tags?: string[];
+};
 
 // One chunk of an import (the page sends them in chunks).
 export async function importContacts(
@@ -83,6 +94,8 @@ export async function importContacts(
       last_name: clean(r.last_name),
       company: clean(r.company),
       phone: clean(r.phone, 40),
+      stage: isStage(r.stage) ? r.stage : "subscriber",
+      tags: (r.tags ?? []).map(tagName).filter(Boolean).slice(0, 5),
     })),
     add_tags: [...new Set(tags.map(tagName).filter(Boolean))].slice(0, 10),
   });
@@ -117,6 +130,18 @@ export async function setContactsUnsubscribed(list: string[], unsubscribed: bool
     const { error } = unsubscribed
       ? await q.update({ unsubscribed_at: new Date().toISOString() }).in("id", group).is("unsubscribed_at", null)
       : await q.update({ unsubscribed_at: null }).in("id", group);
+    if (error) return { ok: false, error: error.message };
+  }
+  done();
+  return { ok: true };
+}
+
+// Moves contacts to a stage (by hand, so up or down).
+export async function setContactsStage(list: string[], stage: string): Promise<Result> {
+  if (!isStage(stage)) return { ok: false, error: "Unknown stage." };
+  const supabase = await createClient();
+  for (const group of groups(list)) {
+    const { error } = await supabase.from("email_contacts").update({ stage, updated_at: new Date().toISOString() }).in("id", group);
     if (error) return { ok: false, error: error.message };
   }
   done();

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { oneClickUrl, renderCampaign, unsubscribeUrl, CAMPAIGN_FROM_EMAIL } from "@/lib/campaignRender";
 import { sendSesEmail } from "@/lib/ses";
+import { isStage } from "@/lib/contactStages";
 
 type Result = { ok: boolean; error?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -29,7 +30,7 @@ export async function createCampaign() {
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Couldn't create the campaign.");
-  redirect(`/dashboard/leads/campaigns/${data.id}`);
+  redirect(`/dashboard/contacts/campaigns/${data.id}`);
 }
 
 export async function duplicateCampaign(id: string) {
@@ -39,10 +40,10 @@ export async function duplicateCampaign(id: string) {
   if (!c) return;
   const { data } = await supabase
     .from("email_campaigns")
-    .insert({ name: `${c.name} (copy)`, subject: c.subject, preview_text: c.preview_text, format: c.format, body: c.body, tags: c.tags, exclude_tags: c.exclude_tags })
+    .insert({ name: `${c.name} (copy)`, subject: c.subject, preview_text: c.preview_text, format: c.format, body: c.body, tags: c.tags, exclude_tags: c.exclude_tags, stages: c.stages })
     .select("id")
     .single();
-  if (data) redirect(`/dashboard/leads/campaigns/${data.id}`);
+  if (data) redirect(`/dashboard/contacts/campaigns/${data.id}`);
 }
 
 export type CampaignDraft = {
@@ -53,6 +54,7 @@ export type CampaignDraft = {
   body: string;
   tags: string[];
   exclude_tags: string[];
+  stages: string[];
 };
 
 export async function saveCampaign(id: string, d: CampaignDraft): Promise<Result> {
@@ -68,6 +70,7 @@ export async function saveCampaign(id: string, d: CampaignDraft): Promise<Result
       body: d.body.slice(0, 500000),
       tags: d.tags.slice(0, 30),
       exclude_tags: d.exclude_tags.slice(0, 30),
+      stages: d.stages.filter(isStage),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
@@ -76,9 +79,10 @@ export async function saveCampaign(id: string, d: CampaignDraft): Promise<Result
   return { ok: true };
 }
 
-// Everyone who'd get it: subscribed, not bounced or marked as spam, with
-// any of the tags (everyone if none) and none of the excluded tags.
-async function recipients(supabase: Db, tags: string[], exclude: string[]) {
+// Everyone who'd get it: subscribed, not bounced or marked as spam, in any
+// of the stages and with any of the tags (each: everyone if none picked),
+// and none of the excluded tags.
+async function recipients(supabase: Db, tags: string[], exclude: string[], stages: string[] = []) {
   const out: { id: string; email: string }[] = [];
   for (let from = 0; ; from += 1000) {
     let q = supabase
@@ -88,6 +92,7 @@ async function recipients(supabase: Db, tags: string[], exclude: string[]) {
       .is("bounced_at", null)
       .is("complained_at", null);
     if (tags.length) q = q.overlaps("tags", tags);
+    if (stages.length) q = q.in("stage", stages.filter(isStage));
     if (exclude.length) q = q.not("tags", "ov", `{${exclude.map((t) => `"${t.replace(/"/g, "")}"`).join(",")}}`);
     const { data } = await q.order("created_at").range(from, from + 999);
     out.push(...(data ?? []));
@@ -96,8 +101,8 @@ async function recipients(supabase: Db, tags: string[], exclude: string[]) {
   return out;
 }
 
-export async function countRecipients(tags: string[], exclude: string[]): Promise<number> {
-  return (await recipients(await staff(), tags, exclude)).length;
+export async function countRecipients(tags: string[], exclude: string[], stages: string[] = []): Promise<number> {
+  return (await recipients(await staff(), tags, exclude, stages)).length;
 }
 
 async function sendOne(
@@ -149,8 +154,8 @@ export async function startCampaign(id: string): Promise<Result & { total?: numb
   if (!c) return { ok: false, error: "Unknown campaign." };
   if (c.status !== "draft" && c.status !== "scheduled") return { ok: false, error: "This campaign has already been sent." };
   if (!c.subject.trim() || !c.body.trim()) return { ok: false, error: "Add a subject and a message first." };
-  const list = await recipients(supabase, c.tags, c.exclude_tags);
-  if (list.length === 0) return { ok: false, error: "No one matches these tags." };
+  const list = await recipients(supabase, c.tags, c.exclude_tags, c.stages);
+  if (list.length === 0) return { ok: false, error: "No one matches these stages and tags." };
   for (let i = 0; i < list.length; i += 500) {
     const { error } = await supabase
       .from("email_sends")
@@ -161,7 +166,7 @@ export async function startCampaign(id: string): Promise<Result & { total?: numb
     if (error) return { ok: false, error: error.message };
   }
   await supabase.from("email_campaigns").update({ status: "sending", started_at: new Date().toISOString() }).eq("id", id);
-  revalidatePath("/dashboard/leads/campaigns");
+  revalidatePath("/dashboard/contacts/campaigns");
   return { ok: true, total: list.length };
 }
 
@@ -218,7 +223,7 @@ export async function sendBatch(id: string): Promise<Result & { left?: number; s
     .eq("status", "queued");
   if (!count) {
     await supabase.from("email_campaigns").update({ status: "sent", finished_at: new Date().toISOString() }).eq("id", id);
-    revalidatePath("/dashboard/leads/campaigns");
+    revalidatePath("/dashboard/contacts/campaigns");
   }
   return { ok: true, left: count ?? 0, sent, failed };
 }
@@ -229,7 +234,7 @@ export async function cancelCampaign(id: string): Promise<Result> {
   const supabase = await staff();
   await supabase.from("email_sends").update({ status: "skipped" }).eq("campaign_id", id).eq("status", "queued");
   await supabase.from("email_campaigns").update({ status: "canceled", finished_at: new Date().toISOString() }).eq("id", id);
-  revalidatePath("/dashboard/leads/campaigns");
+  revalidatePath("/dashboard/contacts/campaigns");
   return { ok: true };
 }
 
@@ -237,5 +242,5 @@ export async function deleteCampaign(id: string) {
   if (!UUID.test(id)) return;
   const supabase = await staff();
   await supabase.from("email_campaigns").delete().eq("id", id).in("status", ["draft", "scheduled", "canceled"]);
-  redirect("/dashboard/leads/campaigns");
+  redirect("/dashboard/contacts/campaigns");
 }

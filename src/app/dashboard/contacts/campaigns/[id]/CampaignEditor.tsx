@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
+import { CONTACT_STAGES } from "@/lib/contactStages";
 import { CAMPAIGN_FROM_EMAIL, CAMPAIGN_FROM_NAME, MERGE_FIELDS, renderCampaign, type Recipient } from "@/lib/campaignRender";
 import {
   cancelCampaign,
@@ -24,12 +25,14 @@ const LABEL = "text-xs font-semibold text-ink-soft";
 export function CampaignEditor({
   campaign,
   tagOptions,
+  stageCounts,
   sample,
   stats,
   canSend,
 }: {
   campaign: Campaign;
   tagOptions: [string, number][];
+  stageCounts: Record<string, number>;
   sample: Recipient;
   stats: Record<string, number>;
   canSend: boolean;
@@ -44,6 +47,7 @@ export function CampaignEditor({
     body: campaign.body,
     tags: campaign.tags,
     exclude_tags: campaign.exclude_tags,
+    stages: campaign.stages,
   });
   const [saveState, setSaveState] = useState<"saved" | "changed" | "saving" | "error">("saved");
   const [count, setCount] = useState<number | null>(null);
@@ -71,11 +75,11 @@ export function CampaignEditor({
   }, [d, saveState, editable, campaign.id]);
 
   // Who it goes to.
-  const tagKey = `${d.tags.join(",")}|${d.exclude_tags.join(",")}`;
+  const tagKey = `${d.tags.join(",")}|${d.exclude_tags.join(",")}|${d.stages.join(",")}`;
   useEffect(() => {
     let live = true;
     const t = window.setTimeout(async () => {
-      const n = await countRecipients(d.tags, d.exclude_tags);
+      const n = await countRecipients(d.tags, d.exclude_tags, d.stages);
       if (live) setCount(n);
     }, 300);
     return () => {
@@ -170,7 +174,7 @@ export function CampaignEditor({
   return (
     <div className="mt-5 flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/dashboard/leads/campaigns" className="text-sm font-medium text-accent">
+        <Link href="/dashboard/contacts/campaigns" className="text-sm font-medium text-accent">
           &larr; All campaigns
         </Link>
         <div className="flex items-center gap-3 text-xs text-ink-faint">
@@ -299,14 +303,25 @@ export function CampaignEditor({
 
           {/* Who it goes to. */}
           <div className="flex flex-col gap-2 border-t border-border-soft pt-4">
-            <span className={LABEL}>Send to leads tagged (any of these; none picked = everyone subscribed)</span>
+            <span className={LABEL}>Send to these stages (none picked = every stage)</span>
+            <TagChips
+              options={CONTACT_STAGES.map((st) => [st.plural, stageCounts[st.key] ?? 0] as [string, number])}
+              chosen={CONTACT_STAGES.filter((st) => d.stages.includes(st.key)).map((st) => st.plural)}
+              disabled={!editable}
+              onToggle={(plural) => {
+                const key = CONTACT_STAGES.find((st) => st.plural === plural)?.key;
+                if (key) set("stages", d.stages.includes(key) ? d.stages.filter((x) => x !== key) : [...d.stages, key]);
+              }}
+              tone="accent"
+            />
+            <span className={`${LABEL} mt-2`}>…tagged (any of these; none picked = all tags)</span>
             <TagChips options={tagOptions} chosen={d.tags} disabled={!editable} onToggle={(t) => toggleTag("tags", t)} tone="accent" />
-            <span className={`${LABEL} mt-2`}>Leave out leads tagged</span>
+            <span className={`${LABEL} mt-2`}>Leave out contacts tagged</span>
             <TagChips options={tagOptions} chosen={d.exclude_tags} disabled={!editable} onToggle={(t) => toggleTag("exclude_tags", t)} tone="danger" />
             {editable && (
               <p className="text-sm text-ink">
-                Goes to <span className="font-semibold">{count === null ? "…" : count.toLocaleString()}</span> subscribed lead
-                {count === 1 ? "" : "s"}. Unsubscribed and bounced leads are always left out.
+                Goes to <span className="font-semibold">{count === null ? "…" : count.toLocaleString()}</span> subscribed contact
+                {count === 1 ? "" : "s"}. Unsubscribed and bounced contacts are always left out.
               </p>
             )}
           </div>
@@ -431,7 +446,7 @@ function TagChips({
   onToggle: (t: string) => void;
   tone: "accent" | "danger";
 }) {
-  if (options.length === 0) return <span className="text-xs text-ink-faint">No tags yet. Tag leads on the Leads tab.</span>;
+  if (options.length === 0) return <span className="text-xs text-ink-faint">No tags yet. Tag contacts on the Contacts tab.</span>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map(([t, n]) => {

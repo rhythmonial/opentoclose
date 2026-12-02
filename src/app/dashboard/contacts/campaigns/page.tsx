@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { sesConfigured } from "@/lib/ses";
-import { LeadsTabs } from "../LeadsTabs";
+import { ContactsTabs } from "../ContactsTabs";
 import { createCampaign } from "./actions";
 
 export const metadata: Metadata = { title: "Campaigns | OTC Setup with Josie" };
@@ -48,8 +48,8 @@ export default async function CampaignsPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Leads</h1>
-      <LeadsTabs active="campaigns" />
+      <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
+      <ContactsTabs active="campaigns" />
       {!sesConfigured() && (
         <p className="mt-4 rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm text-navy">
           Amazon SES isn&rsquo;t connected yet, so campaigns can be written and previewed but not sent. Add the AWS_SES keys in Vercel to turn on sending.
@@ -77,7 +77,7 @@ export default async function CampaignsPage() {
             {(campaigns ?? []).map((c) => (
               <tr key={c.id} className="border-b border-border-soft last:border-b-0 hover:bg-accent-soft/20">
                 <td className="px-3 py-2">
-                  <Link href={`/dashboard/leads/campaigns/${c.id}`} className="font-medium text-ink hover:text-accent">
+                  <Link href={`/dashboard/contacts/campaigns/${c.id}`} className="font-medium text-ink hover:text-accent">
                     {c.name}
                   </Link>
                   {c.subject && <div className="text-xs text-ink-faint">{c.subject}</div>}
