@@ -8,6 +8,17 @@ import { importContacts, type ImportRow } from "./email-actions";
 const INPUT = "rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
 
 type Field = "email" | "first_name" | "last_name" | "full_name" | "company" | "phone";
+// "STP MemberPress" -> "stp-memberpress" (how tags are written).
+const slug = (v: string) =>
+  v
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9 _-]+/g, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 34);
+
 const FIELDS: { key: Field; label: string; guess: RegExp }[] = [
   { key: "email", label: "Email", guess: /e-?mail/i },
   { key: "first_name", label: "First name", guess: /^first|first.?name|given/i },
@@ -40,7 +51,8 @@ export function ImportContacts({
   const [ruleCol, setRuleCol] = useState<number | null>(null);
   const [ruleValue, setRuleValue] = useState("");
   const [ruleStage, setRuleStage] = useState<ContactStage>("subscriber");
-  // A column whose values become tags ("Pipedrive" -> from-pipedrive).
+  // A column whose values become tags, one per value ("STP MemberPress,
+  // WordPress" -> from-stp-memberpress and from-wordpress).
   const [tagCol, setTagCol] = useState<number | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +72,9 @@ export function ImportContacts({
         if (i >= 0 && !Object.values(guessed).includes(i)) guessed[f.key] = i;
       }
       setMap(guessed);
-      if (!tags) setTags(`import-${new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}`);
+      // The list's own tag: import-<file name> ("Master Client List.csv" ->
+      // import-master-client-list).
+      if (!tags) setTags(slug(file.name.replace(/\.[^.]+$/, "")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
       // A source-like column becomes tags ("from-…") by default.
       const src = t.columns.findIndex((c) => /source|origin|from|list/i.test(c));
       setTagCol(src >= 0 ? src : null);
@@ -82,7 +96,14 @@ export function ImportContacts({
           last = parts.join(" ");
         }
         const ruled = ruleCol !== null && ruleValue.trim() && (r[ruleCol] ?? "").toLowerCase().includes(ruleValue.trim().toLowerCase());
-        const fromTag = tagCol !== null && (r[tagCol] ?? "").trim() ? [`from-${(r[tagCol] ?? "").trim()}`] : [];
+        const fromTag =
+          tagCol === null
+            ? []
+            : (r[tagCol] ?? "")
+                .split(/[,;|/\n]+/)
+                .map((v) => slug(v))
+                .filter(Boolean)
+                .map((v) => `from-${v}`);
         return {
           email: cell(r, "email"),
           first_name: first,
@@ -95,13 +116,15 @@ export function ImportContacts({
       })
       .filter((r) => r.email);
   }, [table, map, stage, ruleCol, ruleValue, ruleStage, tagCol]);
+  const listName = slug(tags.replace(/^import-/i, "")).slice(0, 33);
+  const listTag = listName ? `import-${listName}` : "";
   const valid = rows.filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)).length;
 
   async function run() {
     const total = { added: 0, updated: 0, skipped: 0 };
     for (let i = 0; i < rows.length; i += 500) {
       setProgress(`Importing ${Math.min(i + 500, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}…`);
-      const res = await importContacts(rows.slice(i, i + 500), tags.split(","));
+      const res = await importContacts(rows.slice(i, i + 500), listTag ? [listTag] : []);
       if (!res.ok) {
         setProgress(null);
         setError(res.error ?? "Import stopped.");
@@ -236,7 +259,9 @@ export function ImportContacts({
                         </option>
                       ))}
                     </select>
-                    <span className="text-xs text-ink-faint">(a value like &ldquo;STP&rdquo; becomes the tag from-stp)</span>
+                    <span className="text-xs text-ink-faint">
+                      (each value becomes its own tag: &ldquo;STP MemberPress, WordPress&rdquo; &rarr; from-stp-memberpress and from-wordpress)
+                    </span>
                   </label>
                   {map.email !== undefined && (
                     <p className="text-xs text-ink-soft">
@@ -251,15 +276,25 @@ export function ImportContacts({
                 </div>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-ink-soft">Tag everyone in this list (separate with commas)</span>
-                  <input value={tags} onChange={(e) => setTags(e.target.value)} list="import-tags" className={INPUT} />
+                  <span className="text-xs font-semibold text-ink-soft">Name this list (everyone in it gets this tag)</span>
+                  <div className="flex items-center rounded-lg border border-border bg-bg focus-within:border-accent">
+                    <span className="pl-3 text-sm text-ink-faint">import-</span>
+                    <input
+                      value={tags}
+                      onChange={(e) => setTags(e.target.value)}
+                      list="import-tags"
+                      className="w-full bg-transparent px-1 py-2 text-sm text-ink outline-none"
+                    />
+                  </div>
                   <datalist id="import-tags">
-                    {tagOptions.map((t) => (
-                      <option key={t} value={t} />
-                    ))}
+                    {tagOptions
+                      .filter((t) => t.startsWith("import-"))
+                      .map((t) => (
+                        <option key={t} value={t.slice(7)} />
+                      ))}
                   </datalist>
                   <span className="text-xs text-ink-faint">
-                    Tags are how you pick who gets a campaign, for example &ldquo;past-clients&rdquo; or &ldquo;facebook-group&rdquo;.
+                    Tag: <span className="font-mono">{listTag || "import-…"}</span>. Use it to pick this list for a campaign.
                   </span>
                 </label>
 
