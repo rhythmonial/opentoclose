@@ -145,11 +145,16 @@ export function ContactsList({
         (!status || contactStatus(c) === status) &&
         (!stage || c.stage === stage) &&
         (!needle ||
-          [c.email, ...c.emails, c.first_name, c.last_name, contactName(c), c.company, c.phone, c.states.join(", "), c.tools.join(", ")].some((v) =>
+          [c.email, ...c.emails, c.first_name, c.last_name, contactName(c), c.company, c.phone, ...c.tags, c.states.join(", "), c.tools.join(", ")].some((v) =>
             v?.toLowerCase().includes(needle),
           )),
     );
   }, [rows, q, tag, source, status, stage]);
+  // Always A to Z by name (the email when there's no name).
+  const sorted = useMemo(
+    () => [...filtered].sort((a, b) => (contactName(a) || a.email).localeCompare(contactName(b) || b.email, "en", { sensitivity: "base" })),
+    [filtered],
+  );
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
@@ -237,7 +242,7 @@ export function ContactsList({
               setTimeout(() => box.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
             }
           }}
-          placeholder="Search name, email, company, state…"
+          placeholder="Search name, email, company, tag, state…"
           className={`${INPUT} w-full scroll-mt-2 pr-9`}
         />
         {q && (
@@ -403,7 +408,7 @@ export function ContactsList({
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, shown).map((c) => (
+            {sorted.slice(0, shown).map((c) => (
               <tr key={c.id} className="group">
                 <td
                   style={{ width: nameWidth, minWidth: nameWidth, maxWidth: nameWidth }}
