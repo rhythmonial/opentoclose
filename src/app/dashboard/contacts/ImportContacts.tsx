@@ -2,12 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { CONTACT_FILE_ACCEPT, readContactFile, type ContactTable } from "@/lib/contactFiles";
-import { CONTACT_STAGES, type ContactStage } from "@/lib/contactStages";
+import { CONTACT_STAGES, isStage, type ContactStage } from "@/lib/contactStages";
+import { listFrom } from "@/lib/contactConnections";
 import { importContacts, type ImportRow } from "./email-actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
 
-type Field = "email" | "first_name" | "last_name" | "full_name" | "company" | "phone";
+type Field =
+  | "email" | "first_name" | "last_name" | "full_name" | "company" | "phone"
+  | "stage" | "tags" | "sources" | "states" | "tools" | "notes";
 // "STP MemberPress" -> "stp-memberpress" (how tags are written).
 const slug = (v: string) =>
   v
@@ -26,7 +29,20 @@ const FIELDS: { key: Field; label: string; guess: RegExp }[] = [
   { key: "full_name", label: "Full name (if no first/last)", guess: /^(full.?)?name$|contact.?name/i },
   { key: "company", label: "Company / team", guess: /company|team|brokerage|organi[sz]ation|business/i },
   { key: "phone", label: "Phone", guess: /phone|mobile|cell/i },
+  { key: "stage", label: "Stage (if the file has one)", guess: /^stage$/i },
+  { key: "tags", label: "Tags (separated by commas)", guess: /^tags?$/i },
+  { key: "sources", label: "Source (where you got them)", guess: /^sources?$/i },
+  { key: "states", label: "State(s)", guess: /^states?|states? serviced/i },
+  { key: "tools", label: "Tools used", guess: /tools?/i },
+  { key: "notes", label: "Notes", guess: /notes?/i },
 ];
+
+// A Stage cell ("Past client", "past_client", "Lead") as a stage, if it is one.
+const stageFrom = (v: string) => {
+  const k = v.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const found = CONTACT_STAGES.find((st) => st.key === k || st.label.toLowerCase().replace(/\s+/g, "_") === k);
+  return found && isStage(found.key) ? found.key : null;
+};
 
 // Import a list (CSV, Excel, vCard): match its columns, choose the stage
 // (with an exception for rows whose column says something), tag everyone,
@@ -54,6 +70,9 @@ export function ImportContacts({
   // A column whose values become tags, one per word ("STPMemberPress
   // WordPress" -> stpmemberpress and wordpress).
   const [tagCol, setTagCol] = useState<number | null>(null);
+  // Where everyone in this list came from ("SmartSuite"), added to each
+  // row's own Source.
+  const [listSource, setListSource] = useState("");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -75,9 +94,9 @@ export function ImportContacts({
       // The list's own tag: import-<file name> ("Master Client List.csv" ->
       // import-master-client-list).
       if (!tags) setTags(slug(file.name.replace(/\.[^.]+$/, "")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
-      // A source-like column becomes tags by default.
-      const src = t.columns.findIndex((c) => /source|origin|from|list/i.test(c));
-      setTagCol(src >= 0 ? src : null);
+      // A source-like column (when it isn't the Source field) becomes tags.
+      const src = t.columns.findIndex((c) => /origin|from|list/i.test(c));
+      setTagCol(src >= 0 && !Object.values(guessed).includes(src) ? src : null);
     } catch {
       setError("Couldn't read that file. Try a CSV or Excel (.xlsx) file with a header row.");
     }
@@ -103,18 +122,23 @@ export function ImportContacts({
                 .split(/[\s,;|/]+/)
                 .map((v) => slug(v))
                 .filter(Boolean);
+        const ownStage = stageFrom(cell(r, "stage"));
         return {
           email: cell(r, "email"),
           first_name: first,
           last_name: last,
           company: cell(r, "company"),
           phone: cell(r, "phone"),
-          stage: ruled ? ruleStage : stage,
-          tags: fromTag,
+          stage: ruled ? ruleStage : (ownStage ?? stage),
+          tags: [...fromTag, ...listFrom(cell(r, "tags")).map(slug)].filter(Boolean),
+          sources: listFrom([listSource, cell(r, "sources")].join(",")),
+          states: listFrom(cell(r, "states"), 60),
+          tools: listFrom(cell(r, "tools")),
+          notes: cell(r, "notes"),
         };
       })
       .filter((r) => r.email);
-  }, [table, map, stage, ruleCol, ruleValue, ruleStage, tagCol]);
+  }, [table, map, stage, ruleCol, ruleValue, ruleStage, tagCol, listSource]);
   const listName = slug(tags.replace(/^import-/i, "")).slice(0, 33);
   const listTag = listName ? `import-${listName}` : "";
   const valid = rows.filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)).length;
@@ -206,7 +230,7 @@ export function ImportContacts({
 
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg px-3 py-3">
                   <label className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                    Everyone in this list is a
+                    {map.stage !== undefined ? "Rows without a stage are" : "Everyone in this list is a"}
                     <select value={stage} onChange={(e) => setStage(e.target.value as ContactStage)} className={`${INPUT} py-1.5`}>
                       {CONTACT_STAGES.map((st) => (
                         <option key={st.key} value={st.key}>
@@ -273,6 +297,16 @@ export function ImportContacts({
                     </p>
                   )}
                 </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Where everyone in this list came from (Source)</span>
+                  <input
+                    value={listSource}
+                    onChange={(e) => setListSource(e.target.value)}
+                    placeholder="e.g. SmartSuite"
+                    className={INPUT}
+                  />
+                </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-semibold text-ink-soft">Name this list (everyone in it gets this tag)</span>

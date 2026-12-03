@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
 import { setUrlParam } from "@/lib/urlState";
 import { CONTACT_STAGES, STAGE_STYLE, stageLabel, type ContactStage } from "@/lib/contactStages";
-import { deleteContacts, saveContact, setContactsStage, setContactsUnsubscribed, tagContacts } from "./email-actions";
+import { deleteContacts, linkContacts, saveContact, setContactsStage, setContactsUnsubscribed, tagContacts } from "./email-actions";
+import { connectionsFor, listFrom, type ContactLink } from "@/lib/contactConnections";
 import { ImportContacts } from "./ImportContacts";
 
 type Contact = Tables<"email_contacts">;
@@ -28,16 +29,19 @@ const STATUSES = ["Subscribed", "Unsubscribed", "Bounced", "Marked as spam"];
 
 export function ContactsList({
   contacts,
+  links,
   initial,
 }: {
   contacts: Contact[];
-  initial: { q: string; tag: string; status: string; stage: string };
+  links: ContactLink[];
+  initial: { q: string; tag: string; status: string; stage: string; source: string };
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initial.q);
   const [tag, setTag] = useState(initial.tag);
   const [status, setStatus] = useState(initial.status);
   const [stage, setStage] = useState(initial.stage);
+  const [source, setSource] = useState(initial.source);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
@@ -50,18 +54,26 @@ export function ContactsList({
     for (const c of contacts) for (const t of c.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
     return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [contacts]);
+  const sources = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of contacts) for (const s of c.sources) counts.set(s, (counts.get(s) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [contacts]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return contacts.filter(
       (c) =>
         (!tag || c.tags.includes(tag)) &&
+        (!source || c.sources.includes(source)) &&
         (!status || contactStatus(c) === status) &&
         (!stage || c.stage === stage) &&
         (!needle ||
-          [c.email, c.first_name, c.last_name, c.company, c.phone].some((v) => v?.toLowerCase().includes(needle))),
+          [c.email, c.first_name, c.last_name, c.company, c.phone, c.states.join(", "), c.tools.join(", ")].some((v) =>
+            v?.toLowerCase().includes(needle),
+          )),
     );
-  }, [contacts, q, tag, status, stage]);
+  }, [contacts, q, tag, source, status, stage]);
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
@@ -90,9 +102,10 @@ export function ContactsList({
     return res.ok;
   }
 
-  const filter = (key: "q" | "tag" | "status" | "stage", value: string) => {
+  const filter = (key: "q" | "tag" | "status" | "stage" | "source", value: string) => {
     if (key === "q") setQ(value);
     if (key === "tag") setTag(value);
+    if (key === "source") setSource(value);
     if (key === "status") setStatus(value);
     if (key === "stage") setStage(value);
     setUrlParam(key, value);
@@ -133,7 +146,7 @@ export function ContactsList({
               setTimeout(() => box.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
             }
           }}
-          placeholder="Search name, email, company…"
+          placeholder="Search name, email, company, state…"
           className={`${INPUT} min-w-[14rem] flex-1 scroll-mt-2`}
         />
         <select value={tag} onChange={(e) => filter("tag", e.target.value)} className={INPUT}>
@@ -141,6 +154,14 @@ export function ContactsList({
           {tags.map(([t, n]) => (
             <option key={t} value={t}>
               {t} ({n})
+            </option>
+          ))}
+        </select>
+        <select value={source} onChange={(e) => filter("source", e.target.value)} className={INPUT}>
+          <option value="">All sources</option>
+          {sources.map(([s, n]) => (
+            <option key={s} value={s}>
+              {s} ({n})
             </option>
           ))}
         </select>
@@ -268,6 +289,7 @@ export function ContactsList({
               <th className="px-3 py-2 font-semibold">Email</th>
               <th className="px-3 py-2 font-semibold">Company</th>
               <th className="px-3 py-2 font-semibold">Tags</th>
+              <th className="px-3 py-2 font-semibold">Source</th>
               <th className="px-3 py-2 font-semibold">Status</th>
               <th className="px-3 py-2 font-semibold">Added</th>
             </tr>
@@ -307,6 +329,7 @@ export function ContactsList({
                       ))}
                     </div>
                   </td>
+                  <td className="px-3 py-2 text-xs text-ink-soft">{c.sources.join(", ")}</td>
                   <td className={`px-3 py-2 text-xs font-semibold ${st === "Subscribed" ? "text-success" : "text-danger"}`}>{st}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-faint">
                     {new Date(c.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" })}
@@ -316,7 +339,7 @@ export function ContactsList({
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-sm text-ink-faint">
+                <td colSpan={9} className="px-3 py-8 text-center text-sm text-ink-faint">
                   {contacts.length === 0 ? "No contacts yet. Import a list or add one." : "No contacts match."}
                 </td>
               </tr>
@@ -336,8 +359,14 @@ export function ContactsList({
 
       {editing && (
         <LeadEditor
+          key={editing === "new" ? "new" : editing.id}
           contact={editing === "new" ? null : editing}
+          contacts={contacts}
+          links={links}
+          onOpen={(c) => setEditing(c)}
+          onLinked={() => router.refresh()}
           tagOptions={tags.map(([t]) => t)}
+          sourceOptions={sources.map(([s]) => s)}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -358,12 +387,22 @@ export function ContactsList({
 
 function LeadEditor({
   contact,
+  contacts,
+  links,
+  onOpen,
+  onLinked,
   tagOptions,
+  sourceOptions,
   onClose,
   onSaved,
 }: {
   contact: Contact | null;
+  contacts: Contact[];
+  links: ContactLink[];
+  onOpen: (c: Contact) => void;
+  onLinked: () => void;
   tagOptions: string[];
+  sourceOptions: string[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -374,6 +413,9 @@ function LeadEditor({
     company: contact?.company ?? "",
     phone: contact?.phone ?? "",
     tags: (contact?.tags ?? []).join(", "),
+    sources: (contact?.sources ?? []).join(", "),
+    states: (contact?.states ?? []).join(", "),
+    tools: (contact?.tools ?? []).join(", "),
     notes: contact?.notes ?? "",
     stage: (contact?.stage ?? "subscriber") as ContactStage,
     unsubscribed: Boolean(contact?.unsubscribed_at),
@@ -385,7 +427,14 @@ function LeadEditor({
 
   async function save() {
     setBusy(true);
-    const res = await saveContact({ ...f, id: contact?.id, tags: f.tags.split(",") });
+    const res = await saveContact({
+      ...f,
+      id: contact?.id,
+      tags: f.tags.split(","),
+      sources: listFrom(f.sources),
+      states: listFrom(f.states, 60),
+      tools: listFrom(f.tools),
+    });
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Couldn't save.");
     else onSaved();
@@ -436,6 +485,23 @@ function LeadEditor({
             </datalist>
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
+            <span className="text-xs font-semibold text-ink-soft">Source (where you got them, separate with commas)</span>
+            <input value={f.sources} onChange={set("sources")} list="lead-editor-sources" className={INPUT} />
+            <datalist id="lead-editor-sources">
+              {sourceOptions.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-ink-soft">State(s)</span>
+            <input value={f.states} onChange={set("states")} className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-ink-soft">Tools used</span>
+            <input value={f.tools} onChange={set("tools")} className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-xs font-semibold text-ink-soft">Notes</span>
             <textarea value={f.notes} onChange={set("notes")} rows={3} className={INPUT} />
           </label>
@@ -448,6 +514,7 @@ function LeadEditor({
               {contact.complained_at ? "They marked an email as spam" : "Their email bounced"}, so they won&rsquo;t get campaigns.
             </p>
           )}
+          {contact && <Connections contact={contact} contacts={contacts} links={links} onOpen={onOpen} onLinked={onLinked} />}
           {contact && (
             <p className="text-xs text-ink-faint sm:col-span-2">
               Added {contact.source === "site" ? "from the site" : contact.source === "import" ? "by an import" : "by hand"}
@@ -468,6 +535,101 @@ function LeadEditor({
             {busy ? "Saving…" : "Save"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// The same person under other emails (same name, or linked by hand) and
+// their team (same email domain). Click one to open it; link anyone else.
+function Connections({
+  contact,
+  contacts,
+  links,
+  onOpen,
+  onLinked,
+}: {
+  contact: Contact;
+  contacts: Contact[];
+  links: ContactLink[];
+  onOpen: (c: Contact) => void;
+  onLinked: () => void;
+}) {
+  const { samePerson, sameTeam, linkedIds, domain } = connectionsFor(contact, contacts, links);
+  const [adding, setAdding] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pick = contacts.find((c) => c.email.toLowerCase() === adding.trim().toLowerCase() && c.id !== contact.id);
+
+  async function link(other: string, on: boolean) {
+    setBusy(true);
+    const res = await linkContacts(contact.id, other, on);
+    setBusy(false);
+    if (!res.ok) window.alert(res.error ?? "Couldn't save.");
+    else {
+      setAdding("");
+      onLinked();
+    }
+  }
+
+  const row = (c: Contact, linked: boolean) => (
+    <li key={c.id} className="flex items-center gap-2">
+      <button type="button" onClick={() => onOpen(c)} className="truncate text-left text-accent hover:underline">
+        {contactName(c) || c.email}
+        {contactName(c) && <span className="text-ink-faint"> &middot; {c.email}</span>}
+      </button>
+      {linked && (
+        <button type="button" disabled={busy} onClick={() => link(c.id, false)} className="ml-auto shrink-0 text-xs text-ink-faint underline">
+          Unlink
+        </button>
+      )}
+    </li>
+  );
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg px-3 py-2.5 text-sm sm:col-span-2">
+      <div>
+        <div className="text-xs font-semibold text-ink-soft">Same person, other emails</div>
+        {samePerson.length ? (
+          <ul className="mt-1 flex flex-col gap-1">{samePerson.map((c) => row(c, linkedIds.has(c.id)))}</ul>
+        ) : (
+          <p className="mt-1 text-xs text-ink-faint">None found.</p>
+        )}
+      </div>
+      {domain && (
+        <div>
+          <div className="text-xs font-semibold text-ink-soft">Team (@{domain})</div>
+          {sameTeam.length ? (
+            <ul className="mt-1 flex flex-col gap-1">{sameTeam.map((c) => row(c, false))}</ul>
+          ) : (
+            <p className="mt-1 text-xs text-ink-faint">No one else at @{domain}.</p>
+          )}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <input
+          value={adding}
+          onChange={(e) => setAdding(e.target.value)}
+          list="link-contact-emails"
+          placeholder="Link another email…"
+          className={`${INPUT} min-w-0 flex-1 py-1.5`}
+        />
+        <datalist id="link-contact-emails">
+          {contacts
+            .filter((c) => c.id !== contact.id && !linkedIds.has(c.id))
+            .map((c) => (
+              <option key={c.id} value={c.email}>
+                {contactName(c)}
+              </option>
+            ))}
+        </datalist>
+        <button
+          type="button"
+          disabled={busy || !pick}
+          onClick={() => pick && link(pick.id, true)}
+          className="shrink-0 rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-40"
+        >
+          Link
+        </button>
       </div>
     </div>
   );

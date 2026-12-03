@@ -1163,6 +1163,12 @@ export type Database = {
         }
         Relationships: []
       }
+      email_contact_links: {
+        Row: { a: string; b: string; created_at: string }
+        Insert: { a: string; b: string; created_at?: string }
+        Update: { a?: string; b?: string; created_at?: string }
+        Relationships: []
+      }
       email_contacts: {
         Row: {
           id: string
@@ -1172,6 +1178,9 @@ export type Database = {
           company: string | null
           phone: string | null
           tags: string[]
+          sources: string[]
+          states: string[]
+          tools: string[]
           stage: string
           source: string
           notes: string | null
@@ -1191,6 +1200,9 @@ export type Database = {
           company?: string | null
           phone?: string | null
           tags?: string[]
+          sources?: string[]
+          states?: string[]
+          tools?: string[]
           stage?: string
           source?: string
           notes?: string | null
@@ -1210,6 +1222,9 @@ export type Database = {
           company?: string | null
           phone?: string | null
           tags?: string[]
+          sources?: string[]
+          states?: string[]
+          tools?: string[]
           stage?: string
           source?: string
           notes?: string | null

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isStage, type ContactStage } from "@/lib/contactStages";
+import { listFrom } from "@/lib/contactConnections";
 
 // The Contacts tab: add, edit, import, tag, set stages, unsubscribe and
 // delete. Runs as the signed-in staff member, so the staff-only policies
@@ -27,10 +28,15 @@ export type ContactInput = {
   company: string;
   phone: string;
   tags: string[];
+  sources: string[];
+  states: string[];
+  tools: string[];
   notes: string;
   stage: ContactStage;
   unsubscribed: boolean;
 };
+// Sources, states and tools keep their own spelling ("SmartSuite").
+const names = (list: string[] | undefined, max = 30) => listFrom((list ?? []).map((v) => clean(v, 60)).join(","), max);
 
 function done() {
   revalidatePath("/dashboard/contacts");
@@ -47,6 +53,9 @@ export async function saveContact(input: ContactInput): Promise<Result & { id?: 
     company: clean(input.company) || null,
     phone: clean(input.phone, 40) || null,
     tags: [...new Set(input.tags.map(tagName).filter(Boolean))].slice(0, 30),
+    sources: names(input.sources),
+    states: names(input.states, 60),
+    tools: names(input.tools),
     notes: clean(input.notes, 5000) || null,
     stage: isStage(input.stage) ? input.stage : "subscriber",
     updated_at: new Date().toISOString(),
@@ -78,6 +87,10 @@ export type ImportRow = {
   phone?: string;
   stage?: ContactStage;
   tags?: string[];
+  sources?: string[];
+  states?: string[];
+  tools?: string[];
+  notes?: string;
 };
 
 // One chunk of an import (the page sends them in chunks).
@@ -95,7 +108,11 @@ export async function importContacts(
       company: clean(r.company),
       phone: clean(r.phone, 40),
       stage: isStage(r.stage) ? r.stage : "subscriber",
-      tags: (r.tags ?? []).map(tagName).filter(Boolean).slice(0, 5),
+      tags: (r.tags ?? []).map(tagName).filter(Boolean).slice(0, 20),
+      sources: names(r.sources),
+      states: names(r.states, 60),
+      tools: names(r.tools),
+      notes: clean(r.notes, 5000),
     })),
     add_tags: [...new Set(tags.map(tagName).filter(Boolean))].slice(0, 10),
   });
@@ -154,6 +171,20 @@ export async function deleteContacts(list: string[]): Promise<Result> {
     const { error } = await supabase.from("email_contacts").delete().in("id", group);
     if (error) return { ok: false, error: error.message };
   }
+  done();
+  return { ok: true };
+}
+
+// Connects two contacts (the same person under two emails, or anyone to
+// keep together), or undoes it.
+export async function linkContacts(one: string, two: string, link: boolean): Promise<Result> {
+  if (!UUID.test(one) || !UUID.test(two) || one === two) return { ok: false, error: "Pick another contact." };
+  const [a, b] = one < two ? [one, two] : [two, one];
+  const supabase = await createClient();
+  const { error } = link
+    ? await supabase.from("email_contact_links").upsert({ a, b }, { onConflict: "a,b", ignoreDuplicates: true })
+    : await supabase.from("email_contact_links").delete().eq("a", a).eq("b", b);
+  if (error) return { ok: false, error: error.message };
   done();
   return { ok: true };
 }

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Contacts | OTC Setup with Josie" };
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tag?: string; status?: string; stage?: string }>;
+  searchParams: Promise<{ q?: string; tag?: string; status?: string; stage?: string; source?: string }>;
 }) {
   const supabase = await createClient();
   const {
@@ -33,6 +33,7 @@ export default async function LeadsPage({
     contacts.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
+  const { data: links } = await supabase.from("email_contact_links").select("a, b");
   const sp = await searchParams;
 
   return (
@@ -42,7 +43,11 @@ export default async function LeadsPage({
       <p className="mt-4 text-sm text-ink-soft">
         Everyone on your list: subscribers, leads, clients and past clients.
       </p>
-      <ContactsList contacts={contacts} initial={{ q: sp.q ?? "", tag: sp.tag ?? "", status: sp.status ?? "", stage: sp.stage ?? "" }} />
+      <ContactsList
+        contacts={contacts}
+        links={links ?? []}
+        initial={{ q: sp.q ?? "", tag: sp.tag ?? "", status: sp.status ?? "", stage: sp.stage ?? "", source: sp.source ?? "" }}
+      />
     </main>
   );
 }
