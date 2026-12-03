@@ -17,6 +17,7 @@ import {
   tagContacts,
 } from "./email-actions";
 import { ImportContacts } from "./ImportContacts";
+import { CopyIcon } from "@/components/CopyButton";
 
 type Contact = Tables<"email_contacts">;
 
@@ -657,6 +658,7 @@ function ContactCard({
           </div>
 
           <div className="flex items-center gap-2">
+            <CopyIcon text={f.email.trim()} />
             <input value={f.email} onChange={set("email")} type="email" placeholder="Email" aria-label="Email" className={`${INPUT} min-w-0 flex-1`} />
             <button
               type="button"
