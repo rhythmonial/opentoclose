@@ -9,7 +9,7 @@ export const PROGRAMS = {
   },
   consultant: {
     path: "/consultants",
-    tag: "consultant-early-access",
+    tag: "consultant",
     notifySubject: "New consultant early access registration",
   },
 } as const;

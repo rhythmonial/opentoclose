@@ -1,4 +1,4 @@
--- Consultants register for early access (not a waiting list).
+-- Consultants register for early access; they're tagged "consultant".
 create or replace function public.program_signup_to_email_contact()
 returns trigger
 language plpgsql
@@ -6,7 +6,7 @@ security definer
 set search_path = public
 as $$
 declare
-  tag text := case new.program when 'alumni' then 'alumni-early-access' else 'consultant-early-access' end;
+  tag text := case new.program when 'alumni' then 'alumni-early-access' else 'consultant' end;
 begin
   insert into public.email_contacts (email, first_name, last_name, phone, company, source, tags, stage)
   values (
@@ -30,3 +30,4 @@ begin
   return new;
 end;
 $$;
+update public.email_contacts set tags = array_replace(tags, 'consultant-early-access', 'consultant') where 'consultant-early-access' = any(tags);
