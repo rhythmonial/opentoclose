@@ -18,6 +18,7 @@ import {
 } from "./email-actions";
 import { ImportContacts } from "./ImportContacts";
 import { CopyIcon } from "@/components/CopyButton";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 
 type Contact = Tables<"email_contacts">;
 
@@ -802,6 +803,18 @@ function ContactCard({
           <button type="button" disabled={busy} onClick={save} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {busy ? "Saving…" : contact ? "Save" : "Add contact"}
           </button>
+          {contact && (
+            // Trash, then "Delete?" to confirm.
+            <form
+              action={async () => {
+                const res = await deleteContacts([contact.id]);
+                if (!res.ok) setError(res.error ?? "Couldn't delete.");
+                else onSaved();
+              }}
+            >
+              <ConfirmDeleteButton title="Delete this contact" size="lg" />
+            </form>
+          )}
         </div>
       </div>
     </div>
