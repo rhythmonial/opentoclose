@@ -429,7 +429,7 @@ export function ContactsList({
                   </select>
                 </td>
                 <td className="border-b border-border-soft px-3 py-2 group-hover:bg-bg">
-                  <TagCell tags={c.tags} onChange={(next) => edit(c, { tags: next })} />
+                  <TagEditor compact tags={c.tags} options={tags.map(([t]) => t)} onChange={(next) => edit(c, { tags: next })} />
                 </td>
               </tr>
             ))}
@@ -475,47 +475,142 @@ export function ContactsList({
   );
 }
 
-// A row's tags: remove one with its x, or add one with +.
-function TagCell({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
-  const [adding, setAdding] = useState<string | null>(null);
-  const add = () => {
-    const t = (adding ?? "").trim();
-    if (t && !tags.includes(t)) onChange([...tags, t]);
-    setAdding(null);
+// How tags are written ("Live Event" -> live-event), as they're saved.
+const tagSlug = (v: string) =>
+  v
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9 _-]+/g, "")
+    .replace(/\s+/g, "-")
+    .slice(0, 40);
+
+// Chips with an x to remove, and a picker to add: type to search the tags
+// in use, click one, or click the check (or press Enter) to add what's typed
+// as a new tag.
+function TagEditor({
+  tags,
+  options,
+  onChange,
+  compact = false,
+}: {
+  tags: string[];
+  options: string[];
+  onChange: (tags: string[]) => void;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(!compact);
+  const [q, setQ] = useState("");
+  const typed = tagSlug(q);
+  const needle = q.trim().toLowerCase();
+  const matches = options.filter((t) => !tags.includes(t) && (!needle || t.includes(needle) || t.includes(typed))).slice(0, 8);
+  const add = (t: string) => {
+    const tag = tagSlug(t);
+    if (tag && !tags.includes(tag)) onChange([...tags, tag]);
+    setQ("");
+    if (compact) setOpen(false);
   };
+  const chip = compact ? "py-px text-xs" : "py-0.5 text-sm";
+
   return (
     <div className="flex flex-wrap items-center gap-1">
       {tags.map((t) => (
-        <span key={t} className="inline-flex items-center gap-1 rounded-full border border-border bg-bg py-px pl-2 pr-1 text-xs text-ink-soft">
+        <span key={t} className={`inline-flex items-center gap-1 rounded-full border border-border bg-bg pl-2 pr-1 text-ink-soft ${chip}`}>
           {t}
           <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))} className="text-ink-faint hover:text-danger">
             &times;
           </button>
         </span>
       ))}
-      {adding === null ? (
+      {!open ? (
         <button
           type="button"
           aria-label="Add a tag"
-          onClick={() => setAdding("")}
+          onClick={() => setOpen(true)}
           className="rounded-full border border-dashed border-border px-2 py-px text-xs text-ink-faint hover:border-accent hover:text-accent"
         >
           +
         </button>
       ) : (
-        <input
-          autoFocus
-          value={adding}
-          list="contact-tags"
-          onChange={(e) => setAdding(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") add();
-            if (e.key === "Escape") setAdding(null);
+        <div
+          className={`relative ${compact ? "" : "w-full"}`}
+          onBlur={(e) => {
+            if (compact && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setQ("");
+              setOpen(false);
+            }
           }}
-          onBlur={add}
-          placeholder="tag"
-          className="w-28 rounded-full border border-accent bg-bg px-2 py-px text-xs text-ink outline-none"
-        />
+        >
+          <div className="flex items-center gap-1">
+            <input
+              autoFocus={compact}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (typed) add(options.includes(typed) ? typed : q);
+                  else if (matches[0]) add(matches[0]);
+                }
+                if (e.key === "Escape" && compact) {
+                  setQ("");
+                  setOpen(false);
+                }
+              }}
+              placeholder={compact ? "Search or add a tag" : "Search tags or type a new one"}
+              aria-label="Search or add a tag"
+              className={
+                compact
+                  ? "w-36 rounded-full border border-accent bg-bg px-2 py-px text-xs text-ink outline-none"
+                  : `${INPUT} min-w-0 flex-1 py-1.5`
+              }
+            />
+            <button
+              type="button"
+              disabled={!typed}
+              onClick={() => add(q)}
+              title={typed ? `Add "${typed}"` : "Type a tag to add"}
+              aria-label={typed ? `Add ${typed}` : "Add tag"}
+              className={`flex shrink-0 items-center justify-center rounded-full bg-accent text-white disabled:opacity-30 ${compact ? "h-5 w-5" : "h-8 w-8"}`}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden className={compact ? "h-3 w-3" : "h-4 w-4"} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12l5 5L20 7" />
+              </svg>
+            </button>
+          </div>
+          {/* In the table the list sits in the row (a pop-up would be cut off
+              by the table's scrolling); on the card it drops down. */}
+          {matches.length > 0 && compact && (
+            <div className="mt-1 flex max-w-[16rem] flex-wrap gap-1">
+              {matches.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => add(t)}
+                  className="rounded-full border border-dashed border-accent/50 px-2 py-px text-xs text-accent hover:bg-accent-soft/40"
+                >
+                  + {t}
+                </button>
+              ))}
+            </div>
+          )}
+          {matches.length > 0 && !compact && (
+            <ul className="absolute left-0 top-full z-30 mt-1 max-h-56 min-w-[10rem] overflow-y-auto rounded-lg border border-border bg-surface py-1 shadow-lg">
+              {matches.map((t) => (
+                <li key={t}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => add(t)}
+                    className="w-full px-3 py-1 text-left text-xs text-ink hover:bg-accent-soft/40"
+                  >
+                    {t}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );
@@ -568,9 +663,9 @@ function ContactCard({
     states: (contact?.states ?? []).join(", "),
     tools: (contact?.tools ?? []).join(", "),
     stage: (contact?.stage ?? "subscriber") as ContactStage,
-    tags: (contact?.tags ?? []).join(", "),
     notes: contact?.notes ?? "",
   });
+  const [tags, setTags] = useState<string[]>(contact?.tags ?? []);
   const [sources, setSources] = useState<string[]>(contact?.sources ?? []);
   const [newSource, setNewSource] = useState("");
   const [unsubscribed, setUnsubscribed] = useState(Boolean(contact?.unsubscribed_at));
@@ -607,7 +702,7 @@ function ContactCard({
     const res = await saveContact({
       ...f,
       id: contact?.id,
-      tags: f.tags.split(","),
+      tags,
       sources,
       states: listFrom(f.states, 60),
       tools: listFrom(f.tools),
@@ -702,15 +797,10 @@ function ContactCard({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className={label}>Tags</span>
-            <input value={f.tags} onChange={set("tags")} list="card-tags" placeholder="Separate with commas" className={INPUT} />
-            <datalist id="card-tags">
-              {tagOptions.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-          </label>
+            <TagEditor tags={tags} options={tagOptions} onChange={setTags} />
+          </div>
           <label className="flex flex-col gap-1">
             <span className={label}>Notes</span>
             <textarea value={f.notes} onChange={set("notes")} rows={3} className={INPUT} />
