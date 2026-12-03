@@ -3,12 +3,12 @@ import { ProgramSignupPage, SIGNUP_INPUT } from "@/components/ProgramSignupPage"
 import { SETUPS_PER_MONTH } from "@/lib/programs";
 
 export const metadata: Metadata = {
-  title: "OTC Consultant Waiting List | OTC Setup with Josie",
-  description: "Join the waiting list for the OTC setup tool for consultants.",
+  title: "OTC Consultant Early Access | OTC Setup with Josie",
+  description: "Register for early access to the OTC setup tool for consultants.",
   robots: { index: false },
 };
 
-// OTC consultants join the waiting list for the setup tool.
+// OTC consultants register for early access to the setup tool.
 export default async function ConsultantsPage({
   searchParams,
 }: {
@@ -20,11 +20,12 @@ export default async function ConsultantsPage({
       program="consultant"
       eyebrow="For OTC Consultants"
       title="Set Up Open to Close Faster"
-      intro="We're great alone, but even better together. I'm building a tool that helps me through setups, and I'd like to share it with you."
+      intro="We're great alone, but even better together. I'm building a tool that helps me through setups, and I'd like to share it with you. Register below and I'll let you know as soon as it launches."
       points={[
         "Your first setup with the tool is free, in exchange for your honest feedback",
         "Your second setup is half off",
         "After that, it's $299 per setup",
+        "Nothing is charged today. You'll get an email when it launches.",
       ]}
       fields={
         <>
@@ -50,9 +51,9 @@ export default async function ConsultantsPage({
           </label>
         </>
       }
-      button="Join the Waiting List"
+      button="Register for Early Access"
       done={done === "1"}
-      doneText="Thanks for joining. I'll email you when there's a spot for you."
+      doneText="Thanks for registering. I'll email you as soon as the tool launches."
       error={error}
     />
   );

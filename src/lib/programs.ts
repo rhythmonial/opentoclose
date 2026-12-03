@@ -1,5 +1,5 @@
 // Early-access sign-ups: the Alumni Program (past members only) and the
-// waiting list for the consultant setup tool. Each adds the person to
+// consultant setup tool. Each adds the person to
 // Contacts with its tag.
 export const PROGRAMS = {
   alumni: {
@@ -9,8 +9,8 @@ export const PROGRAMS = {
   },
   consultant: {
     path: "/consultants",
-    tag: "consultant-waitlist",
-    notifySubject: "New consultant waiting list sign-up",
+    tag: "consultant-early-access",
+    notifySubject: "New consultant early access registration",
   },
 } as const;
 export type ProgramKey = keyof typeof PROGRAMS;
