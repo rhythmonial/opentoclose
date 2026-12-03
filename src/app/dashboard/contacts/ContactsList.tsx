@@ -7,9 +7,13 @@ import { setUrlParam } from "@/lib/urlState";
 import { CONTACT_STAGES, STAGE_STYLE, type ContactStage } from "@/lib/contactStages";
 import { connectionsFor, type ContactLink } from "@/lib/contactConnections";
 import {
-  createConnectedContact,
+  addContactEmail,
+  createTeammate,
   deleteContacts,
   linkContacts,
+  makePrimaryEmail,
+  mergeContacts,
+  removeContactEmail,
   saveContact,
   setContactsStage,
   setContactsUnsubscribed,
@@ -141,7 +145,7 @@ export function ContactsList({
         (!status || contactStatus(c) === status) &&
         (!stage || c.stage === stage) &&
         (!needle ||
-          [c.email, c.first_name, c.last_name, contactName(c), c.company, c.phone, c.states.join(", "), c.tools.join(", ")].some((v) =>
+          [c.email, ...c.emails, c.first_name, c.last_name, contactName(c), c.company, c.phone, c.states.join(", "), c.tools.join(", ")].some((v) =>
             v?.toLowerCase().includes(needle),
           )),
     );
@@ -459,7 +463,7 @@ export function ContactsList({
 
       {editing && (
         <ContactCard
-          key={editing === "new" ? "new" : editing.id}
+          key={editing === "new" ? "new" : `${editing.id}:${editing.updated_at}`}
           contact={editing === "new" ? null : editing}
           contacts={rows}
           links={allLinks}
@@ -467,6 +471,11 @@ export function ContactsList({
           onChanged={() => router.refresh()}
           onLink={(link, on) => setLinkChanges((l) => [...l, { link, on }])}
           onCreated={(c) => setAdded((a) => [c, ...a])}
+          onReplace={(c) => {
+            setAdded((a) => [c, ...a.filter((x) => x.id !== c.id)]);
+            setEditing(c);
+            router.refresh();
+          }}
           tagOptions={tags.map(([t]) => t)}
           sourceOptions={sources.map(([s]) => s)}
           stateOptions={[...US_STATES, ...counted(rows, (c) => c.states).map(([v]) => v).filter((v) => !US_STATES.includes(v))]}
@@ -657,6 +666,7 @@ function ContactCard({
   onChanged,
   onLink,
   onCreated,
+  onReplace,
   tagOptions,
   sourceOptions,
   stateOptions,
@@ -671,6 +681,7 @@ function ContactCard({
   onChanged: () => void;
   onLink: (link: ContactLink, on: boolean) => void;
   onCreated: (c: Contact) => void;
+  onReplace: (c: Contact) => void;
   tagOptions: string[];
   sourceOptions: string[];
   stateOptions: string[];
@@ -701,6 +712,53 @@ function ContactCard({
   const blocked = Boolean(contact?.bounced_at || contact?.complained_at);
   const connections = contact ? connectionsFor(contact, contacts, links) : null;
   const connectionCount = connections ? connections.samePerson.length + connections.sameTeam.length : 0;
+  // Extra emails (the primary is f.email); changes save right away.
+  const [emails, setEmails] = useState<string[]>(contact?.emails ?? []);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailOwner, setEmailOwner] = useState<{ id: string; name: string } | null>(null);
+
+  async function addEmail() {
+    if (!contact) return;
+    setEmailOwner(null);
+    const res = await addContactEmail(contact.id, newEmail);
+    if (res.owner) setEmailOwner(res.owner);
+    else if (!res.ok) window.alert(res.error ?? "Couldn't add it.");
+    else {
+      setEmails(res.emails ?? emails);
+      setNewEmail("");
+      onChanged();
+    }
+  }
+  async function removeEmail(email: string) {
+    if (!contact) return;
+    const res = await removeContactEmail(contact.id, email);
+    if (!res.ok) window.alert(res.error ?? "Couldn't remove it.");
+    else {
+      setEmails(res.emails ?? emails);
+      onChanged();
+    }
+  }
+  async function makePrimary(email: string) {
+    if (!contact) return;
+    const res = await makePrimaryEmail(contact.id, email);
+    if (!res.ok) window.alert(res.error ?? "Couldn't change it.");
+    else {
+      setF((o) => ({ ...o, email: res.email ?? email }));
+      setEmails(res.emails ?? emails);
+      onChanged();
+    }
+  }
+  // Saves this card first, then brings the other contact in.
+  async function mergeIn(otherId: string, otherName: string) {
+    if (!contact) return;
+    if (!window.confirm(`Merge ${otherName} into this contact? Their emails, tags, sources, states, tools and notes come here, and their separate contact is removed.`)) return;
+    setBusy(true);
+    const saved = await saveContact({ ...f, id: contact.id, tags, sources, states, tools, unsubscribed });
+    const res = saved.ok ? await mergeContacts(contact.id, otherId) : saved;
+    setBusy(false);
+    if (!res.ok) setError(res.error ?? "Couldn't merge.");
+    else if ("contact" in res && res.contact) onReplace(res.contact);
+  }
 
   // Subscribed (green) / unsubscribed (red): saved right away for a contact
   // that exists.
@@ -779,7 +837,12 @@ function ContactCard({
 
           <div className="flex items-center gap-2">
             <CopyIcon text={f.email.trim()} />
-            <input value={f.email} onChange={set("email")} type="email" placeholder="Email" aria-label="Email" className={`${INPUT} min-w-0 flex-1`} />
+            {contact && emails.length > 0 && (
+              <span title="Primary email (campaigns go here)" className="shrink-0 text-gold">
+                <Star filled />
+              </span>
+            )}
+            <input value={f.email} onChange={set("email")} type="email" placeholder="Email" aria-label="Primary email" className={`${INPUT} min-w-0 flex-1`} />
             <button
               type="button"
               onClick={toggleSubscribed}
@@ -793,6 +856,67 @@ function ContactCard({
               <SendIcon />
             </button>
           </div>
+          {contact && (
+            <div className="-mt-1 flex flex-col gap-1.5">
+              {emails.map((e) => (
+                <div key={e} className="flex items-center gap-2 text-sm">
+                  <CopyIcon text={e} />
+                  <button
+                    type="button"
+                    onClick={() => makePrimary(e)}
+                    title="Make this the primary email (campaigns go here)"
+                    aria-label={`Make ${e} the primary email`}
+                    className="shrink-0 text-ink-faint hover:text-gold"
+                  >
+                    <Star filled={false} />
+                  </button>
+                  <span className="min-w-0 flex-1 truncate text-ink-soft">{e}</span>
+                  <button type="button" onClick={() => removeEmail(e)} aria-label={`Remove ${e}`} className="shrink-0 px-1 text-ink-faint hover:text-danger">
+                    &times;
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center gap-2">
+                <input
+                  value={newEmail}
+                  onChange={(e) => {
+                    setNewEmail(e.target.value);
+                    setEmailOwner(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (newEmail.trim()) void addEmail();
+                    }
+                  }}
+                  type="email"
+                  placeholder="Add another email"
+                  className={`${INPUT} min-w-0 flex-1 py-1.5`}
+                />
+                <button
+                  type="button"
+                  disabled={!newEmail.trim()}
+                  onClick={addEmail}
+                  className="shrink-0 rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-40"
+                >
+                  Add
+                </button>
+              </div>
+              {emailOwner && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-ink">
+                  <span>That email belongs to {emailOwner.name}.</span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => mergeIn(emailOwner.id, emailOwner.name)}
+                    className="rounded-lg border border-accent bg-surface px-2 py-0.5 font-semibold text-accent"
+                  >
+                    Merge them into this contact
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {blocked && (
             <p className="-mt-1 text-xs text-danger">
               {contact?.complained_at ? "They marked an email as spam" : "Their email bounced"}, so they won&rsquo;t get campaigns.
@@ -844,7 +968,15 @@ function ContactCard({
                 <span aria-hidden>{showConnections ? "▴" : "▾"}</span>
               </button>
               {showConnections && (
-                <Connections contact={contact} contacts={contacts} links={links} onOpen={onOpen} onLink={onLink} onCreated={onCreated} />
+                <Connections
+                  contact={contact}
+                  contacts={contacts}
+                  links={links}
+                  onOpen={onOpen}
+                  onLink={onLink}
+                  onCreated={onCreated}
+                  onMerge={(c) => mergeIn(c.id, contactName(c) || c.email)}
+                />
               )}
             </div>
           )}
@@ -937,10 +1069,9 @@ function ContactCard({
   );
 }
 
-// The same person under other emails and their team, each listed with a
-// way to add someone: search the contacts, or create a new contact (the
-// same person: everything copied but the email; a teammate: their own name
-// and email). Changes show on the card at once.
+// A contact's team (same email domain or added by hand; remove anyone) with
+// a way to add a teammate (search the contacts or create one), and other
+// contacts with the same name, which can be merged into this one.
 function Connections({
   contact,
   contacts,
@@ -948,6 +1079,7 @@ function Connections({
   onOpen,
   onLink,
   onCreated,
+  onMerge,
 }: {
   contact: Contact;
   contacts: Contact[];
@@ -955,95 +1087,115 @@ function Connections({
   onOpen: (c: Contact) => void;
   onLink: (link: ContactLink, on: boolean) => void;
   onCreated: (c: Contact) => void;
+  onMerge: (other: Contact) => void;
 }) {
   const { samePerson, sameTeam, linked, domain } = connectionsFor(contact, contacts, links);
   const [busy, setBusy] = useState(false);
+  const pair = (other: string, kind: string): ContactLink => ({
+    a: contact.id < other ? contact.id : other,
+    b: contact.id < other ? other : contact.id,
+    kind,
+  });
 
-  async function link(other: Contact, kind: "person" | "team", on: boolean) {
+  // Added by hand: the link goes. Same domain: marked "not on the team".
+  async function removeTeammate(c: Contact) {
     setBusy(true);
-    const res = await linkContacts(contact.id, other.id, on, kind);
+    const byHand = linked.get(c.id) === "team";
+    const res = byHand ? await linkContacts(contact.id, c.id, false) : await linkContacts(contact.id, c.id, true, "none");
     setBusy(false);
     if (!res.ok) window.alert(res.error ?? "Couldn't save.");
-    else onLink({ a: contact.id < other.id ? contact.id : other.id, b: contact.id < other.id ? other.id : contact.id, kind }, on);
+    else if (byHand) onLink(pair(c.id, "team"), false);
+    else onLink(pair(c.id, "none"), true);
   }
 
-  async function create(kind: "person" | "team", input: { email: string; first_name?: string; last_name?: string }) {
+  async function addTeammate(c: Contact) {
     setBusy(true);
-    const res = await createConnectedContact(contact.id, kind, input);
+    const res = await linkContacts(contact.id, c.id, true, "team");
+    setBusy(false);
+    if (!res.ok) window.alert(res.error ?? "Couldn't save.");
+    else onLink(pair(c.id, "team"), true);
+  }
+
+  async function createNew(input: { email: string; first_name?: string; last_name?: string }) {
+    setBusy(true);
+    const res = await createTeammate(contact.id, input);
     setBusy(false);
     if (!res.ok || !res.contact) {
       window.alert(res.error ?? "Couldn't add them.");
       return false;
     }
     onCreated(res.contact);
-    onLink({ a: contact.id < res.contact.id ? contact.id : res.contact.id, b: contact.id < res.contact.id ? res.contact.id : contact.id, kind }, true);
+    onLink(pair(res.contact.id, "team"), true);
     return true;
   }
 
-  const row = (c: Contact, kind: "person" | "team") => (
-    <li key={c.id} className="flex items-center gap-2">
-      <button type="button" onClick={() => onOpen(c)} className="min-w-0 truncate text-left text-accent hover:underline">
-        {contactName(c) || c.email}
-        {contactName(c) && <span className="text-ink-faint"> &middot; {c.email}</span>}
-      </button>
-      {linked.get(c.id) === kind && (
-        <button type="button" disabled={busy} onClick={() => link(c, kind, false)} className="ml-auto shrink-0 text-xs text-ink-faint underline">
-          Remove
-        </button>
-      )}
-    </li>
+  const name = (c: Contact) => (
+    <button type="button" onClick={() => onOpen(c)} className="min-w-0 truncate text-left text-accent hover:underline">
+      {contactName(c) || c.email}
+      {contactName(c) && <span className="text-ink-faint"> &middot; {c.email}</span>}
+    </button>
   );
 
-  const taken = new Set([contact.id, ...samePerson.map((c) => c.id), ...sameTeam.map((c) => c.id)]);
   return (
     <div className="flex flex-col gap-3 border-t border-border px-3 py-2.5 text-sm">
       <div>
-        <div className="text-xs font-semibold text-ink-soft">Same person, other emails</div>
-        {samePerson.length ? (
-          <ul className="mt-1 flex flex-col gap-1">{samePerson.map((c) => row(c, "person"))}</ul>
-        ) : (
-          <p className="mt-1 text-xs text-ink-faint">None yet.</p>
-        )}
-        <AddConnection
-          kind="person"
-          contacts={contacts}
-          taken={taken}
-          busy={busy}
-          onPick={(c) => link(c, "person", true)}
-          onCreate={(input) => create("person", input)}
-        />
-      </div>
-      <div>
         <div className="text-xs font-semibold text-ink-soft">Team{domain ? ` (@${domain})` : ""}</div>
         {sameTeam.length ? (
-          <ul className="mt-1 flex flex-col gap-1">{sameTeam.map((c) => row(c, "team"))}</ul>
+          <ul className="mt-1 flex flex-col gap-1">
+            {sameTeam.map((c) => (
+              <li key={c.id} className="flex items-center gap-2">
+                {name(c)}
+                <button type="button" disabled={busy} onClick={() => removeTeammate(c)} className="ml-auto shrink-0 text-xs text-ink-faint underline">
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="mt-1 text-xs text-ink-faint">None yet.</p>
         )}
-        <AddConnection
-          kind="team"
+        <AddTeammate
           contacts={contacts}
-          taken={taken}
+          taken={new Set([contact.id, ...sameTeam.map((c) => c.id)])}
           busy={busy}
-          onPick={(c) => link(c, "team", true)}
-          onCreate={(input) => create("team", input)}
+          onPick={addTeammate}
+          onCreate={createNew}
         />
       </div>
+      {samePerson.length > 0 && (
+        <div>
+          <div className="text-xs font-semibold text-ink-soft">Same name: the same person?</div>
+          <ul className="mt-1 flex flex-col gap-1">
+            {samePerson.map((c) => (
+              <li key={c.id} className="flex items-center gap-2">
+                {name(c)}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onMerge(c)}
+                  title="Their emails, tags, sources and notes come onto this contact"
+                  className="ml-auto shrink-0 rounded-lg border border-accent px-2 py-0.5 text-xs font-semibold text-accent"
+                >
+                  Merge
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
 
 // Search the contacts by name or email and pick one, or, for an email
-// that isn't a contact yet, create one (a teammate also gets a name).
-function AddConnection({
-  kind,
+// that isn't a contact yet, create one with a name.
+function AddTeammate({
   contacts,
   taken,
   busy,
   onPick,
   onCreate,
 }: {
-  kind: "person" | "team";
   contacts: Contact[];
   taken: Set<string>;
   busy: boolean;
@@ -1056,11 +1208,11 @@ function AddConnection({
   const needle = q.trim().toLowerCase();
   const matches = needle
     ? contacts
-        .filter((c) => !taken.has(c.id) && [c.email, contactName(c), c.company].some((v) => v?.toLowerCase().includes(needle)))
+        .filter((c) => !taken.has(c.id) && [c.email, contactName(c), c.company, ...c.emails].some((v) => v?.toLowerCase().includes(needle)))
         .slice(0, 6)
     : [];
   const isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(needle);
-  const exists = isEmail && contacts.some((c) => c.email.toLowerCase() === needle);
+  const exists = isEmail && contacts.some((c) => c.email.toLowerCase() === needle || c.emails.includes(needle));
   const reset = () => {
     setQ("");
     setFirst("");
@@ -1069,12 +1221,7 @@ function AddConnection({
 
   return (
     <div className="mt-1.5 flex flex-col gap-1.5">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder={kind === "person" ? "Add an email: search or type a new one" : "Add a teammate: search or type a new email"}
-        className={`${INPUT} py-1.5`}
-      />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a teammate: search or type a new email" className={`${INPUT} py-1.5`} />
       {matches.length > 0 && (
         <ul className="flex flex-col rounded-lg border border-border bg-surface">
           {matches.map((c) => (
@@ -1097,12 +1244,10 @@ function AddConnection({
       )}
       {isEmail && !exists && (
         <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-border bg-surface p-2">
-          {kind === "team" && (
-            <div className="flex gap-1.5">
-              <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" className={`${INPUT} min-w-0 flex-1 py-1.5`} />
-              <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" className={`${INPUT} min-w-0 flex-1 py-1.5`} />
-            </div>
-          )}
+          <div className="flex gap-1.5">
+            <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" className={`${INPUT} min-w-0 flex-1 py-1.5`} />
+            <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" className={`${INPUT} min-w-0 flex-1 py-1.5`} />
+          </div>
           <button
             type="button"
             disabled={busy}
@@ -1111,10 +1256,19 @@ function AddConnection({
             }}
             className="self-start rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-40"
           >
-            {kind === "person" ? `Add ${needle} as a new email for them` : `Add ${needle} as a new teammate`}
+            Add {needle} as a new teammate
           </button>
         </div>
       )}
     </div>
+  );
+}
+
+// Star icon: filled for the primary email.
+function Star({ filled }: { filled: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M12 3l2.8 5.9 6.2.8-4.5 4.3 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.7l6.2-.8z" />
+    </svg>
   );
 }

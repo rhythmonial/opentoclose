@@ -178,61 +178,117 @@ export async function deleteContacts(list: string[]): Promise<Result> {
   return { ok: true };
 }
 
-// Connects two contacts as the same person (another email) or teammates,
-// or undoes it. The card updates itself, so the page isn't refreshed.
-export async function linkContacts(one: string, two: string, link: boolean, kind: "person" | "team" = "person"): Promise<Result> {
+// Adds someone to a contact's team ("team"), takes them off it ("none",
+// which also keeps a same-domain teammate off), or clears that (undo).
+export async function linkContacts(one: string, two: string, link: boolean, kind: "team" | "none" = "team"): Promise<Result> {
   if (!UUID.test(one) || !UUID.test(two) || one === two) return { ok: false, error: "Pick another contact." };
   const [a, b] = one < two ? [one, two] : [two, one];
   const supabase = await createClient();
   const { error } = link
-    ? await supabase.from("email_contact_links").upsert({ a, b, kind: kind === "team" ? "team" : "person" }, { onConflict: "a,b" })
+    ? await supabase.from("email_contact_links").upsert({ a, b, kind: kind === "none" ? "none" : "team" }, { onConflict: "a,b" })
     : await supabase.from("email_contact_links").delete().eq("a", a).eq("b", b);
   if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
 
-// A new contact connected to another: the same person under a new email
-// (everything copied but the email and imports), or a teammate (their own
-// name and email, the company copied).
-export async function createConnectedContact(
+// A new teammate: their own name and email, the company copied.
+export async function createTeammate(
   fromId: string,
-  kind: "person" | "team",
   input: { email: string; first_name?: string; last_name?: string },
 ): Promise<Result & { contact?: Tables<"email_contacts"> }> {
   if (!UUID.test(fromId)) return { ok: false, error: "Unknown contact." };
   const email = clean(input.email, 254).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
   const supabase = await createClient();
-  const { data: from } = await supabase.from("email_contacts").select("*").eq("id", fromId).maybeSingle();
+  const { data: from } = await supabase.from("email_contacts").select("company, stage").eq("id", fromId).maybeSingle();
   if (!from) return { ok: false, error: "That contact no longer exists." };
-  const row: TablesInsert<"email_contacts"> =
-    kind === "person"
-      ? {
-          email,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          company: from.company,
-          phone: from.phone,
-          states: from.states,
-          tools: from.tools,
-          tags: from.tags,
-          sources: from.sources,
-          stage: from.stage,
-          notes: from.notes,
-          source: "manual",
-        }
-      : {
-          email,
-          first_name: clean(input.first_name) || null,
-          last_name: clean(input.last_name) || null,
-          company: from.company,
-          source: "manual",
-        };
+  const row: TablesInsert<"email_contacts"> = {
+    email,
+    first_name: clean(input.first_name) || null,
+    last_name: clean(input.last_name) || null,
+    company: from.company,
+    stage: "lead",
+    source: "manual",
+  };
   const { data: created, error } = await supabase.from("email_contacts").insert(row).select("*").single();
   if (error) return { ok: false, error: error.message.includes("email_contacts_email_key") ? "That email is already a contact. Search for it instead." : error.message };
-  const res = await linkContacts(fromId, created.id, true, kind);
+  const res = await linkContacts(fromId, created.id, true, "team");
   if (!res.ok) return res;
   return { ok: true, contact: created };
+}
+
+// The contact (if any) that already has this email, as its primary or an
+// extra one.
+async function ownerOf(supabase: Awaited<ReturnType<typeof createClient>>, email: string) {
+  const { data } = await supabase
+    .from("email_contacts")
+    .select("id, email, first_name, last_name")
+    .or(`email.ilike.${email.replace(/[,()]/g, "")},emails.cs.{"${email.replace(/["{},()]/g, "")}"}`)
+    .limit(1);
+  return data?.[0] ?? null;
+}
+
+// Another email for a contact. If another contact already has it, says
+// who, so the two can be merged.
+export async function addContactEmail(
+  id: string,
+  rawEmail: string,
+): Promise<Result & { emails?: string[]; owner?: { id: string; name: string } }> {
+  const email = clean(rawEmail, 254).toLowerCase();
+  if (!UUID.test(id)) return { ok: false, error: "Unknown contact." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+  const supabase = await createClient();
+  const owner = await ownerOf(supabase, email);
+  if (owner && owner.id !== id) {
+    return { ok: false, owner: { id: owner.id, name: [owner.first_name, owner.last_name].filter(Boolean).join(" ") || owner.email } };
+  }
+  const { data: c } = await supabase.from("email_contacts").select("email, emails").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, error: "That contact no longer exists." };
+  if (c.email.toLowerCase() === email || c.emails.includes(email)) return { ok: true, emails: c.emails };
+  const emails = [...c.emails, email];
+  const { error } = await supabase.from("email_contacts").update({ emails, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  done();
+  return { ok: true, emails };
+}
+
+export async function removeContactEmail(id: string, email: string): Promise<Result & { emails?: string[] }> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown contact." };
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("email_contacts").select("emails").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, error: "That contact no longer exists." };
+  const emails = c.emails.filter((e) => e !== email);
+  const { error } = await supabase.from("email_contacts").update({ emails, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  done();
+  return { ok: true, emails };
+}
+
+// Stars one of the extra emails: it becomes the primary (campaigns go to
+// it) and the old primary becomes an extra one.
+export async function makePrimaryEmail(id: string, email: string): Promise<Result & { email?: string; emails?: string[] }> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown contact." };
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("email_contacts").select("email, emails").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, error: "That contact no longer exists." };
+  if (!c.emails.includes(email)) return { ok: false, error: "That email isn't on this contact." };
+  const emails = [c.email, ...c.emails.filter((e) => e !== email)];
+  const { error } = await supabase.from("email_contacts").update({ email, emails, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  done();
+  return { ok: true, email, emails };
+}
+
+// Merges another contact into this one (its emails, tags, sources, states,
+// tools, imports, notes and sends come over; it's deleted).
+export async function mergeContacts(keep: string, other: string): Promise<Result & { contact?: Tables<"email_contacts"> }> {
+  if (!UUID.test(keep) || !UUID.test(other) || keep === other) return { ok: false, error: "Pick another contact." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("merge_email_contacts", { keep, other });
+  if (error) return { ok: false, error: error.message };
+  const { data } = await supabase.from("email_contacts").select("*").eq("id", keep).maybeSingle();
+  done();
+  return { ok: true, contact: data ?? undefined };
 }
 
 // One contact's tags, as edited in the table.

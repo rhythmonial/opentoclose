@@ -1,7 +1,7 @@
-// Who a contact is connected to: the same person under another email
-// (same first and last name, or linked by hand as the same person) and
-// their team (same email domain, except free email providers and big
-// brokerages, or linked by hand as a teammate).
+// Who a contact is connected to: their team (same email domain, except
+// free email providers and big brokerages, or added by hand; one removed
+// by hand stays off) and other contacts with the same name (maybe the same
+// person, to merge).
 
 type ContactLike = { id: string; email: string; first_name: string | null; last_name: string | null };
 export type ContactLink = { a: string; b: string; kind: string };
@@ -28,7 +28,7 @@ const personKey = (c: ContactLike) =>
 export function connectionsFor<T extends ContactLike>(contact: T, all: T[], links: ContactLink[]) {
   const key = personKey(contact);
   const hasName = Boolean(contact.first_name?.trim() && contact.last_name?.trim());
-  // Linked by hand: id -> "person" or "team".
+  // Set by hand: id -> "team" (added) or "none" (removed from the team).
   const linked = new Map<string, string>();
   for (const l of links) {
     if (l.a === contact.id) linked.set(l.b, l.kind);
@@ -36,13 +36,15 @@ export function connectionsFor<T extends ContactLike>(contact: T, all: T[], link
   }
   const domain = emailDomain(contact.email);
   const team = isTeamDomain(domain);
-  const samePerson: T[] = [];
   const sameTeam: T[] = [];
+  // Other contacts with the same name: maybe the same person (to merge).
+  const samePerson: T[] = [];
   for (const c of all) {
     if (c.id === contact.id) continue;
     const kind = linked.get(c.id);
-    if (kind === "person" || (!kind && hasName && personKey(c) === key)) samePerson.push(c);
-    else if (kind === "team" || (team && emailDomain(c.email) === domain)) sameTeam.push(c);
+    if (kind === "none") continue;
+    if (kind === "team" || (team && emailDomain(c.email) === domain)) sameTeam.push(c);
+    else if (hasName && personKey(c) === key) samePerson.push(c);
   }
   return { samePerson, sameTeam, linked, domain: team ? domain : null };
 }

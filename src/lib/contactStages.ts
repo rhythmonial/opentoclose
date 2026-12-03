@@ -3,7 +3,7 @@
 // and can be set by hand. Archived is only set by hand, never changes on
 // its own, and campaigns leave it out unless it's picked.
 export const CONTACT_STAGES = [
-  { key: "subscriber", label: "Subscriber", plural: "Subscribers" },
+  { key: "subscriber", label: "New", plural: "New" },
   { key: "lead", label: "Lead", plural: "Leads" },
   { key: "client", label: "Client", plural: "Clients" },
   { key: "past_client", label: "Past client", plural: "Past clients" },
@@ -12,7 +12,7 @@ export const CONTACT_STAGES = [
 export type ContactStage = (typeof CONTACT_STAGES)[number]["key"];
 
 export const isStage = (s: unknown): s is ContactStage => CONTACT_STAGES.some((x) => x.key === s);
-export const stageLabel = (s: string) => CONTACT_STAGES.find((x) => x.key === s)?.label ?? "Subscriber";
+export const stageLabel = (s: string) => CONTACT_STAGES.find((x) => x.key === s)?.label ?? "New";
 
 export const STAGE_STYLE: Record<string, string> = {
   subscriber: "bg-bg text-ink-soft border-border",
