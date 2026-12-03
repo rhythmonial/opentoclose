@@ -1,7 +1,7 @@
 // Who a contact is connected to: the same person under another email
 // (same first and last name, or linked by hand as the same person) and
-// their team (same email domain, except free email providers, or linked
-// by hand as a teammate).
+// their team (same email domain, except free email providers and big
+// brokerages, or linked by hand as a teammate).
 
 type ContactLike = { id: string; email: string; first_name: string | null; last_name: string | null };
 export type ContactLink = { a: string; b: string; kind: string };
@@ -11,6 +11,13 @@ const FREE_DOMAINS = new Set([
   "live.com", "live.ca", "msn.com", "aol.com", "icloud.com", "me.com", "mac.com", "comcast.net",
   "att.net", "sbcglobal.net", "verizon.net", "bellsouth.net", "cox.net", "charter.net", "netzero.net",
   "proton.me", "protonmail.com", "gmx.com", "mail.com", "zoho.com", "yandex.com",
+  // Brokerages: agents there share a domain but aren't one team.
+  "exprealty.com", "exprealty.net", "kw.com", "kwrealty.com", "corcorangroup.com", "compass.com",
+  "coldwellbanker.com", "cbrealty.com", "cbexchange.com", "remax.net", "remax.com", "century21.com",
+  "c21.com", "bhhs.com", "bhhsnv.com", "sothebysrealty.com", "summitsothebysrealty.com", "redfin.com",
+  "onereal.com", "therealbrokerage.com", "fathomrealty.com", "homesmart.com", "lpt.com", "lptrealty.com",
+  "epique.com", "unitedrealestate.com", "realtyonegroup.com", "era.com", "betterhomesandgardens.com",
+  "bhgre.com", "howardhanna.com", "longandfoster.com", "weichert.com", "samsonproperties.net",
 ]);
 
 export const emailDomain = (email: string) => email.split("@")[1]?.trim().toLowerCase() ?? "";
