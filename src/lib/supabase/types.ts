@@ -1164,9 +1164,9 @@ export type Database = {
         Relationships: []
       }
       email_contact_links: {
-        Row: { a: string; b: string; created_at: string }
-        Insert: { a: string; b: string; created_at?: string }
-        Update: { a?: string; b?: string; created_at?: string }
+        Row: { a: string; b: string; kind: string; created_at: string }
+        Insert: { a: string; b: string; kind?: string; created_at?: string }
+        Update: { a?: string; b?: string; kind?: string; created_at?: string }
         Relationships: []
       }
       email_contacts: {

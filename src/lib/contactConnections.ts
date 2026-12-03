@@ -1,9 +1,10 @@
 // Who a contact is connected to: the same person under another email
-// (same first and last name, or linked by hand) and their team (others
-// with the same email domain, except free email providers).
+// (same first and last name, or linked by hand as the same person) and
+// their team (same email domain, except free email providers, or linked
+// by hand as a teammate).
 
 type ContactLike = { id: string; email: string; first_name: string | null; last_name: string | null };
-export type ContactLink = { a: string; b: string };
+export type ContactLink = { a: string; b: string; kind: string };
 
 const FREE_DOMAINS = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "rocketmail.com", "hotmail.com", "outlook.com",
@@ -19,20 +20,24 @@ const personKey = (c: ContactLike) =>
 
 export function connectionsFor<T extends ContactLike>(contact: T, all: T[], links: ContactLink[]) {
   const key = personKey(contact);
-  const hasName = key !== "|" && Boolean(contact.first_name?.trim() && contact.last_name?.trim());
-  const linkedIds = new Set(
-    links.flatMap((l) => (l.a === contact.id ? [l.b] : l.b === contact.id ? [l.a] : [])),
-  );
+  const hasName = Boolean(contact.first_name?.trim() && contact.last_name?.trim());
+  // Linked by hand: id -> "person" or "team".
+  const linked = new Map<string, string>();
+  for (const l of links) {
+    if (l.a === contact.id) linked.set(l.b, l.kind);
+    else if (l.b === contact.id) linked.set(l.a, l.kind);
+  }
   const domain = emailDomain(contact.email);
   const team = isTeamDomain(domain);
   const samePerson: T[] = [];
   const sameTeam: T[] = [];
   for (const c of all) {
     if (c.id === contact.id) continue;
-    if (linkedIds.has(c.id) || (hasName && personKey(c) === key)) samePerson.push(c);
-    else if (team && emailDomain(c.email) === domain) sameTeam.push(c);
+    const kind = linked.get(c.id);
+    if (kind === "person" || (!kind && hasName && personKey(c) === key)) samePerson.push(c);
+    else if (kind === "team" || (team && emailDomain(c.email) === domain)) sameTeam.push(c);
   }
-  return { samePerson, sameTeam, linkedIds, domain: team ? domain : null };
+  return { samePerson, sameTeam, linked, domain: team ? domain : null };
 }
 
 // "a, b,, c" -> ["a", "b", "c"] (no repeats).

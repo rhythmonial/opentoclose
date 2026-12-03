@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isStage, type ContactStage } from "@/lib/contactStages";
 import { listFrom } from "@/lib/contactConnections";
+import type { Tables, TablesInsert } from "@/lib/supabase/types";
 
 // The Contacts tab: add, edit, import, tag, set stages, unsubscribe and
 // delete. Runs as the signed-in staff member, so the staff-only policies
@@ -177,18 +178,61 @@ export async function deleteContacts(list: string[]): Promise<Result> {
   return { ok: true };
 }
 
-// Connects two contacts (the same person under two emails, or anyone to
-// keep together), or undoes it.
-export async function linkContacts(one: string, two: string, link: boolean): Promise<Result> {
+// Connects two contacts as the same person (another email) or teammates,
+// or undoes it. The card updates itself, so the page isn't refreshed.
+export async function linkContacts(one: string, two: string, link: boolean, kind: "person" | "team" = "person"): Promise<Result> {
   if (!UUID.test(one) || !UUID.test(two) || one === two) return { ok: false, error: "Pick another contact." };
   const [a, b] = one < two ? [one, two] : [two, one];
   const supabase = await createClient();
   const { error } = link
-    ? await supabase.from("email_contact_links").upsert({ a, b }, { onConflict: "a,b", ignoreDuplicates: true })
+    ? await supabase.from("email_contact_links").upsert({ a, b, kind: kind === "team" ? "team" : "person" }, { onConflict: "a,b" })
     : await supabase.from("email_contact_links").delete().eq("a", a).eq("b", b);
   if (error) return { ok: false, error: error.message };
-  done();
   return { ok: true };
+}
+
+// A new contact connected to another: the same person under a new email
+// (everything copied but the email and imports), or a teammate (their own
+// name and email, the company copied).
+export async function createConnectedContact(
+  fromId: string,
+  kind: "person" | "team",
+  input: { email: string; first_name?: string; last_name?: string },
+): Promise<Result & { contact?: Tables<"email_contacts"> }> {
+  if (!UUID.test(fromId)) return { ok: false, error: "Unknown contact." };
+  const email = clean(input.email, 254).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+  const supabase = await createClient();
+  const { data: from } = await supabase.from("email_contacts").select("*").eq("id", fromId).maybeSingle();
+  if (!from) return { ok: false, error: "That contact no longer exists." };
+  const row: TablesInsert<"email_contacts"> =
+    kind === "person"
+      ? {
+          email,
+          first_name: from.first_name,
+          last_name: from.last_name,
+          company: from.company,
+          phone: from.phone,
+          states: from.states,
+          tools: from.tools,
+          tags: from.tags,
+          sources: from.sources,
+          stage: from.stage,
+          notes: from.notes,
+          source: "manual",
+        }
+      : {
+          email,
+          first_name: clean(input.first_name) || null,
+          last_name: clean(input.last_name) || null,
+          company: from.company,
+          source: "manual",
+        };
+  const { data: created, error } = await supabase.from("email_contacts").insert(row).select("*").single();
+  if (error) return { ok: false, error: error.message.includes("email_contacts_email_key") ? "That email is already a contact. Search for it instead." : error.message };
+  const res = await linkContacts(fromId, created.id, true, kind);
+  if (!res.ok) return res;
+  return { ok: true, contact: created };
 }
 
 // One contact's tags, as edited in the table.

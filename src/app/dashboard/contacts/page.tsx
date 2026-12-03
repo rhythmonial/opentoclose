@@ -33,7 +33,7 @@ export default async function LeadsPage({
     contacts.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  const { data: links } = await supabase.from("email_contact_links").select("a, b");
+  const { data: links } = await supabase.from("email_contact_links").select("a, b, kind");
   const sp = await searchParams;
 
   return (

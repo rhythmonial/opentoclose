@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
 import { setUrlParam } from "@/lib/urlState";
 import { CONTACT_STAGES, STAGE_STYLE, type ContactStage } from "@/lib/contactStages";
 import { connectionsFor, listFrom, type ContactLink } from "@/lib/contactConnections";
 import {
+  createConnectedContact,
   deleteContacts,
   linkContacts,
   saveContact,
@@ -66,9 +67,54 @@ export function ContactsList({
   const [shown, setShown] = useState(PAGE);
   const [bulkTag, setBulkTag] = useState("");
   const [busy, setBusy] = useState(false);
-  // Changes made in the table, shown until the page catches up.
+  // Changes made here, shown until the page catches up: table edits, new
+  // contacts and connections added or removed on a card.
   const [edits, setEdits] = useState<Record<string, Partial<Pick<Contact, "stage" | "tags">>>>({});
-  const rows = useMemo(() => contacts.map((c) => (edits[c.id] ? { ...c, ...edits[c.id] } : c)), [contacts, edits]);
+  const [added, setAdded] = useState<Contact[]>([]);
+  const [linkChanges, setLinkChanges] = useState<{ link: ContactLink; on: boolean }[]>([]);
+  const rows = useMemo(() => {
+    const ids = new Set(contacts.map((c) => c.id));
+    return [...added.filter((c) => !ids.has(c.id)), ...contacts].map((c) => (edits[c.id] ? { ...c, ...edits[c.id] } : c));
+  }, [contacts, added, edits]);
+  const allLinks = useMemo(() => {
+    const map = new Map(links.map((l) => [`${l.a}|${l.b}`, l]));
+    for (const { link, on } of linkChanges) {
+      if (on) map.set(`${link.a}|${link.b}`, link);
+      else map.delete(`${link.a}|${link.b}`);
+    }
+    return [...map.values()];
+  }, [links, linkChanges]);
+
+  // The Contact column's width, dragged on its header's edge (kept in this
+  // browser).
+  const [nameWidth, setNameWidth] = useState(220);
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("contacts.nameWidth"));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from this browser
+      if (saved >= 120 && saved <= 480) setNameWidth(saved);
+    } catch {}
+  }, []);
+  const drag = useRef<{ x: number; w: number } | null>(null);
+  function startResize(e: React.PointerEvent) {
+    e.preventDefault();
+    drag.current = { x: e.clientX, w: nameWidth };
+    const move = (ev: PointerEvent) => {
+      if (!drag.current) return;
+      setNameWidth(Math.min(480, Math.max(120, drag.current.w + ev.clientX - drag.current.x)));
+    };
+    const up = (ev: PointerEvent) => {
+      const w = drag.current ? Math.min(480, Math.max(120, drag.current.w + ev.clientX - drag.current.x)) : nameWidth;
+      drag.current = null;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      try {
+        window.localStorage.setItem("contacts.nameWidth", String(w));
+      } catch {}
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
 
   const tags = useMemo(() => counted(rows, (c) => c.tags), [rows]);
   const sources = useMemo(() => counted(rows, (c) => c.sources), [rows]);
@@ -163,6 +209,7 @@ export function ContactsList({
 
       {/* Filters and actions. */}
       <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[14rem] flex-1">
         <input
           value={q}
           onChange={(e) => filter("q", e.target.value)}
@@ -175,8 +222,19 @@ export function ContactsList({
             }
           }}
           placeholder="Search name, email, company, state…"
-          className={`${INPUT} min-w-[14rem] flex-1 scroll-mt-2`}
+          className={`${INPUT} w-full scroll-mt-2 pr-9`}
         />
+        {q && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => filter("q", "")}
+            className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-lg leading-none text-ink-faint hover:text-ink"
+          >
+            &times;
+          </button>
+        )}
+        </div>
         <select value={tag} onChange={(e) => filter("tag", e.target.value)} className={INPUT}>
           <option value="">All tags</option>
           {tags.map(([t, n]) => (
@@ -293,7 +351,17 @@ export function ContactsList({
         <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
           <thead className="text-xs text-ink-faint">
             <tr>
-              <th className="sticky left-0 z-10 border-b border-r border-border bg-surface px-3 py-2 font-semibold">
+              <th
+                style={{ width: nameWidth, minWidth: nameWidth, maxWidth: nameWidth }}
+                className="sticky left-0 z-10 border-b border-r border-border bg-surface px-3 py-2 font-semibold"
+              >
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Drag to change the Contact column's width"
+                  onPointerDown={startResize}
+                  className="absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize touch-none hover:bg-accent/20"
+                />
                 <label className="flex items-center gap-3">
                   <input
                     type="checkbox"
@@ -322,7 +390,10 @@ export function ContactsList({
           <tbody>
             {filtered.slice(0, shown).map((c) => (
               <tr key={c.id} className="group">
-                <td className="sticky left-0 z-10 border-b border-r border-border-soft bg-surface px-3 py-2 group-hover:bg-bg">
+                <td
+                  style={{ width: nameWidth, minWidth: nameWidth, maxWidth: nameWidth }}
+                  className="sticky left-0 z-10 border-b border-r border-border-soft bg-surface px-3 py-2 group-hover:bg-bg"
+                >
                   <div className="flex items-center gap-3">
                     <input
                       type="checkbox"
@@ -334,7 +405,7 @@ export function ContactsList({
                     <button
                       type="button"
                       onClick={() => setEditing(c)}
-                      className="max-w-[12rem] truncate text-left font-medium text-ink hover:text-accent sm:max-w-[16rem]"
+                      className="min-w-0 truncate text-left font-medium text-ink hover:text-accent"
                     >
                       {contactName(c) || <span className="text-ink-faint">{c.email}</span>}
                     </button>
@@ -381,9 +452,11 @@ export function ContactsList({
           key={editing === "new" ? "new" : editing.id}
           contact={editing === "new" ? null : editing}
           contacts={rows}
-          links={links}
+          links={allLinks}
           onOpen={(c) => setEditing(c)}
           onChanged={() => router.refresh()}
+          onLink={(link, on) => setLinkChanges((l) => [...l, { link, on }])}
+          onCreated={(c) => setAdded((a) => [c, ...a])}
           tagOptions={tags.map(([t]) => t)}
           sourceOptions={sources.map(([s]) => s)}
           onClose={() => setEditing(null)}
@@ -465,6 +538,8 @@ function ContactCard({
   links,
   onOpen,
   onChanged,
+  onLink,
+  onCreated,
   tagOptions,
   sourceOptions,
   onClose,
@@ -475,6 +550,8 @@ function ContactCard({
   links: ContactLink[];
   onOpen: (c: Contact) => void;
   onChanged: () => void;
+  onLink: (link: ContactLink, on: boolean) => void;
+  onCreated: (c: Contact) => void;
   tagOptions: string[];
   sourceOptions: string[];
   onClose: () => void;
@@ -539,11 +616,21 @@ function ContactCard({
     else onSaved();
   }
 
+  const pressedOutside = useRef(false);
   const label = "text-xs font-semibold text-ink-soft";
   const heading = "rounded-lg border border-transparent bg-transparent px-1 py-0.5 outline-none hover:border-border focus:border-accent";
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4" onClick={onClose}>
-      <div className="mt-10 w-full max-w-lg rounded-xl bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4"
+      onMouseDown={(e) => {
+        pressedOutside.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (pressedOutside.current && e.target === e.currentTarget) onClose();
+        pressedOutside.current = false;
+      }}
+    >
+      <div className="mt-10 w-full max-w-lg rounded-xl bg-surface p-5 shadow-xl">
         <div className="flex flex-col gap-3">
           <input
             value={f.company}
@@ -639,7 +726,9 @@ function ContactCard({
                 </span>
                 <span aria-hidden>{showConnections ? "▴" : "▾"}</span>
               </button>
-              {showConnections && <Connections contact={contact} contacts={contacts} links={links} onOpen={onOpen} onLinked={onChanged} />}
+              {showConnections && (
+                <Connections contact={contact} contacts={contacts} links={links} onOpen={onOpen} onLink={onLink} onCreated={onCreated} />
+              )}
             </div>
           )}
 
@@ -717,97 +806,184 @@ function ContactCard({
   );
 }
 
-// The same person under other emails (same name, or linked by hand) and
-// their team (same email domain). Click one to open it; link anyone else.
+// The same person under other emails and their team, each listed with a
+// way to add someone: search the contacts, or create a new contact (the
+// same person: everything copied but the email; a teammate: their own name
+// and email). Changes show on the card at once.
 function Connections({
   contact,
   contacts,
   links,
   onOpen,
-  onLinked,
+  onLink,
+  onCreated,
 }: {
   contact: Contact;
   contacts: Contact[];
   links: ContactLink[];
   onOpen: (c: Contact) => void;
-  onLinked: () => void;
+  onLink: (link: ContactLink, on: boolean) => void;
+  onCreated: (c: Contact) => void;
 }) {
-  const { samePerson, sameTeam, linkedIds, domain } = connectionsFor(contact, contacts, links);
-  const [adding, setAdding] = useState("");
+  const { samePerson, sameTeam, linked, domain } = connectionsFor(contact, contacts, links);
   const [busy, setBusy] = useState(false);
-  const pick = contacts.find((c) => c.email.toLowerCase() === adding.trim().toLowerCase() && c.id !== contact.id);
 
-  async function link(other: string, on: boolean) {
+  async function link(other: Contact, kind: "person" | "team", on: boolean) {
     setBusy(true);
-    const res = await linkContacts(contact.id, other, on);
+    const res = await linkContacts(contact.id, other.id, on, kind);
     setBusy(false);
     if (!res.ok) window.alert(res.error ?? "Couldn't save.");
-    else {
-      setAdding("");
-      onLinked();
-    }
+    else onLink({ a: contact.id < other.id ? contact.id : other.id, b: contact.id < other.id ? other.id : contact.id, kind }, on);
   }
 
-  const row = (c: Contact, linked: boolean) => (
+  async function create(kind: "person" | "team", input: { email: string; first_name?: string; last_name?: string }) {
+    setBusy(true);
+    const res = await createConnectedContact(contact.id, kind, input);
+    setBusy(false);
+    if (!res.ok || !res.contact) {
+      window.alert(res.error ?? "Couldn't add them.");
+      return false;
+    }
+    onCreated(res.contact);
+    onLink({ a: contact.id < res.contact.id ? contact.id : res.contact.id, b: contact.id < res.contact.id ? res.contact.id : contact.id, kind }, true);
+    return true;
+  }
+
+  const row = (c: Contact, kind: "person" | "team") => (
     <li key={c.id} className="flex items-center gap-2">
-      <button type="button" onClick={() => onOpen(c)} className="truncate text-left text-accent hover:underline">
+      <button type="button" onClick={() => onOpen(c)} className="min-w-0 truncate text-left text-accent hover:underline">
         {contactName(c) || c.email}
         {contactName(c) && <span className="text-ink-faint"> &middot; {c.email}</span>}
       </button>
-      {linked && (
-        <button type="button" disabled={busy} onClick={() => link(c.id, false)} className="ml-auto shrink-0 text-xs text-ink-faint underline">
-          Unlink
+      {linked.get(c.id) === kind && (
+        <button type="button" disabled={busy} onClick={() => link(c, kind, false)} className="ml-auto shrink-0 text-xs text-ink-faint underline">
+          Remove
         </button>
       )}
     </li>
   );
 
+  const taken = new Set([contact.id, ...samePerson.map((c) => c.id), ...sameTeam.map((c) => c.id)]);
   return (
-    <div className="flex flex-col gap-2 border-t border-border px-3 py-2.5 text-sm">
+    <div className="flex flex-col gap-3 border-t border-border px-3 py-2.5 text-sm">
       <div>
         <div className="text-xs font-semibold text-ink-soft">Same person, other emails</div>
         {samePerson.length ? (
-          <ul className="mt-1 flex flex-col gap-1">{samePerson.map((c) => row(c, linkedIds.has(c.id)))}</ul>
+          <ul className="mt-1 flex flex-col gap-1">{samePerson.map((c) => row(c, "person"))}</ul>
         ) : (
-          <p className="mt-1 text-xs text-ink-faint">None found.</p>
+          <p className="mt-1 text-xs text-ink-faint">None yet.</p>
         )}
+        <AddConnection
+          kind="person"
+          contacts={contacts}
+          taken={taken}
+          busy={busy}
+          onPick={(c) => link(c, "person", true)}
+          onCreate={(input) => create("person", input)}
+        />
       </div>
-      {domain && (
-        <div>
-          <div className="text-xs font-semibold text-ink-soft">Team (@{domain})</div>
-          {sameTeam.length ? (
-            <ul className="mt-1 flex flex-col gap-1">{sameTeam.map((c) => row(c, false))}</ul>
-          ) : (
-            <p className="mt-1 text-xs text-ink-faint">No one else at @{domain}.</p>
+      <div>
+        <div className="text-xs font-semibold text-ink-soft">Team{domain ? ` (@${domain})` : ""}</div>
+        {sameTeam.length ? (
+          <ul className="mt-1 flex flex-col gap-1">{sameTeam.map((c) => row(c, "team"))}</ul>
+        ) : (
+          <p className="mt-1 text-xs text-ink-faint">None yet.</p>
+        )}
+        <AddConnection
+          kind="team"
+          contacts={contacts}
+          taken={taken}
+          busy={busy}
+          onPick={(c) => link(c, "team", true)}
+          onCreate={(input) => create("team", input)}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Search the contacts by name or email and pick one, or, for an email
+// that isn't a contact yet, create one (a teammate also gets a name).
+function AddConnection({
+  kind,
+  contacts,
+  taken,
+  busy,
+  onPick,
+  onCreate,
+}: {
+  kind: "person" | "team";
+  contacts: Contact[];
+  taken: Set<string>;
+  busy: boolean;
+  onPick: (c: Contact) => void;
+  onCreate: (input: { email: string; first_name?: string; last_name?: string }) => Promise<boolean>;
+}) {
+  const [q, setQ] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const needle = q.trim().toLowerCase();
+  const matches = needle
+    ? contacts
+        .filter((c) => !taken.has(c.id) && [c.email, contactName(c), c.company].some((v) => v?.toLowerCase().includes(needle)))
+        .slice(0, 6)
+    : [];
+  const isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(needle);
+  const exists = isEmail && contacts.some((c) => c.email.toLowerCase() === needle);
+  const reset = () => {
+    setQ("");
+    setFirst("");
+    setLast("");
+  };
+
+  return (
+    <div className="mt-1.5 flex flex-col gap-1.5">
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={kind === "person" ? "Add an email: search or type a new one" : "Add a teammate: search or type a new email"}
+        className={`${INPUT} py-1.5`}
+      />
+      {matches.length > 0 && (
+        <ul className="flex flex-col rounded-lg border border-border bg-surface">
+          {matches.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  onPick(c);
+                  reset();
+                }}
+                className="w-full truncate px-3 py-1.5 text-left text-sm hover:bg-accent-soft/40"
+              >
+                {contactName(c) || c.email}
+                {contactName(c) && <span className="text-ink-faint"> &middot; {c.email}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {isEmail && !exists && (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-border bg-surface p-2">
+          {kind === "team" && (
+            <div className="flex gap-1.5">
+              <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" className={`${INPUT} min-w-0 flex-1 py-1.5`} />
+              <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" className={`${INPUT} min-w-0 flex-1 py-1.5`} />
+            </div>
           )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              if (await onCreate({ email: needle, first_name: first, last_name: last })) reset();
+            }}
+            className="self-start rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-40"
+          >
+            {kind === "person" ? `Add ${needle} as a new email for them` : `Add ${needle} as a new teammate`}
+          </button>
         </div>
       )}
-      <div className="flex items-center gap-2">
-        <input
-          value={adding}
-          onChange={(e) => setAdding(e.target.value)}
-          list="link-contact-emails"
-          placeholder="Link another email…"
-          className={`${INPUT} min-w-0 flex-1 py-1.5`}
-        />
-        <datalist id="link-contact-emails">
-          {contacts
-            .filter((c) => c.id !== contact.id && !linkedIds.has(c.id))
-            .map((c) => (
-              <option key={c.id} value={c.email}>
-                {contactName(c)}
-              </option>
-            ))}
-        </datalist>
-        <button
-          type="button"
-          disabled={busy || !pick}
-          onClick={() => pick && link(pick.id, true)}
-          className="shrink-0 rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-40"
-        >
-          Link
-        </button>
-      </div>
     </div>
   );
 }
