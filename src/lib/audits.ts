@@ -1,5 +1,11 @@
 // The $55 OTC Audit: request form options and the statuses it moves through.
 export const AUDIT_FEE = 55;
+// Past setup clients book through /audit?offer=alumni (the link in their
+// email) for less.
+export const PAST_CLIENT_AUDIT_FEE = 29;
+export const isPastClientOffer = (offer: string | null | undefined) => offer === "alumni";
+export const auditFeeFor = (offer: string | null | undefined) =>
+  isPastClientOffer(offer) ? PAST_CLIENT_AUDIT_FEE : AUDIT_FEE;
 
 // The offer closes on New Year's Day (Eastern); the form stops taking
 // requests then.
@@ -93,5 +99,5 @@ export const DELIVERED_OR_LATER = ["delivered", "upsold"];
 // The upsell is billed hourly, less the audit fee (it's credited toward
 // the work).
 export const UPSELL_HOURLY_RATE = 125;
-export const upsellAmount = (hours: number | null) =>
-  hours && hours > 0 ? Math.max(0, hours * UPSELL_HOURLY_RATE - AUDIT_FEE) : null;
+export const upsellAmount = (hours: number | null, fee = AUDIT_FEE) =>
+  hours && hours > 0 ? Math.max(0, hours * UPSELL_HOURLY_RATE - fee) : null;

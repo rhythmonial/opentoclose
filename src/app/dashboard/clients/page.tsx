@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FoundingMembers } from "@/components/FoundingMembers";
 import { AuditsTable } from "@/components/AuditsTable";
-import { AUDIT_FEE, easternDate, easternYmd, formatYmd } from "@/lib/audits";
+import { easternDate, easternYmd, formatYmd } from "@/lib/audits";
 import { CopyIcon } from "@/components/CopyButton";
 import { siteOrigin } from "@/lib/site-origin";
 import { createClient } from "@/lib/supabase/server";
@@ -312,7 +312,7 @@ export default async function ClientsPage() {
   // and revenue under it.
   const { data: allAudits } = await supabase
     .from("audit_requests")
-    .select("id, created_at, name, team_name, audit_date, status, paid_at, upsell_amount, delivered_at, report_completed_at")
+    .select("id, created_at, name, team_name, audit_date, status, paid_at, fee, upsell_amount, delivered_at, report_completed_at")
     .order("created_at", { ascending: false });
   // Open until they're upsold or lost; then they're closed (like archived
   // leads).
@@ -331,7 +331,7 @@ export default async function ClientsPage() {
   });
   const auditCount = (s: string) => (allAudits ?? []).filter((a) => a.status === s).length;
   const auditRevenue =
-    (allAudits ?? []).filter((a) => a.paid_at).length * AUDIT_FEE +
+    (allAudits ?? []).filter((a) => a.paid_at).reduce((sum, a) => sum + a.fee, 0) +
     (allAudits ?? []).reduce((sum, a) => sum + Number(a.upsell_amount ?? 0), 0);
   const auditTiles = [
     ["Received", String(auditCount("received"))],

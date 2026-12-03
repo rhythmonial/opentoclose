@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { MarketingFooter } from "@/components/MarketingFooter";
 import { AuditLogo } from "./AuditLogo";
-import { AUDIT_FEE, auditClosed } from "@/lib/audits";
+import { auditClosed, auditFeeFor, isPastClientOffer } from "@/lib/audits";
 import { AuditForm } from "./AuditForm";
 
 export const metadata: Metadata = {
@@ -21,21 +21,23 @@ const CHECKS = [
   ["Intake Forms", "Review your intake forms, conditions, triggers, and date calculations, and suggest improvements."],
   ["Views", "Make sure the dashboard, property, task, trigger, date, and contact views you need are in place."],
 ];
-const TERMS = [
+const terms = (fee: number) => [
   ["Turn-Around Time", "All deliverables will be emailed within 5 business days from your Audit Date."],
   ["Deliverables", "A written report with a to-do list of every fix, plus a slideshow walkthrough showing where to find each correction in your account."],
-  ["Bonus Offer", `Your $${AUDIT_FEE} is credited toward implementation if you hire us to make the updates.`],
+  ["Bonus Offer", `Your $${fee} is credited toward implementation if you hire us to make the updates.`],
 ];
 
 // The $55 OTC Audit: a short pitch, then the request form (on submit it's
-// saved and they go on to pay).
+// saved and they go on to pay). ?offer=alumni is the $29 past-client price.
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; offer?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, offer } = await searchParams;
   const closed = auditClosed();
+  const pastClient = isPastClientOffer(offer);
+  const fee = auditFeeFor(offer);
 
   return (
     <main className="flex flex-1 flex-col bg-bg">
@@ -44,10 +46,10 @@ export default async function AuditPage({
           <div className="text-center">
             <AuditLogo onDark className="mb-6" />
             <div className="font-caption text-xs font-semibold uppercase tracking-wide text-gold">
-              Slow Season Special &middot; Expires 12/31/26
+              {pastClient ? "Past Client Offer" : "Slow Season Special"} &middot; Expires 12/31/26
             </div>
             <h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">
-              The ${AUDIT_FEE} OTC Audit
+              The ${fee} OTC Audit
             </h1>
             <p className="mx-auto mt-3 max-w-2xl text-sm text-white/80 sm:text-base">
               Figure out what&rsquo;s broken, missing, and could work harder in your Open to Close
@@ -73,7 +75,7 @@ export default async function AuditPage({
               ))}
             </ul>
             <dl className="mt-5 flex flex-col gap-2 border-t border-border-soft pt-4 text-sm text-navy">
-              {TERMS.map(([label, text]) => (
+              {terms(fee).map(([label, text]) => (
                 <div key={label}>
                   <dt className="inline font-semibold">{label}:</dt>{" "}
                   <dd className="inline">{text}</dd>
@@ -100,7 +102,7 @@ export default async function AuditPage({
           </div>
         )}
 
-        {!closed && <AuditForm />}
+        {!closed && <AuditForm fee={fee} offer={pastClient ? "alumni" : ""} />}
       </div>
       <MarketingFooter />
     </main>

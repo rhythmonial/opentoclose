@@ -54,7 +54,7 @@ Josie`,
 
 Now that you've had a chance to look through your audit, I'd love to take the updates off your plate.
 
-Based on what I found, I estimate about {{upsell_hours}} hours of work. Implementation is $125/hour, and your $55 audit fee is credited toward it, so your total would be {{upsell_amount}}.
+Based on what I found, I estimate about {{upsell_hours}} hours of work. Implementation is $125/hour, and your {{audit_fee}} audit fee is credited toward it, so your total would be {{upsell_amount}}.
 
 Just reply "Let's do it" and I'll get you scheduled.
 
@@ -86,6 +86,7 @@ export type AuditEmailFields = {
   report_link: string;
   upsell_hours: string;
   upsell_amount: string;
+  audit_fee: string;
   // Whether an OTC login is saved for them.
   has_login: boolean;
 };
@@ -101,6 +102,7 @@ export function fillAuditEmail(text: string, f: AuditEmailFields) {
     report_link: f.report_link,
     upsell_hours: f.upsell_hours,
     upsell_amount: f.upsell_amount,
+    audit_fee: f.audit_fee,
     first_name: f.name.trim().split(/\s+/)[0] ?? f.name,
   };
   return text

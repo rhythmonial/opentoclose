@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.redirect(`${origin}/audit`);
   const { data: row } = await createAdminClient()
     .from("audit_requests")
-    .select("id, email, paid_at")
+    .select("id, email, fee, paid_at")
     .eq("id", id)
     .maybeSingle();
   if (!row) return NextResponse.redirect(`${origin}/audit`);

@@ -23,7 +23,7 @@ export async function updateAuditRequest(form: FormData) {
   const id = String(form.get("id") ?? "");
   if (!UUID.test(id)) redirect("/dashboard/clients");
   const supabase = await requireStaff();
-  const { data: current } = await supabase.from("audit_requests").select("paid_at").eq("id", id).maybeSingle();
+  const { data: current } = await supabase.from("audit_requests").select("paid_at, fee").eq("id", id).maybeSingle();
   if (!current) redirect("/dashboard/clients");
 
   const status = String(form.get("status") ?? "");
@@ -62,7 +62,7 @@ export async function updateAuditRequest(form: FormData) {
       otc_password_enc: password ? encryptCredential(password) : null,
       // Its amount: the hours at the hourly rate, less the audit fee.
       upsell_hours: upsellHours,
-      upsell_amount: upsellAmount(upsellHours),
+      upsell_amount: upsellAmount(upsellHours, current.fee),
       ...(PAID_OR_LATER.includes(status) && !current.paid_at ? { paid_at: now } : {}),
       updated_at: now,
     })

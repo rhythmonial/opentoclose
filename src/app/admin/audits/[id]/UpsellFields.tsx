@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AUDIT_FEE, UPSELL_HOURLY_RATE, upsellAmount } from "@/lib/audits";
+import { UPSELL_HOURLY_RATE, upsellAmount } from "@/lib/audits";
 
 const INPUT =
   "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent";
@@ -9,9 +9,9 @@ const money = (n: number) => n.toLocaleString("en-US", { style: "currency", curr
 
 // The upsell's hours, and beside it the amount: hours at the hourly rate,
 // less the audit fee (credited toward the work).
-export function UpsellFields({ initial }: { initial: string }) {
+export function UpsellFields({ initial, fee }: { initial: string; fee: number }) {
   const [hours, setHours] = useState(initial);
-  const amount = upsellAmount(Number(hours) || null);
+  const amount = upsellAmount(Number(hours) || null, fee);
   return (
     <div className="grid grid-cols-2 gap-x-6">
       <label className="flex flex-col gap-1.5">
@@ -32,7 +32,7 @@ export function UpsellFields({ initial }: { initial: string }) {
           {amount !== null && (
             <span className="text-xs text-ink-faint">
               {" "}
-              ({hours} hrs &times; {money(UPSELL_HOURLY_RATE)} &minus; {money(AUDIT_FEE)} credit)
+              ({hours} hrs &times; {money(UPSELL_HOURLY_RATE)} &minus; {money(fee)} credit)
             </span>
           )}
         </span>

@@ -567,6 +567,7 @@ export type Database = {
           created_at: string
           name: string
           email: string
+          fee: number
           phone: string | null
           team_name: string
           team_size: string | null
@@ -595,6 +596,7 @@ export type Database = {
           created_at?: string
           name: string
           email: string
+          fee?: number
           phone?: string | null
           team_name: string
           team_size?: string | null
@@ -623,6 +625,7 @@ export type Database = {
           created_at?: string
           name?: string
           email?: string
+          fee?: number
           phone?: string | null
           team_name?: string
           team_size?: string | null
@@ -1120,6 +1123,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      program_signups: {
+        Row: {
+          id: string
+          program: string
+          name: string
+          email: string
+          phone: string | null
+          company: string | null
+          plan: string | null
+          setups_per_month: string | null
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          program: string
+          name: string
+          email: string
+          phone?: string | null
+          company?: string | null
+          plan?: string | null
+          setups_per_month?: string | null
+          notes?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          program?: string
+          name?: string
+          email?: string
+          phone?: string | null
+          company?: string | null
+          plan?: string | null
+          setups_per_month?: string | null
+          notes?: string | null
+          created_at?: string
+        }
+        Relationships: []
       }
       email_contacts: {
         Row: {

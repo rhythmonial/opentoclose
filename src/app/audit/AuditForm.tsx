@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ACCESS_METHODS, AUDIT_FEE, AUDIT_TEXT_NUMBER } from "@/lib/audits";
+import { ACCESS_METHODS, AUDIT_TEXT_NUMBER } from "@/lib/audits";
 import { CopyIcon } from "@/components/CopyButton";
 import { submitAuditRequest } from "./actions";
 
@@ -10,7 +10,7 @@ const INPUT =
 
 // The audit request form. Their OTC login is typed in below, or texted
 // (with the message filled in with their name and team).
-export function AuditForm() {
+export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
   const [name, setName] = useState("");
   const [team, setTeam] = useState("");
   const [phone, setPhone] = useState("");
@@ -22,6 +22,7 @@ export function AuditForm() {
 
   return (
     <form action={submitAuditRequest} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {offer && <input type="hidden" name="offer" value={offer} />}
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">Name</span>
         <input
@@ -145,7 +146,7 @@ export function AuditForm() {
 
       <div className="mt-2 flex flex-col items-center gap-2 sm:col-span-2">
         <button type="submit" className="w-full rounded-lg bg-accent px-8 py-3 text-sm font-semibold text-white sm:w-auto">
-          Continue to payment (${AUDIT_FEE})
+          Continue to payment (${fee})
         </button>
         <span className="text-center text-xs text-ink-faint">
           You&rsquo;ll pay securely through Stripe and you&rsquo;ll receive an email within 24 hours with

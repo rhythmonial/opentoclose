@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
-import { ACCESS_METHODS, AUDIT_TEXT_NUMBER, auditClosed } from "@/lib/audits";
+import { ACCESS_METHODS, AUDIT_TEXT_NUMBER, auditClosed, auditFeeFor, isPastClientOffer } from "@/lib/audits";
 import { auditCheckoutUrl } from "@/lib/auditCheckout";
 import { siteOrigin } from "@/lib/site-origin";
 import { encryptCredential } from "@/lib/auditCredentials";
@@ -16,7 +16,9 @@ const long = (form: FormData, key: string, max = 4000) =>
 // An audit request: saved as "requested", emailed to Josie, then on to
 // Stripe Checkout to pay.
 export async function submitAuditRequest(form: FormData) {
-  if (auditClosed()) redirect("/audit");
+  const offer = isPastClientOffer(text(form, "offer", 20)) ? "alumni" : "";
+  const back = offer ? "/audit?offer=alumni&" : "/audit?";
+  if (auditClosed()) redirect(back.slice(0, -1));
   const access = text(form, "access_method", 40);
   const username = text(form, "otc_username");
   const password = String(form.get("otc_password") ?? "").slice(0, 200);
@@ -30,6 +32,7 @@ export async function submitAuditRequest(form: FormData) {
     access_method: access,
     otc_username: access === "provide_below" ? username : null,
     otc_password_enc: null as string | null,
+    fee: auditFeeFor(offer),
   };
   if (
     !row.name ||
@@ -40,25 +43,25 @@ export async function submitAuditRequest(form: FormData) {
     !ACCESS_METHODS.some((a) => a.value === access) ||
     (access === "provide_below" && (!username || !password))
   ) {
-    redirect("/audit?error=Please+fill+in+every+required+field.");
+    redirect(`${back}error=Please+fill+in+every+required+field.`);
   }
   if (access === "provide_below") {
     try {
       row.otc_password_enc = encryptCredential(password);
     } catch {
-      redirect("/audit?error=Something+went+wrong.+Please+try+again.");
+      redirect(`${back}error=Something+went+wrong.+Please+try+again.`);
     }
   }
 
   const supabase = await createClient();
   const { error } = await supabase.from("audit_requests").insert(row);
-  if (error) redirect("/audit?error=Something+went+wrong.+Please+try+again.");
+  if (error) redirect(`${back}error=Something+went+wrong.+Please+try+again.`);
 
   // The login itself stays out of email (it's on the admin page).
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app";
   await sendEmail({
     to: process.env.AUDIT_INBOX_EMAIL ?? SUPPORT_INBOX,
-    subject: `New OTC Audit request: ${row.team_name}`,
+    subject: `New OTC Audit request${offer ? " (past client, $" + row.fee + ")" : ""}: ${row.team_name}`,
     heading: "New OTC Audit request",
     body: [
       `${row.name} (${row.email}, ${row.phone})`,
@@ -71,11 +74,11 @@ export async function submitAuditRequest(form: FormData) {
     ctaUrl: `${site}/admin/audits/${row.id}`,
   });
 
-  // On to Stripe Checkout for the $55.
+  // On to Stripe Checkout for the fee.
   const checkoutUrl = await auditCheckoutUrl(row, await siteOrigin());
   if (!checkoutUrl) {
     redirect(
-      `/audit?error=${encodeURIComponent(`We saved your request but couldn't open payment. Please text ${AUDIT_TEXT_NUMBER} and we'll help.`)}`,
+      `${back}error=${encodeURIComponent(`We saved your request but couldn't open payment. Please text ${AUDIT_TEXT_NUMBER} and we'll help.`)}`,
     );
   }
   redirect(checkoutUrl);

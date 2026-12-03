@@ -25,6 +25,7 @@ export async function auditReportResponse(
     videoLink: r.video_link,
     report: cleanReport(r.report),
     logo,
+    fee: r.fee,
   });
   const file = `OTC Audit Report - ${r.name} (${r.team_name})`.replace(/[^\w ().-]+/g, "").slice(0, 120);
   return new Response(Buffer.from(pdf), {

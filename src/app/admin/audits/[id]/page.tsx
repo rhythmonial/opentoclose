@@ -136,6 +136,7 @@ export default async function AuditRequestPage({
                 video_link: r.video_link ?? "(link coming)",
                 report_link: auditReportLink(origin, r.id),
                 upsell_hours: r.upsell_hours === null ? "[hours]" : String(r.upsell_hours),
+                audit_fee: `$${r.fee}`,
                 upsell_amount:
                   r.upsell_amount === null
                     ? "[amount]"
@@ -196,7 +197,7 @@ export default async function AuditRequestPage({
                 </span>
               </div>
             </div>
-            <UpsellFields initial={r.upsell_hours === null ? "" : String(r.upsell_hours)} />
+            <UpsellFields initial={r.upsell_hours === null ? "" : String(r.upsell_hours)} fee={r.fee} />
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink">Notes</span>
               <textarea name="notes" rows={5} defaultValue={r.notes ?? ""} className={INPUT} />

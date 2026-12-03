@@ -1,12 +1,12 @@
 import "server-only";
 import { getStripe } from "@/lib/stripe";
-import { AUDIT_FEE, AUDIT_REF_PREFIX } from "@/lib/audits";
+import { AUDIT_REF_PREFIX } from "@/lib/audits";
 
-// A Stripe Checkout for an audit request's $55 (as the app's other payments
+// A Stripe Checkout for an audit request's fee ($55, or $29 for past clients) (as the app's other payments
 // are made), back to the thank-you page once paid. null if Stripe can't be
 // reached.
 export async function auditCheckoutUrl(
-  request: { id: string; email: string },
+  request: { id: string; email: string; fee: number },
   origin: string,
 ): Promise<string | null> {
   try {
@@ -20,7 +20,7 @@ export async function auditCheckoutUrl(
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: AUDIT_FEE * 100,
+            unit_amount: request.fee * 100,
             product_data: {
               name: "OTC Audit",
               description: "A full review of your Open to Close account: a written report and a slideshow walkthrough.",

@@ -1,7 +1,7 @@
 import "server-only";
 import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
-import { AUDIT_FEE, AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
 import { AUDIT_CHECKLIST, REPORT_PAIRS, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
@@ -223,6 +223,7 @@ export async function auditReportPdf({
   videoLink,
   report,
   logo,
+  fee,
 }: {
   name: string;
   team: string;
@@ -232,6 +233,8 @@ export async function auditReportPdf({
   report: AuditReport;
   // The logo mark (PNG bytes), if it could be loaded.
   logo: Uint8Array | null;
+  // What they paid for the audit (credited toward implementation).
+  fee: number;
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`OTC Audit Report - ${name} (${team})`);
@@ -358,7 +361,7 @@ export async function auditReportPdf({
   }
 
   // Closing: the implementation offer.
-  const offer = `Implementation is $${UPSELL_HOURLY_RATE}/hour, and your $${AUDIT_FEE} audit fee is credited toward it. Reply to this email or text ${AUDIT_TEXT_NUMBER} to get started.`;
+  const offer = `Implementation is $${UPSELL_HOURLY_RATE}/hour, and your $${fee} audit fee is credited toward it. Reply to this email or text ${AUDIT_TEXT_NUMBER} to get started.`;
   const offerLines = w.wrap(offer, font, 10, W - 2 * M - 28);
   const boxH = 26 + offerLines.length * 14 + 10;
   w.y -= 16;
