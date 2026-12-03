@@ -1181,6 +1181,7 @@ export type Database = {
           sources: string[]
           states: string[]
           tools: string[]
+          imports: string[]
           stage: string
           source: string
           notes: string | null
@@ -1203,6 +1204,7 @@ export type Database = {
           sources?: string[]
           states?: string[]
           tools?: string[]
+          imports?: string[]
           stage?: string
           source?: string
           notes?: string | null
@@ -1225,6 +1227,7 @@ export type Database = {
           sources?: string[]
           states?: string[]
           tools?: string[]
+          imports?: string[]
           stage?: string
           source?: string
           notes?: string | null
@@ -2070,7 +2073,7 @@ export type Database = {
       }
       is_dev: { Args: never; Returns: boolean }
       email_contacts_import: {
-        Args: { rows: Json; add_tags: string[] }
+        Args: { rows: Json; add_tags: string[]; add_imports?: string[] }
         Returns: Json
       }
       email_contacts_tag: {

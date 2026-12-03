@@ -1,15 +1,15 @@
 // Early-access sign-ups: the Alumni Program (past members only) and the
-// consultant setup tool. Each adds the person to
-// Contacts with its tag.
+// consultant setup tool. Each adds the person to Contacts with the
+// program as a source.
 export const PROGRAMS = {
   alumni: {
     path: "/alumni",
-    tag: "alumni-early-access",
+    source: "Alumni early access",
     notifySubject: "New Alumni Program sign-up",
   },
   consultant: {
     path: "/consultants",
-    tag: "consultant",
+    source: "Consultant early access",
     notifySubject: "New consultant early access registration",
   },
 } as const;

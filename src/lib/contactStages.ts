@@ -1,11 +1,13 @@
 // Where a contact stands with Josie. Stages move up on their own (a click
 // or a second opened campaign makes a lead; a paid audit makes a client)
-// and can be set by hand.
+// and can be set by hand. Archived is only set by hand, never changes on
+// its own, and campaigns leave it out unless it's picked.
 export const CONTACT_STAGES = [
   { key: "subscriber", label: "Subscriber", plural: "Subscribers" },
   { key: "lead", label: "Lead", plural: "Leads" },
   { key: "client", label: "Client", plural: "Clients" },
   { key: "past_client", label: "Past client", plural: "Past clients" },
+  { key: "archived", label: "Archived", plural: "Archived" },
 ] as const;
 export type ContactStage = (typeof CONTACT_STAGES)[number]["key"];
 
@@ -17,4 +19,5 @@ export const STAGE_STYLE: Record<string, string> = {
   lead: "bg-gold/15 text-navy border-gold/40",
   client: "bg-success-soft text-success border-success/30",
   past_client: "bg-accent-soft text-accent border-accent/30",
+  archived: "bg-bg text-ink-faint border-border-soft",
 };

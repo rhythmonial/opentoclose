@@ -4,9 +4,17 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
 import { setUrlParam } from "@/lib/urlState";
-import { CONTACT_STAGES, STAGE_STYLE, stageLabel, type ContactStage } from "@/lib/contactStages";
-import { deleteContacts, linkContacts, saveContact, setContactsStage, setContactsUnsubscribed, tagContacts } from "./email-actions";
+import { CONTACT_STAGES, STAGE_STYLE, type ContactStage } from "@/lib/contactStages";
 import { connectionsFor, listFrom, type ContactLink } from "@/lib/contactConnections";
+import {
+  deleteContacts,
+  linkContacts,
+  saveContact,
+  setContactsStage,
+  setContactsUnsubscribed,
+  setContactTags,
+  tagContacts,
+} from "./email-actions";
 import { ImportContacts } from "./ImportContacts";
 
 type Contact = Tables<"email_contacts">;
@@ -27,6 +35,16 @@ export function contactStatus(c: Contact) {
 
 const STATUSES = ["Subscribed", "Unsubscribed", "Bounced", "Marked as spam"];
 
+// Counts of each value in a list column, sorted by name.
+function counted(contacts: Contact[], pick: (c: Contact) => string[]) {
+  const counts = new Map<string, number>();
+  for (const c of contacts) for (const v of pick(c)) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+// Contacts as a table: name (stays put when scrolling sideways), company,
+// stage and tags, the last two changed right in the table. Click a name to
+// open the contact card.
 export function ContactsList({
   contacts,
   links,
@@ -48,41 +66,37 @@ export function ContactsList({
   const [shown, setShown] = useState(PAGE);
   const [bulkTag, setBulkTag] = useState("");
   const [busy, setBusy] = useState(false);
+  // Changes made in the table, shown until the page catches up.
+  const [edits, setEdits] = useState<Record<string, Partial<Pick<Contact, "stage" | "tags">>>>({});
+  const rows = useMemo(() => contacts.map((c) => (edits[c.id] ? { ...c, ...edits[c.id] } : c)), [contacts, edits]);
 
-  const tags = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const c of contacts) for (const t of c.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [contacts]);
-  const sources = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const c of contacts) for (const s of c.sources) counts.set(s, (counts.get(s) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [contacts]);
+  const tags = useMemo(() => counted(rows, (c) => c.tags), [rows]);
+  const sources = useMemo(() => counted(rows, (c) => c.sources), [rows]);
+  const imports = useMemo(() => counted(rows, (c) => c.imports), [rows]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return contacts.filter(
+    return rows.filter(
       (c) =>
         (!tag || c.tags.includes(tag)) &&
-        (!source || c.sources.includes(source)) &&
+        (!source || c.sources.includes(source) || c.imports.includes(source)) &&
         (!status || contactStatus(c) === status) &&
         (!stage || c.stage === stage) &&
         (!needle ||
-          [c.email, c.first_name, c.last_name, c.company, c.phone, c.states.join(", "), c.tools.join(", ")].some((v) =>
+          [c.email, c.first_name, c.last_name, contactName(c), c.company, c.phone, c.states.join(", "), c.tools.join(", ")].some((v) =>
             v?.toLowerCase().includes(needle),
           )),
     );
-  }, [contacts, q, tag, source, status, stage]);
+  }, [rows, q, tag, source, status, stage]);
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const c of contacts) {
+    for (const c of rows) {
       out[contactStatus(c)] = (out[contactStatus(c)] ?? 0) + 1;
       out[c.stage] = (out[c.stage] ?? 0) + 1;
     }
     return out;
-  }, [contacts]);
+  }, [rows]);
 
   const allShownSelected = filtered.length > 0 && filtered.every((c) => selected.has(c.id));
   const toggle = (id: string) =>
@@ -102,6 +116,20 @@ export function ContactsList({
     return res.ok;
   }
 
+  // A stage or tags changed in the table: shown at once, then saved.
+  async function edit(c: Contact, change: Partial<Pick<Contact, "stage" | "tags">>) {
+    setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], ...change } }));
+    const res = change.stage ? await setContactsStage([c.id], change.stage) : await setContactTags(c.id, change.tags ?? []);
+    if (!res.ok) {
+      window.alert(res.error ?? "Couldn't save.");
+      setEdits((e) => {
+        const next = { ...e };
+        delete next[c.id];
+        return next;
+      });
+    } else router.refresh();
+  }
+
   const filter = (key: "q" | "tag" | "status" | "stage" | "source", value: string) => {
     if (key === "q") setQ(value);
     if (key === "tag") setTag(value);
@@ -115,9 +143,9 @@ export function ContactsList({
   return (
     <div className="mt-6 flex flex-col gap-4">
       {/* By stage (click to filter). */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[{ key: "", plural: "All contacts" }, ...CONTACT_STAGES].map((st) => {
-          const n = st.key ? (counts[st.key] ?? 0) : contacts.length;
+          const n = st.key ? (counts[st.key] ?? 0) : rows.length;
           const on = stage === st.key;
           return (
             <button
@@ -164,6 +192,15 @@ export function ContactsList({
               {s} ({n})
             </option>
           ))}
+          {imports.length > 0 && (
+            <optgroup label="Imports">
+              {imports.map(([s, n]) => (
+                <option key={`import:${s}`} value={s}>
+                  {s} ({n})
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <select value={status} onChange={(e) => filter("status", e.target.value)} className={INPUT}>
           <option value="">Any status</option>
@@ -180,31 +217,16 @@ export function ContactsList({
         >
           Add contact
         </button>
-        <button
-          type="button"
-          onClick={() => setImporting(true)}
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white"
-        >
+        <button type="button" onClick={() => setImporting(true)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">
           Import
         </button>
       </div>
 
-      {/* With some chosen: tag, unsubscribe or delete them. */}
+      {/* With some chosen: tag, set a stage, unsubscribe or delete them. */}
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent-soft/30 px-3 py-2 text-sm">
           <span className="font-semibold text-navy">{selected.size} selected</span>
-          <input
-            value={bulkTag}
-            onChange={(e) => setBulkTag(e.target.value)}
-            placeholder="Tag"
-            list="lead-tags"
-            className={`${INPUT} w-40 py-1.5`}
-          />
-          <datalist id="lead-tags">
-            {tags.map(([t]) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
+          <input value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} placeholder="Tag" list="contact-tags" className={`${INPUT} w-40 py-1.5`} />
           <button
             type="button"
             disabled={busy || !bulkTag.trim()}
@@ -261,86 +283,87 @@ export function ContactsList({
           </button>
         </div>
       )}
+      <datalist id="contact-tags">
+        {tags.map(([t]) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border text-xs text-ink-faint">
+        <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
+          <thead className="text-xs text-ink-faint">
             <tr>
-              <th className="w-10 px-3 py-2">
-                <input
-                  type="checkbox"
-                  aria-label="Select all shown"
-                  checked={allShownSelected}
-                  onChange={() =>
-                    setSelected((s) => {
-                      const next = new Set(s);
-                      for (const c of filtered) {
-                        if (allShownSelected) next.delete(c.id);
-                        else next.add(c.id);
-                      }
-                      return next;
-                    })
-                  }
-                  className="h-4 w-4"
-                />
+              <th className="sticky left-0 z-10 border-b border-r border-border bg-surface px-3 py-2 font-semibold">
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all shown"
+                    checked={allShownSelected}
+                    onChange={() =>
+                      setSelected((s) => {
+                        const next = new Set(s);
+                        for (const c of filtered) {
+                          if (allShownSelected) next.delete(c.id);
+                          else next.add(c.id);
+                        }
+                        return next;
+                      })
+                    }
+                    className="h-4 w-4"
+                  />
+                  Contact
+                </label>
               </th>
-              <th className="px-3 py-2 font-semibold">Name</th>
-              <th className="px-3 py-2 font-semibold">Stage</th>
-              <th className="px-3 py-2 font-semibold">Email</th>
-              <th className="px-3 py-2 font-semibold">Company</th>
-              <th className="px-3 py-2 font-semibold">Tags</th>
-              <th className="px-3 py-2 font-semibold">Source</th>
-              <th className="px-3 py-2 font-semibold">Status</th>
-              <th className="px-3 py-2 font-semibold">Added</th>
+              <th className="border-b border-border px-3 py-2 font-semibold">Company</th>
+              <th className="border-b border-border px-3 py-2 font-semibold">Stage</th>
+              <th className="border-b border-border px-3 py-2 font-semibold">Tags</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, shown).map((c) => {
-              const st = contactStatus(c);
-              return (
-                <tr
-                  key={c.id}
-                  onClick={() => setEditing(c)}
-                  className="cursor-pointer border-b border-border-soft last:border-b-0 hover:bg-accent-soft/20"
-                >
-                  <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+            {filtered.slice(0, shown).map((c) => (
+              <tr key={c.id} className="group">
+                <td className="sticky left-0 z-10 border-b border-r border-border-soft bg-surface px-3 py-2 group-hover:bg-bg">
+                  <div className="flex items-center gap-3">
                     <input
                       type="checkbox"
                       aria-label={`Select ${c.email}`}
                       checked={selected.has(c.id)}
                       onChange={() => toggle(c.id)}
-                      className="h-4 w-4"
+                      className="h-4 w-4 shrink-0"
                     />
-                  </td>
-                  <td className="px-3 py-2 font-medium text-ink">{contactName(c) || <span className="text-ink-faint">—</span>}</td>
-                  <td className="px-3 py-2">
-                    <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[c.stage] ?? ""}`}>
-                      {stageLabel(c.stage)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-ink">{c.email}</td>
-                  <td className="px-3 py-2 text-ink-soft">{c.company}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-wrap gap-1">
-                      {c.tags.map((t) => (
-                        <span key={t} className="rounded-full border border-border bg-bg px-2 py-px text-xs text-ink-soft">
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2 text-xs text-ink-soft">{c.sources.join(", ")}</td>
-                  <td className={`px-3 py-2 text-xs font-semibold ${st === "Subscribed" ? "text-success" : "text-danger"}`}>{st}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-faint">
-                    {new Date(c.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" })}
-                  </td>
-                </tr>
-              );
-            })}
+                    <button
+                      type="button"
+                      onClick={() => setEditing(c)}
+                      className="max-w-[12rem] truncate text-left font-medium text-ink hover:text-accent sm:max-w-[16rem]"
+                    >
+                      {contactName(c) || <span className="text-ink-faint">{c.email}</span>}
+                    </button>
+                  </div>
+                </td>
+                <td className="border-b border-border-soft px-3 py-2 text-ink-soft group-hover:bg-bg">{c.company}</td>
+                <td className="border-b border-border-soft px-3 py-2 group-hover:bg-bg">
+                  <select
+                    value={c.stage}
+                    onChange={(e) => edit(c, { stage: e.target.value as ContactStage })}
+                    aria-label={`Stage for ${contactName(c) || c.email}`}
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 text-xs font-semibold outline-none ${STAGE_STYLE[c.stage] ?? ""}`}
+                  >
+                    {CONTACT_STAGES.map((st) => (
+                      <option key={st.key} value={st.key}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="border-b border-border-soft px-3 py-2 group-hover:bg-bg">
+                  <TagCell tags={c.tags} onChange={(next) => edit(c, { tags: next })} />
+                </td>
+              </tr>
+            ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-sm text-ink-faint">
-                  {contacts.length === 0 ? "No contacts yet. Import a list or add one." : "No contacts match."}
+                <td colSpan={4} className="px-3 py-8 text-center text-sm text-ink-faint">
+                  {rows.length === 0 ? "No contacts yet. Import a list or add one." : "No contacts match."}
                 </td>
               </tr>
             )}
@@ -348,23 +371,19 @@ export function ContactsList({
         </table>
       </div>
       {filtered.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + PAGE)}
-          className="self-center text-sm font-semibold text-accent hover:underline"
-        >
+        <button type="button" onClick={() => setShown((n) => n + PAGE)} className="self-center text-sm font-semibold text-accent hover:underline">
           Show more ({(filtered.length - shown).toLocaleString()} more)
         </button>
       )}
 
       {editing && (
-        <LeadEditor
+        <ContactCard
           key={editing === "new" ? "new" : editing.id}
           contact={editing === "new" ? null : editing}
-          contacts={contacts}
+          contacts={rows}
           links={links}
           onOpen={(c) => setEditing(c)}
-          onLinked={() => router.refresh()}
+          onChanged={() => router.refresh()}
           tagOptions={tags.map(([t]) => t)}
           sourceOptions={sources.map(([s]) => s)}
           onClose={() => setEditing(null)}
@@ -375,22 +394,77 @@ export function ContactsList({
         />
       )}
       {importing && (
-        <ImportContacts
-          tagOptions={tags.map(([t]) => t)}
-          onClose={() => setImporting(false)}
-          onDone={() => router.refresh()}
+        <ImportContacts tagOptions={imports.map(([t]) => t)} onClose={() => setImporting(false)} onDone={() => router.refresh()} />
+      )}
+    </div>
+  );
+}
+
+// A row's tags: remove one with its x, or add one with +.
+function TagCell({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
+  const [adding, setAdding] = useState<string | null>(null);
+  const add = () => {
+    const t = (adding ?? "").trim();
+    if (t && !tags.includes(t)) onChange([...tags, t]);
+    setAdding(null);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {tags.map((t) => (
+        <span key={t} className="inline-flex items-center gap-1 rounded-full border border-border bg-bg py-px pl-2 pr-1 text-xs text-ink-soft">
+          {t}
+          <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))} className="text-ink-faint hover:text-danger">
+            &times;
+          </button>
+        </span>
+      ))}
+      {adding === null ? (
+        <button
+          type="button"
+          aria-label="Add a tag"
+          onClick={() => setAdding("")}
+          className="rounded-full border border-dashed border-border px-2 py-px text-xs text-ink-faint hover:border-accent hover:text-accent"
+        >
+          +
+        </button>
+      ) : (
+        <input
+          autoFocus
+          value={adding}
+          list="contact-tags"
+          onChange={(e) => setAdding(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add();
+            if (e.key === "Escape") setAdding(null);
+          }}
+          onBlur={add}
+          placeholder="tag"
+          className="w-28 rounded-full border border-accent bg-bg px-2 py-px text-xs text-ink outline-none"
         />
       )}
     </div>
   );
 }
 
-function LeadEditor({
+// Paper-plane icon for the email's subscribed / unsubscribed button.
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+    </svg>
+  );
+}
+
+// The contact card: company, name, email (with its subscribed button),
+// phone, states, tools, stage, tags, notes, connections, sources and when
+// they were added.
+function ContactCard({
   contact,
   contacts,
   links,
   onOpen,
-  onLinked,
+  onChanged,
   tagOptions,
   sourceOptions,
   onClose,
@@ -400,7 +474,7 @@ function LeadEditor({
   contacts: Contact[];
   links: ContactLink[];
   onOpen: (c: Contact) => void;
-  onLinked: () => void;
+  onChanged: () => void;
   tagOptions: string[];
   sourceOptions: string[];
   onClose: () => void;
@@ -412,18 +486,42 @@ function LeadEditor({
     last_name: contact?.last_name ?? "",
     company: contact?.company ?? "",
     phone: contact?.phone ?? "",
-    tags: (contact?.tags ?? []).join(", "),
-    sources: (contact?.sources ?? []).join(", "),
     states: (contact?.states ?? []).join(", "),
     tools: (contact?.tools ?? []).join(", "),
-    notes: contact?.notes ?? "",
     stage: (contact?.stage ?? "subscriber") as ContactStage,
-    unsubscribed: Boolean(contact?.unsubscribed_at),
+    tags: (contact?.tags ?? []).join(", "),
+    notes: contact?.notes ?? "",
   });
+  const [sources, setSources] = useState<string[]>(contact?.sources ?? []);
+  const [newSource, setNewSource] = useState("");
+  const [unsubscribed, setUnsubscribed] = useState(Boolean(contact?.unsubscribed_at));
+  const [showConnections, setShowConnections] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
+    setF((o) => ({ ...o, [k]: e.target.value }));
+  const blocked = Boolean(contact?.bounced_at || contact?.complained_at);
+  const connections = contact ? connectionsFor(contact, contacts, links) : null;
+  const connectionCount = connections ? connections.samePerson.length + connections.sameTeam.length : 0;
+
+  // Subscribed (green) / unsubscribed (red): saved right away for a contact
+  // that exists.
+  async function toggleSubscribed() {
+    const next = !unsubscribed;
+    setUnsubscribed(next);
+    if (!contact) return;
+    const res = await setContactsUnsubscribed([contact.id], next);
+    if (!res.ok) {
+      setUnsubscribed(!next);
+      window.alert(res.error ?? "Couldn't save.");
+    } else onChanged();
+  }
+
+  function addSource() {
+    const s = newSource.trim().replace(/\s+/g, " ");
+    if (s && !sources.includes(s)) setSources([...sources, s]);
+    setNewSource("");
+  }
 
   async function save() {
     setBusy(true);
@@ -431,42 +529,81 @@ function LeadEditor({
       ...f,
       id: contact?.id,
       tags: f.tags.split(","),
-      sources: listFrom(f.sources),
+      sources,
       states: listFrom(f.states, 60),
       tools: listFrom(f.tools),
+      unsubscribed,
     });
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Couldn't save.");
     else onSaved();
   }
 
+  const label = "text-xs font-semibold text-ink-soft";
+  const heading = "rounded-lg border border-transparent bg-transparent px-1 py-0.5 outline-none hover:border-border focus:border-accent";
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4" onClick={onClose}>
       <div className="mt-10 w-full max-w-lg rounded-xl bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-bold text-navy">{contact ? "Edit contact" : "Add contact"}</h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-xs font-semibold text-ink-soft">Email</span>
-            <input value={f.email} onChange={set("email")} type="email" className={INPUT} />
-          </label>
+        <div className="flex flex-col gap-3">
+          <input
+            value={f.company}
+            onChange={set("company")}
+            placeholder="Company name"
+            aria-label="Company name"
+            className={`${heading} w-full font-caption text-xs font-semibold uppercase tracking-wide text-ink-faint`}
+          />
+          <div className="flex gap-2">
+            <input
+              value={f.first_name}
+              onChange={set("first_name")}
+              placeholder="First name"
+              aria-label="First name"
+              className={`${heading} min-w-0 flex-1 font-display text-xl font-bold text-navy`}
+            />
+            <input
+              value={f.last_name}
+              onChange={set("last_name")}
+              placeholder="Last name"
+              aria-label="Last name"
+              className={`${heading} min-w-0 flex-1 font-display text-xl font-bold text-navy`}
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input value={f.email} onChange={set("email")} type="email" placeholder="Email" aria-label="Email" className={`${INPUT} min-w-0 flex-1`} />
+            <button
+              type="button"
+              onClick={toggleSubscribed}
+              disabled={blocked}
+              title={blocked ? "Can't get campaigns" : unsubscribed ? "Unsubscribed (click to subscribe)" : "Subscribed (click to unsubscribe)"}
+              aria-label={unsubscribed ? "Unsubscribed. Click to subscribe." : "Subscribed. Click to unsubscribe."}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white disabled:opacity-60 ${
+                unsubscribed || blocked ? "bg-danger" : "bg-success"
+              }`}
+            >
+              <SendIcon />
+            </button>
+          </div>
+          {blocked && (
+            <p className="-mt-1 text-xs text-danger">
+              {contact?.complained_at ? "They marked an email as spam" : "Their email bounced"}, so they won&rsquo;t get campaigns.
+            </p>
+          )}
+
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-ink-soft">First name</span>
-            <input value={f.first_name} onChange={set("first_name")} className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-ink-soft">Last name</span>
-            <input value={f.last_name} onChange={set("last_name")} className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-ink-soft">Company / team</span>
-            <input value={f.company} onChange={set("company")} className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-ink-soft">Phone</span>
+            <span className={label}>Phone</span>
             <input value={f.phone} onChange={set("phone")} className={INPUT} />
           </label>
-          <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-xs font-semibold text-ink-soft">Stage</span>
+          <label className="flex flex-col gap-1">
+            <span className={label}>States</span>
+            <input value={f.states} onChange={set("states")} placeholder="Separate with commas" className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className={label}>Tools</span>
+            <input value={f.tools} onChange={set("tools")} placeholder="Separate with commas" className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className={label}>Stage</span>
             <select value={f.stage} onChange={set("stage")} className={INPUT}>
               {CONTACT_STAGES.map((st) => (
                 <option key={st.key} value={st.key}>
@@ -475,49 +612,94 @@ function LeadEditor({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-xs font-semibold text-ink-soft">Tags (separate with commas)</span>
-            <input value={f.tags} onChange={set("tags")} list="lead-editor-tags" className={INPUT} />
-            <datalist id="lead-editor-tags">
+          <label className="flex flex-col gap-1">
+            <span className={label}>Tags</span>
+            <input value={f.tags} onChange={set("tags")} list="card-tags" placeholder="Separate with commas" className={INPUT} />
+            <datalist id="card-tags">
               {tagOptions.map((t) => (
                 <option key={t} value={t} />
               ))}
             </datalist>
           </label>
-          <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-xs font-semibold text-ink-soft">Source (where you got them, separate with commas)</span>
-            <input value={f.sources} onChange={set("sources")} list="lead-editor-sources" className={INPUT} />
-            <datalist id="lead-editor-sources">
-              {sourceOptions.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-ink-soft">State(s)</span>
-            <input value={f.states} onChange={set("states")} className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-ink-soft">Tools used</span>
-            <input value={f.tools} onChange={set("tools")} className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-xs font-semibold text-ink-soft">Notes</span>
+            <span className={label}>Notes</span>
             <textarea value={f.notes} onChange={set("notes")} rows={3} className={INPUT} />
           </label>
-          <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
-            <input type="checkbox" checked={f.unsubscribed} onChange={set("unsubscribed")} className="h-4 w-4" />
-            Unsubscribed (won&rsquo;t get campaigns)
-          </label>
-          {contact && (contact.bounced_at || contact.complained_at) && (
-            <p className="text-xs text-danger sm:col-span-2">
-              {contact.complained_at ? "They marked an email as spam" : "Their email bounced"}, so they won&rsquo;t get campaigns.
-            </p>
+
+          {contact && connections && (
+            <div className="rounded-lg border border-border bg-bg">
+              <button
+                type="button"
+                onClick={() => setShowConnections((v) => !v)}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold text-ink-soft"
+                aria-expanded={showConnections}
+              >
+                <span>
+                  Connections <span className="ml-1 rounded-full bg-surface px-1.5 py-px text-ink-faint">{connectionCount}</span>
+                </span>
+                <span aria-hidden>{showConnections ? "▴" : "▾"}</span>
+              </button>
+              {showConnections && <Connections contact={contact} contacts={contacts} links={links} onOpen={onOpen} onLinked={onChanged} />}
+            </div>
           )}
-          {contact && <Connections contact={contact} contacts={contacts} links={links} onOpen={onOpen} onLinked={onLinked} />}
+
+          <div className="flex flex-col gap-1">
+            <span className={label}>Source</span>
+            <div className="flex flex-wrap items-center gap-1">
+              {sources.map((s) => (
+                <span key={s} className="inline-flex items-center gap-1 rounded-full border border-border bg-bg py-px pl-2 pr-1 text-xs text-ink-soft">
+                  {s}
+                  <button type="button" aria-label={`Remove ${s}`} onClick={() => setSources(sources.filter((x) => x !== s))} className="text-ink-faint hover:text-danger">
+                    &times;
+                  </button>
+                </span>
+              ))}
+              {(contact?.imports ?? []).map((s) => (
+                <span
+                  key={`import:${s}`}
+                  title="Imported (can't be changed)"
+                  className="inline-flex items-center gap-1 rounded-full border border-border-soft bg-surface px-2 py-px text-xs text-ink-faint"
+                >
+                  <span aria-hidden>&#128274;</span> Import: {s}
+                </span>
+              ))}
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                value={newSource}
+                onChange={(e) => setNewSource(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSource();
+                  }
+                }}
+                list="card-sources"
+                placeholder="Add a source (pick one or type a new one)"
+                className={`${INPUT} min-w-0 flex-1 py-1.5`}
+              />
+              <datalist id="card-sources">
+                {sourceOptions
+                  .filter((s) => !sources.includes(s))
+                  .map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+              </datalist>
+              <button
+                type="button"
+                disabled={!newSource.trim()}
+                onClick={addSource}
+                className="shrink-0 rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent disabled:opacity-40"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+
           {contact && (
-            <p className="text-xs text-ink-faint sm:col-span-2">
-              Added {contact.source === "site" ? "from the site" : contact.source === "import" ? "by an import" : "by hand"}
+            <p className="text-xs text-ink-faint">
+              Added on{" "}
+              {new Date(contact.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric" })}
             </p>
           )}
         </div>
@@ -526,13 +708,8 @@ function LeadEditor({
           <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-semibold text-ink-soft">
             Cancel
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={save}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            {busy ? "Saving…" : "Save"}
+          <button type="button" disabled={busy} onClick={save} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            {busy ? "Saving…" : contact ? "Save" : "Add contact"}
           </button>
         </div>
       </div>
@@ -586,7 +763,7 @@ function Connections({
   );
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg px-3 py-2.5 text-sm sm:col-span-2">
+    <div className="flex flex-col gap-2 border-t border-border px-3 py-2.5 text-sm">
       <div>
         <div className="text-xs font-semibold text-ink-soft">Same person, other emails</div>
         {samePerson.length ? (

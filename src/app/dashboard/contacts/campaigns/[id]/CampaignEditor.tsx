@@ -303,7 +303,7 @@ export function CampaignEditor({
 
           {/* Who it goes to. */}
           <div className="flex flex-col gap-2 border-t border-border-soft pt-4">
-            <span className={LABEL}>Send to these stages (none picked = every stage)</span>
+            <span className={LABEL}>Send to these stages (none picked = every stage but Archived)</span>
             <TagChips
               options={CONTACT_STAGES.map((st) => [st.plural, stageCounts[st.key] ?? 0] as [string, number])}
               chosen={CONTACT_STAGES.filter((st) => d.stages.includes(st.key)).map((st) => st.plural)}
@@ -314,7 +314,7 @@ export function CampaignEditor({
               }}
               tone="accent"
             />
-            <span className={`${LABEL} mt-2`}>…tagged (any of these; none picked = all tags)</span>
+            <span className={`${LABEL} mt-2`}>…with any of these tags, sources or imports (none picked = everyone)</span>
             <TagChips options={tagOptions} chosen={d.tags} disabled={!editable} onToggle={(t) => toggleTag("tags", t)} tone="accent" />
             <span className={`${LABEL} mt-2`}>Leave out contacts tagged</span>
             <TagChips options={tagOptions} chosen={d.exclude_tags} disabled={!editable} onToggle={(t) => toggleTag("exclude_tags", t)} tone="danger" />
@@ -465,7 +465,8 @@ function TagChips({
                 : "border-border text-ink-soft hover:border-accent"
             } disabled:cursor-default`}
           >
-            {t} <span className={on ? "text-white/80" : "text-ink-faint"}>{n}</span>
+            {t.startsWith("source:") ? `Source: ${t.slice(7)}` : t.startsWith("import:") ? `Import: ${t.slice(7)}` : t}{" "}
+            <span className={on ? "text-white/80" : "text-ink-faint"}>{n}</span>
           </button>
         );
       })}

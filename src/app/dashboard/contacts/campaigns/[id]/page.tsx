@@ -29,14 +29,15 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   for (let from = 0; ; from += 1000) {
     const { data } = await supabase
       .from("email_contacts")
-      .select("email, first_name, last_name, company, tags, stage")
+      .select("email, first_name, last_name, company, tags, sources, imports, stage")
       .is("unsubscribed_at", null)
       .is("bounced_at", null)
       .is("complained_at", null)
       .order("created_at")
       .range(from, from + 999);
     for (const c of data ?? []) {
-      for (const t of c.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+      for (const t of [...c.tags, ...c.sources.map((x) => `source:${x}`), ...c.imports.map((x) => `import:${x}`)])
+        tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
       stageCounts[c.stage] = (stageCounts[c.stage] ?? 0) + 1;
       if (!sample && c.first_name) sample = c;
     }

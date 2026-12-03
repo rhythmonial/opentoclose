@@ -53,7 +53,7 @@ export async function submitProgramSignup(form: FormData) {
       .filter(Boolean)
       .join("\n"),
     ctaLabel: "See everyone who signed up",
-    ctaUrl: `${site}/dashboard/contacts?tag=${program.tag}`,
+    ctaUrl: `${site}/dashboard/contacts?source=${encodeURIComponent(program.source)}`,
   });
 
   redirect(`${back}?done=1`);

@@ -97,6 +97,7 @@ export type ImportRow = {
 export async function importContacts(
   rows: ImportRow[],
   tags: string[],
+  imports: string[] = [],
 ): Promise<Result & { added?: number; updated?: number; skipped?: number }> {
   if (!Array.isArray(rows) || rows.length > 1000) return { ok: false, error: "Too many rows at once." };
   const supabase = await createClient();
@@ -115,6 +116,7 @@ export async function importContacts(
       notes: clean(r.notes, 5000),
     })),
     add_tags: [...new Set(tags.map(tagName).filter(Boolean))].slice(0, 10),
+    add_imports: [...new Set(imports.map(tagName).filter(Boolean))].slice(0, 5),
   });
   if (error) return { ok: false, error: error.message };
   done();
@@ -184,6 +186,19 @@ export async function linkContacts(one: string, two: string, link: boolean): Pro
   const { error } = link
     ? await supabase.from("email_contact_links").upsert({ a, b }, { onConflict: "a,b", ignoreDuplicates: true })
     : await supabase.from("email_contact_links").delete().eq("a", a).eq("b", b);
+  if (error) return { ok: false, error: error.message };
+  done();
+  return { ok: true };
+}
+
+// One contact's tags, as edited in the table.
+export async function setContactTags(id: string, tags: string[]): Promise<Result> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown contact." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("email_contacts")
+    .update({ tags: [...new Set(tags.map(tagName).filter(Boolean))].slice(0, 30), updated_at: new Date().toISOString() })
+    .eq("id", id);
   if (error) return { ok: false, error: error.message };
   done();
   return { ok: true };

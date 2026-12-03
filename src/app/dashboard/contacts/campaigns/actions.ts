@@ -80,9 +80,26 @@ export async function saveCampaign(id: string, d: CampaignDraft): Promise<Result
 }
 
 // Everyone who'd get it: subscribed, not bounced or marked as spam, in any
-// of the stages and with any of the tags (each: everyone if none picked),
-// and none of the excluded tags.
+// of the stages (every stage but Archived if none picked) and with any of
+// the tags, sources ("source:SmartSuite") or imports ("import:gmail-112026")
+// (everyone if none picked), and none of the excluded ones.
+const list = (v: string[]) => `{${v.map((t) => `"${t.replace(/["\\{}]/g, "")}"`).join(",")}}`;
+function split(chosen: string[]) {
+  const out = { tags: [] as string[], sources: [] as string[], imports: [] as string[] };
+  for (const c of chosen) {
+    if (c.startsWith("source:")) out.sources.push(c.slice(7));
+    else if (c.startsWith("import:")) out.imports.push(c.slice(7));
+    else out.tags.push(c);
+  }
+  return out;
+}
+
 async function recipients(supabase: Db, tags: string[], exclude: string[], stages: string[] = []) {
+  const want = split(tags);
+  const skip = split(exclude);
+  const any = (["tags", "sources", "imports"] as const)
+    .filter((k) => want[k].length)
+    .map((k) => `${k}.ov.${list(want[k])}`);
   const out: { id: string; email: string }[] = [];
   for (let from = 0; ; from += 1000) {
     let q = supabase
@@ -91,9 +108,11 @@ async function recipients(supabase: Db, tags: string[], exclude: string[], stage
       .is("unsubscribed_at", null)
       .is("bounced_at", null)
       .is("complained_at", null);
-    if (tags.length) q = q.overlaps("tags", tags);
-    if (stages.length) q = q.in("stage", stages.filter(isStage));
-    if (exclude.length) q = q.not("tags", "ov", `{${exclude.map((t) => `"${t.replace(/"/g, "")}"`).join(",")}}`);
+    if (any.length) q = q.or(any.join(","));
+    q = stages.length ? q.in("stage", stages.filter(isStage)) : q.neq("stage", "archived");
+    for (const k of ["tags", "sources", "imports"] as const) {
+      if (skip[k].length) q = q.not(k, "ov", list(skip[k]));
+    }
     const { data } = await q.order("created_at").range(from, from + 999);
     out.push(...(data ?? []));
     if (!data || data.length < 1000) break;

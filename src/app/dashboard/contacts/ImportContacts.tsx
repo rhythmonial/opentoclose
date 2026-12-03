@@ -91,8 +91,8 @@ export function ImportContacts({
         if (i >= 0 && !Object.values(guessed).includes(i)) guessed[f.key] = i;
       }
       setMap(guessed);
-      // The list's own tag: import-<file name> ("Master Client List.csv" ->
-      // import-master-client-list).
+      // The import's name: the file's ("Master Client List.csv" ->
+      // master-client-list).
       if (!tags) setTags(slug(file.name.replace(/\.[^.]+$/, "")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
       // A source-like column (when it isn't the Source field) becomes tags.
       const src = t.columns.findIndex((c) => /origin|from|list/i.test(c));
@@ -140,14 +140,13 @@ export function ImportContacts({
       .filter((r) => r.email);
   }, [table, map, stage, ruleCol, ruleValue, ruleStage, tagCol, listSource]);
   const listName = slug(tags.replace(/^import-/i, "")).slice(0, 33);
-  const listTag = listName ? `import-${listName}` : "";
   const valid = rows.filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)).length;
 
   async function run() {
     const total = { added: 0, updated: 0, skipped: 0 };
     for (let i = 0; i < rows.length; i += 500) {
       setProgress(`Importing ${Math.min(i + 500, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}…`);
-      const res = await importContacts(rows.slice(i, i + 500), listTag ? [listTag] : []);
+      const res = await importContacts(rows.slice(i, i + 500), [], listName ? [listName] : []);
       if (!res.ok) {
         setProgress(null);
         setError(res.error ?? "Import stopped.");
@@ -172,7 +171,7 @@ export function ImportContacts({
           <div className="mt-4 flex flex-col gap-3 text-sm text-ink">
             <p>
               <span className="font-semibold">{result.added.toLocaleString()}</span> added,{" "}
-              <span className="font-semibold">{result.updated.toLocaleString()}</span> already on your list (tags added),{" "}
+              <span className="font-semibold">{result.updated.toLocaleString()}</span> already on your list (merged),{" "}
               <span className="font-semibold">{result.skipped.toLocaleString()}</span> skipped (not a valid email).
             </p>
             <button type="button" onClick={onClose} className="self-end rounded-lg bg-accent px-4 py-2 font-semibold text-white">
@@ -309,9 +308,9 @@ export function ImportContacts({
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-ink-soft">Name this list (everyone in it gets this tag)</span>
+                  <span className="text-xs font-semibold text-ink-soft">Name this import (shown on each contact; can&rsquo;t be changed later)</span>
                   <div className="flex items-center rounded-lg border border-border bg-bg focus-within:border-accent">
-                    <span className="pl-3 text-sm text-ink-faint">import-</span>
+                    <span className="pl-3 text-sm text-ink-faint">Import:</span>
                     <input
                       value={tags}
                       onChange={(e) => setTags(e.target.value)}
@@ -320,14 +319,12 @@ export function ImportContacts({
                     />
                   </div>
                   <datalist id="import-tags">
-                    {tagOptions
-                      .filter((t) => t.startsWith("import-"))
-                      .map((t) => (
-                        <option key={t} value={t.slice(7)} />
-                      ))}
+                    {tagOptions.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
                   </datalist>
                   <span className="text-xs text-ink-faint">
-                    Tag: <span className="font-mono">{listTag || "import-…"}</span>. Use it to pick this list for a campaign.
+                    Import: <span className="font-mono">{listName || "…"}</span>. Pick it for a campaign under &ldquo;Import&rdquo;.
                   </span>
                 </label>
 
