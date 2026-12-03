@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
 import { setUrlParam } from "@/lib/urlState";
 import { CONTACT_STAGES, STAGE_STYLE, type ContactStage } from "@/lib/contactStages";
-import { connectionsFor, listFrom, type ContactLink } from "@/lib/contactConnections";
+import { connectionsFor, type ContactLink } from "@/lib/contactConnections";
 import {
   createConnectedContact,
   deleteContacts,
@@ -37,6 +37,16 @@ export function contactStatus(c: Contact) {
 }
 
 const STATUSES = ["Subscribed", "Unsubscribed", "Bounced", "Marked as spam"];
+
+const US_STATES = [
+  "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
+  "District of Columbia", "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas",
+  "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi",
+  "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico", "New York",
+  "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Rhode Island",
+  "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "Virginia", "Washington",
+  "West Virginia", "Wisconsin", "Wyoming",
+];
 
 // Counts of each value in a list column, sorted by name.
 function counted(contacts: Contact[], pick: (c: Contact) => string[]) {
@@ -350,7 +360,7 @@ export function ContactsList({
       </datalist>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-        <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
+        <table className="w-full min-w-[34rem] border-separate border-spacing-0 text-left text-sm">
           <thead className="text-xs text-ink-faint">
             <tr>
               <th
@@ -384,7 +394,6 @@ export function ContactsList({
                   Contact
                 </label>
               </th>
-              <th className="border-b border-border px-3 py-2 font-semibold">Company</th>
               <th className="border-b border-border px-3 py-2 font-semibold">Stage</th>
               <th className="border-b border-border px-3 py-2 font-semibold">Tags</th>
             </tr>
@@ -413,7 +422,6 @@ export function ContactsList({
                     </button>
                   </div>
                 </td>
-                <td className="border-b border-border-soft px-3 py-2 text-ink-soft group-hover:bg-bg">{c.company}</td>
                 <td className="border-b border-border-soft px-3 py-2 group-hover:bg-bg">
                   <select
                     value={c.stage}
@@ -435,7 +443,7 @@ export function ContactsList({
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-sm text-ink-faint">
+                <td colSpan={3} className="px-3 py-8 text-center text-sm text-ink-faint">
                   {rows.length === 0 ? "No contacts yet. Import a list or add one." : "No contacts match."}
                 </td>
               </tr>
@@ -461,6 +469,8 @@ export function ContactsList({
           onCreated={(c) => setAdded((a) => [c, ...a])}
           tagOptions={tags.map(([t]) => t)}
           sourceOptions={sources.map(([s]) => s)}
+          stateOptions={[...US_STATES, ...counted(rows, (c) => c.states).map(([v]) => v).filter((v) => !US_STATES.includes(v))]}
+          toolOptions={counted(rows, (c) => c.tools).map(([v]) => v)}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -492,20 +502,30 @@ function TagEditor({
   options,
   onChange,
   compact = false,
+  plain = false,
+  noun = "tag",
 }: {
   tags: string[];
   options: string[];
   onChange: (tags: string[]) => void;
   compact?: boolean;
+  // Keep what's typed as is (states, tools) instead of writing it as a tag.
+  plain?: boolean;
+  noun?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const typed = tagSlug(q);
+  const format = (v: string) => (plain ? v.trim().replace(/\s+/g, " ").slice(0, 60) : tagSlug(v));
+  const typed = format(q);
   const needle = q.trim().toLowerCase();
-  const matches = options.filter((t) => !tags.includes(t) && (!needle || t.includes(needle) || t.includes(typed))).slice(0, 8);
+  const has = (list: string[], v: string) => list.some((x) => x.toLowerCase() === v.toLowerCase());
+  const matches = options
+    .filter((t) => !has(tags, t) && (!needle || t.toLowerCase().includes(needle) || t.includes(typed)))
+    .slice(0, plain ? 60 : 8);
   const add = (t: string) => {
-    const tag = tagSlug(t);
-    if (tag && !tags.includes(tag)) onChange([...tags, tag]);
+    // An existing option keeps its spelling ("texas" -> "Texas").
+    const value = options.find((o) => o.toLowerCase() === format(t).toLowerCase()) ?? format(t);
+    if (value && !has(tags, value)) onChange([...tags, value]);
     setQ("");
     if (compact) setOpen(false);
   };
@@ -534,7 +554,7 @@ function TagEditor({
             compact ? "px-2 py-px text-xs" : "px-2.5 py-0.5 text-sm"
           }`}
         >
-          {compact ? "+" : "+ Add tag"}
+          {compact ? "+" : `+ Add ${noun}`}
         </button>
       ) : (
         <div
@@ -551,13 +571,13 @@ function TagEditor({
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  if (typed) add(options.includes(typed) ? typed : q);
+                  if (typed) add(q);
                   else if (matches[0]) add(matches[0]);
                 }
                 if (e.key === "Escape") close();
               }}
-              placeholder={compact ? "Search or add a tag" : "Search tags or type a new one"}
-              aria-label="Search or add a tag"
+              placeholder={compact ? `Search or add a ${noun}` : `Search ${noun}s or type a new one`}
+              aria-label={`Search or add a ${noun}`}
               className={
                 compact
                   ? "w-36 rounded-full border border-accent bg-bg px-2 py-px text-xs text-ink outline-none"
@@ -639,6 +659,8 @@ function ContactCard({
   onCreated,
   tagOptions,
   sourceOptions,
+  stateOptions,
+  toolOptions,
   onClose,
   onSaved,
 }: {
@@ -651,6 +673,8 @@ function ContactCard({
   onCreated: (c: Contact) => void;
   tagOptions: string[];
   sourceOptions: string[];
+  stateOptions: string[];
+  toolOptions: string[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -660,12 +684,12 @@ function ContactCard({
     last_name: contact?.last_name ?? "",
     company: contact?.company ?? "",
     phone: contact?.phone ?? "",
-    states: (contact?.states ?? []).join(", "),
-    tools: (contact?.tools ?? []).join(", "),
     stage: (contact?.stage ?? "subscriber") as ContactStage,
     notes: contact?.notes ?? "",
   });
   const [tags, setTags] = useState<string[]>(contact?.tags ?? []);
+  const [states, setStates] = useState<string[]>(contact?.states ?? []);
+  const [tools, setTools] = useState<string[]>(contact?.tools ?? []);
   const [sources, setSources] = useState<string[]>(contact?.sources ?? []);
   const [newSource, setNewSource] = useState("");
   const [unsubscribed, setUnsubscribed] = useState(Boolean(contact?.unsubscribed_at));
@@ -704,8 +728,8 @@ function ContactCard({
       id: contact?.id,
       tags,
       sources,
-      states: listFrom(f.states, 60),
-      tools: listFrom(f.tools),
+      states,
+      tools,
       unsubscribed,
     });
     setBusy(false);
@@ -779,14 +803,18 @@ function ContactCard({
             <span className={label}>Phone</span>
             <input value={f.phone} onChange={set("phone")} className={INPUT} />
           </label>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className={label}>States</span>
-            <input value={f.states} onChange={set("states")} placeholder="Separate with commas" className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
+            <TagEditor plain noun="state" tags={states} options={stateOptions} onChange={setStates} />
+          </div>
+          <div className="flex flex-col gap-1">
             <span className={label}>Tools</span>
-            <input value={f.tools} onChange={set("tools")} placeholder="Separate with commas" className={INPUT} />
-          </label>
+            <TagEditor plain noun="tool" tags={tools} options={toolOptions} onChange={setTools} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className={label}>Tags</span>
+            <TagEditor tags={tags} options={tagOptions} onChange={setTags} />
+          </div>
           <label className="flex flex-col gap-1">
             <span className={label}>Stage</span>
             <select value={f.stage} onChange={set("stage")} className={INPUT}>
@@ -797,10 +825,6 @@ function ContactCard({
               ))}
             </select>
           </label>
-          <div className="flex flex-col gap-1">
-            <span className={label}>Tags</span>
-            <TagEditor tags={tags} options={tagOptions} onChange={setTags} />
-          </div>
           <label className="flex flex-col gap-1">
             <span className={label}>Notes</span>
             <textarea value={f.notes} onChange={set("notes")} rows={3} className={INPUT} />
@@ -834,15 +858,6 @@ function ContactCard({
                   <button type="button" aria-label={`Remove ${s}`} onClick={() => setSources(sources.filter((x) => x !== s))} className="text-ink-faint hover:text-danger">
                     &times;
                   </button>
-                </span>
-              ))}
-              {(contact?.imports ?? []).map((s) => (
-                <span
-                  key={`import:${s}`}
-                  title="Imported (can't be changed)"
-                  className="inline-flex items-center gap-1 rounded-full border border-border-soft bg-surface px-2 py-px text-xs text-ink-faint"
-                >
-                  <span aria-hidden>&#128274;</span> Import: {s}
                 </span>
               ))}
             </div>
@@ -879,20 +894,25 @@ function ContactCard({
           </div>
 
           {contact && (
-            <p className="text-xs text-ink-faint">
-              Added on{" "}
-              {new Date(contact.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric" })}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-faint">
+              <span>
+                Added on{" "}
+                {new Date(contact.created_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric" })}
+              </span>
+              {(contact?.imports ?? []).map((s) => (
+                <span
+                  key={`import:${s}`}
+                  title="Imported (can't be changed)"
+                  className="inline-flex items-center gap-1 rounded-full border border-border-soft bg-surface px-2 py-px text-xs text-ink-faint"
+                >
+                  <span aria-hidden>&#128274;</span> Import: {s}
+                </span>
+              ))}
+            </div>
           )}
         </div>
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-semibold text-ink-soft">
-            Cancel
-          </button>
-          <button type="button" disabled={busy} onClick={save} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            {busy ? "Saving…" : contact ? "Save" : "Add contact"}
-          </button>
+        <div className="mt-5 flex items-center gap-2">
           {contact && (
             // Trash, then "Delete?" to confirm.
             <form
@@ -905,6 +925,12 @@ function ContactCard({
               <ConfirmDeleteButton title="Delete this contact" size="lg" />
             </form>
           )}
+          <button type="button" onClick={onClose} className="ml-auto rounded-lg px-4 py-2 text-sm font-semibold text-ink-soft">
+            Cancel
+          </button>
+          <button type="button" disabled={busy} onClick={save} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            {busy ? "Saving…" : contact ? "Save" : "Add contact"}
+          </button>
         </div>
       </div>
     </div>
