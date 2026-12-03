@@ -21,14 +21,13 @@ import {
   deletePillar,
   deleteSection,
   reorderSteps,
-  updateHourlyRate,
   movePillar,
   moveSectionOrder,
   restoreStep,
 } from "@/app/profile/setup-steps-actions";
 import type { Tables } from "@/lib/supabase/types";
 import { stepClientHref } from "@/lib/stepHref";
-import { getHourlyRate } from "@/lib/hourlyRate";
+import { ResourcesSection } from "./ResourcesSection";
 
 type SetupStep = Tables<"setup_steps">;
 type StepResource = Tables<"setup_step_resources">;
@@ -36,9 +35,9 @@ type StepResource = Tables<"setup_step_resources">;
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; tab?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, tab } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -70,8 +69,6 @@ export default async function TasksPage({
     resourcesByStep.set(r.step_id, list);
   }
 
-  const hourlyRate = await getHourlyRate();
-
   // The most recent lessons deleted and not restored since.
   const { data: deletions } = await supabase
     .from("setup_content_history")
@@ -92,7 +89,7 @@ export default async function TasksPage({
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-          Setup Tasks
+          Content
         </h1>
         <div className="flex flex-wrap items-center gap-2">
         <a
@@ -106,32 +103,6 @@ export default async function TasksPage({
           </svg>
           Download backup
         </a>
-        <form
-          action={updateHourlyRate}
-          className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2"
-        >
-          <label htmlFor="hourly_rate" className="text-xs font-medium text-ink-soft">
-            Done-for-you rate
-          </label>
-          <span className="text-sm text-ink">$</span>
-          <input
-            id="hourly_rate"
-            name="hourly_rate"
-            type="number"
-            min="1"
-            step="0.01"
-            required
-            defaultValue={hourlyRate}
-            className="w-20 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink outline-none focus:border-accent"
-          />
-          <span className="text-sm text-ink-soft">/hr</span>
-          <button
-            type="submit"
-            className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-white"
-          >
-            Save
-          </button>
-        </form>
         </div>
       </div>
 
@@ -140,33 +111,6 @@ export default async function TasksPage({
           {error}
         </div>
       )}
-
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-soft">
-          This is the checklist clients see in their portal. Edit it here
-          &mdash; changes show up immediately, no code or redeploy needed.
-        </p>
-        <div className="flex items-center gap-2">
-          {(
-            [
-              { value: "free", label: "View as Free" },
-              { value: "diy", label: "View as DIY" },
-              { value: "custom", label: "View as Setup" },
-            ] as const
-          ).map((opt) => (
-            <form key={opt.value} action={startSandbox}>
-              <input type="hidden" name="tier" value={opt.value} />
-              <button
-                type="submit"
-                className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink-soft"
-              >
-                {opt.label}
-              </button>
-            </form>
-          ))}
-        </div>
-      </div>
-
 
       {(() => {
         const path = "custom";
@@ -208,12 +152,37 @@ export default async function TasksPage({
 
         return (
           <section key={path} className="mt-6">
-            <h3 className="font-display text-base font-bold capitalize text-ink">
-              {path} path{" "}
+            <h2 className="font-display text-lg font-bold text-ink">
+              OTC Setups{" "}
               <span className="text-sm font-normal text-ink-faint">
                 ({pathSteps.length} steps)
               </span>
-            </h3>
+            </h2>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-ink-soft">
+                This is the checklist clients see in their portal. Edit it here
+                &mdash; changes show up immediately, no code or redeploy needed.
+              </p>
+              <div className="flex items-center gap-2">
+                {(
+                  [
+                    { value: "free", label: "View as Free" },
+                    { value: "diy", label: "View as DIY" },
+                    { value: "custom", label: "View as Setup" },
+                  ] as const
+                ).map((opt) => (
+                  <form key={opt.value} action={startSandbox}>
+                    <input type="hidden" name="tier" value={opt.value} />
+                    <button
+                      type="submit"
+                      className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink-soft"
+                    >
+                      {opt.label}
+                    </button>
+                  </form>
+                ))}
+              </div>
+            </div>
 
             <div className="mt-3 flex flex-col gap-3">
               {visiblePhases.map((phase, phasePosition) => {
@@ -468,6 +437,8 @@ export default async function TasksPage({
           </ul>
         )}
       </details>
+
+      <ResourcesSection tab={tab} />
     </main>
   );
 }

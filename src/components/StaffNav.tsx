@@ -13,8 +13,7 @@ const LINKS = [
 
 const DEV_LINKS = [
   { href: "/dashboard/contacts", label: "Contacts" },
-  { href: "/dashboard/tasks", label: "Tasks" },
-  { href: "/dashboard/resources", label: "Resources" },
+  { href: "/dashboard/tasks", label: "Content" },
 ];
 
 export function StaffNav({ isDev = false }: { isDev?: boolean }) {
