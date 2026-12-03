@@ -125,8 +125,16 @@ export function ContactsList({
         <input
           value={q}
           onChange={(e) => filter("q", e.target.value)}
+          // On a phone, move the search box to the top of the screen so the
+          // results show above the keyboard (after it has opened).
+          onFocus={(e) => {
+            const box = e.currentTarget;
+            if (window.matchMedia("(max-width: 767px)").matches) {
+              setTimeout(() => box.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
+            }
+          }}
           placeholder="Search name, email, company…"
-          className={`${INPUT} min-w-[14rem] flex-1`}
+          className={`${INPUT} min-w-[14rem] flex-1 scroll-mt-2`}
         />
         <select value={tag} onChange={(e) => filter("tag", e.target.value)} className={INPUT}>
           <option value="">All tags</option>
