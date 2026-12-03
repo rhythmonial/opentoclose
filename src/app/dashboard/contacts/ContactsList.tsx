@@ -498,7 +498,7 @@ function TagEditor({
   onChange: (tags: string[]) => void;
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState(!compact);
+  const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const typed = tagSlug(q);
   const needle = q.trim().toLowerCase();
@@ -508,6 +508,10 @@ function TagEditor({
     if (tag && !tags.includes(tag)) onChange([...tags, tag]);
     setQ("");
     if (compact) setOpen(false);
+  };
+  const close = () => {
+    setQ("");
+    setOpen(false);
   };
   const chip = compact ? "py-px text-xs" : "py-0.5 text-sm";
 
@@ -526,23 +530,22 @@ function TagEditor({
           type="button"
           aria-label="Add a tag"
           onClick={() => setOpen(true)}
-          className="rounded-full border border-dashed border-border px-2 py-px text-xs text-ink-faint hover:border-accent hover:text-accent"
+          className={`rounded-full border border-dashed border-border text-ink-faint hover:border-accent hover:text-accent ${
+            compact ? "px-2 py-px text-xs" : "px-2.5 py-0.5 text-sm"
+          }`}
         >
-          +
+          {compact ? "+" : "+ Add tag"}
         </button>
       ) : (
         <div
           className={`relative ${compact ? "" : "w-full"}`}
           onBlur={(e) => {
-            if (compact && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
-              setQ("");
-              setOpen(false);
-            }
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
           }}
         >
           <div className="flex items-center gap-1">
             <input
-              autoFocus={compact}
+              autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
@@ -551,10 +554,7 @@ function TagEditor({
                   if (typed) add(options.includes(typed) ? typed : q);
                   else if (matches[0]) add(matches[0]);
                 }
-                if (e.key === "Escape" && compact) {
-                  setQ("");
-                  setOpen(false);
-                }
+                if (e.key === "Escape") close();
               }}
               placeholder={compact ? "Search or add a tag" : "Search tags or type a new one"}
               aria-label="Search or add a tag"
