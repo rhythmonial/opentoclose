@@ -134,9 +134,24 @@ function intakeFormItems(side: string): ChecklistItem[] {
       "Group your triggers by their condition instead of their type, so you can find them quicker when troubleshooting.",
     ],
     [
+      "no_field_triggers",
+      "No field triggers",
+      "Trigger in fields and field sections based on conditions, so only the fields each transaction needs show in it.",
+    ],
+    [
+      "templates_deleted",
+      "Template(s) deleted",
+      "Expand your triggers and scan them for red text that says \"Please note this template has been deleted and is no longer installable.\" Replace or remove those templates in the triggers.",
+    ],
+    [
       "task_doc_separate",
       "Task & doc templates separated",
       "Put task and document template triggers for the same condition into one trigger. Separate triggers slow processing, since the system has to read the same condition more than once.",
+    ],
+    [
+      "no_conditional_templates",
+      "No conditional task and/or docs",
+      "Break your task and document templates into smaller templates, so separate triggers only bring in certain tasks and documents when they're needed.",
     ],
     [
       "template_order",
@@ -716,6 +731,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             report:
               "Clean up your date templates. Only one date template can be applied to a transaction at a time, so you shouldn't need many. The only time you'd use more than a Pending or Listing template is for construction, land or compliance-only deals, where fewer or different dates need to calculate automatically.",
           },
+          {
+            key: "date_days_fields_missing",
+            type: "check",
+            label: "Days fields missing",
+            report:
+              "We found one or more Due Days fields that don't have a date template calculation. Search for \"days\" in the Field Editor (Ctrl + F) and set up the calculations in the date templates that need them.",
+          },
           { key: "date_other", type: "textarea", label: "Other date template suggestions" },
         ],
       },
@@ -1159,6 +1181,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   doc_needs_cleaning: "Break up your document templates by category",
   doc_missing_file_roles: "Add file roles to your document templates",
   doc_no_excluded: "Mark your internal documents as excluded",
+  date_days_fields_missing: "Add calculations for your Due Days fields",
   date_multiple: "Clean up your date templates",
   field_templates_used: "Replace field templates with intake form triggers",
   intake_one_bs_form: "Split your buyer and seller intake forms",
@@ -1217,6 +1240,9 @@ const INTAKE_LABELS: Record<string, string> = {
   scattered_executions: "Reorder your trigger executions",
   by_trigger_type: "Group your triggers by condition",
   task_doc_separate: "Combine your task and document template triggers",
+  templates_deleted: "Replace deleted templates in your triggers",
+  no_conditional_templates: "Break up your task and document templates",
+  no_field_triggers: "Add field triggers",
   template_order: "Order your document template triggers in reverse",
   no_internal_instructions: "Add internal instructions",
   holiday_settings_na: "Set your date and skip holiday defaults",
