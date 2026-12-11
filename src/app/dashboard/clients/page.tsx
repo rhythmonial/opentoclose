@@ -418,7 +418,13 @@ export default async function ClientsPage() {
                 ? "Founding application"
                 : lead.source === "signup"
                   ? "Free signup"
-                  : "Manual"}
+                  : lead.source === "audit"
+                    ? "Audit request"
+                    : lead.source === "alumni"
+                      ? "Alumni early access"
+                      : lead.source === "consultant"
+                        ? "Consultant early access"
+                        : "Manual"}
           </div>
           {/* A founding application's setup initiation answers. */}
           {lead.details && typeof lead.details === "object" && !Array.isArray(lead.details) && (
