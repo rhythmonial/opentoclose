@@ -510,7 +510,9 @@ function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
         w.y -= 21;
       }
       // The account health numbers: tiles, three to a row.
-      if (step.key === "health") {
+      // The health numbers as tiles (the not-account-owner note is drawn
+      // like any other item).
+      if (step.key === "health" && outs.every((o) => o.kind === "line")) {
         const tiles = outs.filter((o) => o.kind === "line");
         const gap = 10;
         const tileW = (W - 2 * M - 2 * gap) / 3;

@@ -385,7 +385,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           {
             key: "file_sorting_alphabetical",
             type: "check",
-            label: "File sorting is alphabetical (not user order)",
+            label: "File sorting is alphabetical",
             report: "Change file sorting from alphabetical to user sorted.",
           },
         ],
@@ -421,6 +421,17 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     key: "health",
     title: "Run Account Health Analysis",
     sections: [
+      {
+        items: [
+          {
+            key: "not_account_owner",
+            type: "check",
+            label: "Not account owner",
+            report:
+              "This analysis couldn't be run because we weren't given access to the Account Owner's profile. Have the account owner log in to their account to run this report.",
+          },
+        ],
+      },
       {
         items: [
           { key: "health_score", type: "number", label: "Health score", percent: true },
@@ -568,6 +579,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             label: "Yes/No fields instead of status",
             report:
               "Choice fields for Yes/No answers can become status fields, to save space and keep progress in one field. For example, an Appraisal Yes/No field can become Appraisal with Need (for yes) and N/A (for no), then take your other appraisal Yes/No fields as options, like Requested, Ordered, Scheduled, Complete, Appraised and Under Value. Review your Yes/No fields to see where merging them makes sense.",
+          },
+          {
+            key: "yes_no_and_status",
+            type: "check",
+            label: "Y/N and status fields",
+            report:
+              "Merge your Yes/No fields into their matching status fields by adding the Yes and No answers as status options. For example, Well Inspection's Yes/No question can merge into Well Inspection Status by adding \"Needs Inspection\" as the Yes option and \"Not Applicable\" as the No option. This makes room in your Workflow Fields and Intake Form, and keeps everything about that inspection in one place.",
           },
         ],
       },
@@ -1076,6 +1094,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   file_sorting_alphabetical: "Change how your files are sorted",
   file_role_recommendations: "Update your file roles",
   intake_validation_disabled: "Enable intake form stage validation",
+  not_account_owner: "Have the account owner run the health analysis",
   health_score: "Your health score",
   health_status: "Your health status",
   open_properties: "Open properties",
@@ -1100,6 +1119,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   text_areas_not_bottom: "Move text areas to the bottom of their sections",
   contact_detail_fields: "Replace contact detail fields with internal instructions",
   yes_no_not_status: "Turn Yes/No fields into status fields",
+  yes_no_and_status: "Merge Yes/No fields into their status fields",
   task_needs_cleaning: "Break up your task templates by category",
   task_missing_triggers: "Add task triggers",
   task_missing_due_dates: "Add due dates to your tasks",
