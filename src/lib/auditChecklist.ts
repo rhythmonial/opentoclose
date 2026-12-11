@@ -596,14 +596,6 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     title: "Templates",
     sections: [
       {
-        title: "Email Templates",
-        items: [
-          ...templateBasics("email", "email", "email templates that have the correct To, CC and BCC contact roles"),
-          mergeCleanup("email", "email"),
-          { key: "email_other", type: "textarea", label: "Other email template suggestions" },
-        ],
-      },
-      {
         title: "Task Templates",
         items: [
           ...templateBasics("task", "task", "task templates that have the correct email templates"),
@@ -644,6 +636,14 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             detail: { type: "text", label: "Task template and task name(s) where a child task would help" },
           },
           { key: "task_other", type: "textarea", label: "Other task template suggestions" },
+        ],
+      },
+      {
+        title: "Email Templates",
+        items: [
+          ...templateBasics("email", "email", "email templates that have the correct To, CC and BCC contact roles"),
+          mergeCleanup("email", "email"),
+          { key: "email_other", type: "textarea", label: "Other email template suggestions" },
         ],
       },
       {
@@ -713,6 +713,18 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         ],
       },
       {
+        title: "Text Templates",
+        items: [
+          ...templateBasics("text", "text", "text templates that go to the correct contact roles"),
+          mergeCleanup("text", "text"),
+          { key: "text_other", type: "textarea", label: "Other text template suggestions" },
+        ],
+      },
+      {
+        title: "Message Templates",
+        items: [],
+      },
+      {
         title: "Field Templates",
         items: [
           {
@@ -726,12 +738,8 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         ],
       },
       {
-        title: "Text Templates",
-        items: [
-          ...templateBasics("text", "text", "text templates that go to the correct contact roles"),
-          mergeCleanup("text", "text"),
-          { key: "text_other", type: "textarea", label: "Other text template suggestions" },
-        ],
+        title: "Trigger Templates",
+        items: [],
       },
     ],
   },
