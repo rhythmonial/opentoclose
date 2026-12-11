@@ -899,9 +899,9 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           {
             key: "view_tasks_no_critical",
             type: "check",
-            label: "No Critical snapshot",
+            label: "No Milestone snapshot",
             report:
-              'Add a snapshot called "Critical Tasks" to see all of the tasks marked critical in one place, to complete first thing in the morning.',
+              'Add a snapshot called "Milestone Tasks" that filters for your milestone tasks, so you can see the critical tasks to complete first thing in the morning in one place.',
           },
           {
             key: "view_tasks",
@@ -1196,7 +1196,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   view_tasks_no_snapshots: "Add a Tasks Due snapshot",
   view_tasks_no_pending: "Add a Pending Tasks snapshot",
   view_tasks_no_listings: "Add a Listing Tasks snapshot",
-  view_tasks_no_critical: "Add a Critical Tasks snapshot",
+  view_tasks_no_critical: "Add a Milestone Tasks snapshot",
   view_triggers_no_snapshots: "Add a Triggers Due snapshot",
   view_triggers_no_errors: "Add a Triggers with Error(s) snapshot",
   view_submissions_no_snapshots: "Add an Intake Submissions snapshot",
