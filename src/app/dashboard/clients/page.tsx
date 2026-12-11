@@ -426,6 +426,8 @@ export default async function ClientsPage() {
                         ? "Consultant early access"
                         : "Manual"}
           </div>
+          {/* What they filled out (plan, setups a month, audit, their note). */}
+          {lead.notes && <div className="mt-1 whitespace-pre-line text-xs text-ink-faint">{lead.notes}</div>}
           {/* A founding application's setup initiation answers. */}
           {lead.details && typeof lead.details === "object" && !Array.isArray(lead.details) && (
             <div className="mt-1 flex flex-col text-xs text-ink-faint">
