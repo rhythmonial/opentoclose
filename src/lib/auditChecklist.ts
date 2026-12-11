@@ -623,9 +623,16 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           {
             key: "task_no_critical",
             type: "check",
-            label: "No critical tasks",
+            label: "No milestone tasks",
             report:
-              "Mark the tasks you should complete first thing in the morning on the days they're due as critical, so important deadline emails, reminders and other information go out before less critical tasks and emails.",
+              "This feature is great for filtering tasks from the transaction or task pipeline. While Open to Close built it to track your milestones, it's best used for critical tasks: the ones you should complete first thing in the morning, so important deadlines, reminders and tasks aren't accidentally pushed to the end of the day. The goal is to batch these tasks with a \"Critical Tasks\" snapshot in your Task Pipeline, so you aren't distracted by non-critical tasks that can wait until the afternoon.",
+          },
+          {
+            key: "task_milestone_overuse",
+            type: "check",
+            label: "Overuse of milestone tasks",
+            report:
+              "You may be overusing your milestone tasks. This feature is great for filtering tasks from the transaction or task pipeline. While Open to Close built it to track your milestones, it's best used for critical tasks: the ones you should complete first thing in the morning, so important deadlines, reminders and tasks aren't accidentally pushed to the end of the day. The goal is to batch these tasks with a \"Critical Tasks\" snapshot in your Task Pipeline, so you aren't distracted by non-critical tasks that can wait until the afternoon.",
           },
           {
             key: "task_no_child",
@@ -633,7 +640,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             label: "No child tasks",
             report:
               "Read through your tasks and due dates to see where a process would work better as a parent and child task instead of a due date.\n\nFor example: {{detail}}",
-            detail: { type: "text", label: "Task template and task name(s) where a child task would help" },
+            detail: { type: "textarea", label: "Task template and task name(s) where a child task would help" },
           },
           { key: "task_other", type: "textarea", label: "Other task template suggestions" },
         ],
@@ -1146,7 +1153,8 @@ const REPORT_LABELS: Record<string, string | null> = {
   task_needs_cleaning: "Break up your task templates by category",
   task_missing_triggers: "Add task triggers",
   task_missing_due_dates: "Add due dates to your tasks",
-  task_no_critical: "Mark your critical tasks",
+  task_no_critical: "Use milestone tasks for your critical tasks",
+  task_milestone_overuse: "Save milestone tasks for your critical tasks",
   task_no_child: "Use parent and child tasks",
   doc_needs_cleaning: "Break up your document templates by category",
   doc_missing_file_roles: "Add file roles to your document templates",
