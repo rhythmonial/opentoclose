@@ -1023,7 +1023,7 @@ const PREFIX_FORMATS = {
   // Text before a ")" with no "(" ("B/S) Name", "SPANISH B INTRO) Name").
   close: { re: /^([^()[\]]{1,24}?)\s*\)\s*\S/, show: (t: string) => `${t}) Name` },
   dash: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*[-–—]\s*\S/, show: (t: string) => `${t} - Name` },
-  colon: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*:\s*\S/, show: (t: string) => `${t}: Name` },
+  colon: { re: /^([A-Za-z][A-Za-z/&+]*(?:\s+[A-Za-z][A-Za-z/&+]*){0,3})\s*:\s*\S/, show: (t: string) => `${t}: Name` },
   pipe: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*\|\s*\S/, show: (t: string) => `${t} | Name` },
   bare: { re: /^([A-Z]{1,2}|[A-Z]\/[A-Z])\s+\S/, show: (t: string) => `${t} Name` },
 } as const;
@@ -1042,7 +1042,13 @@ function titlePrefix(name: string): { format: PrefixFormat; token: string } | nu
     const bracketed =
       ((format === "paren" || format === "bracket") && token.split(/\s+/).length <= 3) ||
       (format === "close" && token.split(/\s+/).length <= 4);
-    if (bracketed || looksLikePrefix(token)) return { format, token };
+    // Before a ":", a few short codes or capitalized words ("SPANISH B/S:"),
+    // but not the start of a title ("Request for Update:").
+    const codes =
+      format === "colon" &&
+      token.length <= 24 &&
+      token.split(/\s+/).every((w) => looksLikePrefix(w) || /^[A-Z][A-Z/&+]*$/.test(w));
+    if (bracketed || codes || looksLikePrefix(token)) return { format, token };
   }
   return null;
 }
