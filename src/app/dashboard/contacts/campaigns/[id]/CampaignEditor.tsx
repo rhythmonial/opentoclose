@@ -9,6 +9,7 @@ import { CAMPAIGN_FROM_EMAIL, CAMPAIGN_FROM_NAME, MERGE_FIELDS, renderCampaign, 
 import {
   cancelCampaign,
   countRecipients,
+  type Audience,
   deleteCampaign,
   duplicateCampaign,
   saveCampaign,
@@ -50,7 +51,9 @@ export function CampaignEditor({
     stages: campaign.stages,
   });
   const [saveState, setSaveState] = useState<"saved" | "changed" | "saving" | "error">("saved");
-  const [count, setCount] = useState<number | null>(null);
+  const [audience, setAudience] = useState<Audience | null>(null);
+  const count = audience?.total ?? null;
+  const chosen = d.stages.length > 0 || d.tags.length > 0;
   const [testTo, setTestTo] = useState(CAMPAIGN_FROM_EMAIL);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [progress, setProgress] = useState<{ total: number; left: number } | null>(null);
@@ -80,7 +83,7 @@ export function CampaignEditor({
     let live = true;
     const t = window.setTimeout(async () => {
       const n = await countRecipients(d.tags, d.exclude_tags, d.stages);
-      if (live) setCount(n);
+      if (live) setAudience(n);
     }, 300);
     return () => {
       live = false;
@@ -135,7 +138,11 @@ export function CampaignEditor({
     setNote(null);
     if (!resume) {
       if (!d.subject.trim() || !d.body.trim()) return setNote({ text: "Add a subject and a message first.", bad: true });
-      if (!window.confirm(`Send "${d.subject}" to ${count?.toLocaleString() ?? "everyone who matches"} people now? This can't be undone.`)) return;
+      if (!chosen || !audience?.total) return setNote({ text: "Pick at least one stage or tag for who gets this.", bad: true });
+      const breakdown = CONTACT_STAGES.filter((st) => audience.byStage[st.key])
+        .map((st) => `  ${audience.byStage[st.key].toLocaleString()} ${audience.byStage[st.key] === 1 ? st.label : st.plural}`)
+        .join("\n");
+      if (!window.confirm(`Send "${d.subject}" to ${audience.total.toLocaleString()} people now?\n\n${breakdown}\n\nThis can't be undone.`)) return;
       setBusy(true);
       if (!(await flush())) {
         setBusy(false);
@@ -303,7 +310,7 @@ export function CampaignEditor({
 
           {/* Who it goes to. */}
           <div className="flex flex-col gap-2 border-t border-border-soft pt-4">
-            <span className={LABEL}>Send to these stages (none picked = every stage but Archived)</span>
+            <span className={LABEL}>Send to these stages (pick at least one stage or tag)</span>
             <TagChips
               options={CONTACT_STAGES.map((st) => [st.plural, stageCounts[st.key] ?? 0] as [string, number])}
               chosen={CONTACT_STAGES.filter((st) => d.stages.includes(st.key)).map((st) => st.plural)}
@@ -314,14 +321,31 @@ export function CampaignEditor({
               }}
               tone="accent"
             />
-            <span className={`${LABEL} mt-2`}>…with any of these tags, sources or imports (none picked = everyone)</span>
+            <span className={`${LABEL} mt-2`}>…with any of these tags, sources or imports (none picked = everyone in the stages above)</span>
             <TagChips options={tagOptions} chosen={d.tags} disabled={!editable} onToggle={(t) => toggleTag("tags", t)} tone="accent" />
             <span className={`${LABEL} mt-2`}>Leave out contacts tagged</span>
             <TagChips options={tagOptions} chosen={d.exclude_tags} disabled={!editable} onToggle={(t) => toggleTag("exclude_tags", t)} tone="danger" />
             {editable && (
               <p className="text-sm text-ink">
-                Goes to <span className="font-semibold">{count === null ? "…" : count.toLocaleString()}</span> subscribed contact
-                {count === 1 ? "" : "s"}. Unsubscribed and bounced contacts are always left out.
+                {!chosen ? (
+                  <span className="font-semibold text-danger">Pick at least one stage or tag. Nothing is sent until you do.</span>
+                ) : (
+                  <>
+                    Goes to <span className="font-semibold">{count === null ? "…" : count.toLocaleString()}</span> subscribed contact
+                    {count === 1 ? "" : "s"}
+                    {audience && audience.total > 0 && (
+                      <span className="text-ink-soft">
+                        {" "}
+                        (
+                        {CONTACT_STAGES.filter((st) => audience.byStage[st.key])
+                          .map((st) => `${audience.byStage[st.key].toLocaleString()} ${audience.byStage[st.key] === 1 ? st.label : st.plural}`)
+                          .join(", ")}
+                        )
+                      </span>
+                    )}
+                    . Unsubscribed and bounced contacts are always left out.
+                  </>
+                )}
               </p>
             )}
           </div>
@@ -373,7 +397,7 @@ export function CampaignEditor({
             </button>
             <button
               type="button"
-              disabled={busy || !canSend || !count}
+              disabled={busy || !canSend || !chosen || !count}
               onClick={() => sendAll(false)}
               className="ml-auto rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-40"
             >

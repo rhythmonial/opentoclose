@@ -10,7 +10,11 @@ import { isStage } from "@/lib/contactStages";
 type Result = { ok: boolean; error?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
 const BATCH = 50;
-const AT_ONCE = 8;
+// Sent a few at a time with a pause between, under Amazon's per-second
+// sending limit.
+const AT_ONCE = 5;
+const PAUSE_MS = 1100;
+const throttled = (error: string) => /rate exceeded|throttl|too many requests/i.test(error);
 
 async function staff() {
   const supabase = await createClient();
@@ -82,7 +86,9 @@ export async function saveCampaign(id: string, d: CampaignDraft): Promise<Result
 // Everyone who'd get it: subscribed, not bounced or marked as spam, in any
 // of the stages (every stage but Archived if none picked) and with any of
 // the tags, sources ("source:SmartSuite") or imports ("import:gmail-112026")
-// (everyone if none picked), and none of the excluded ones.
+// (any stage but Archived if only tags are picked), and none of the excluded
+// ones. Nothing picked at all means no one: a campaign never goes to
+// everyone by default.
 const list = (v: string[]) => `{${v.map((t) => `"${t.replace(/["\\{}]/g, "")}"`).join(",")}}`;
 function split(chosen: string[]) {
   const out = { tags: [] as string[], sources: [] as string[], imports: [] as string[] };
@@ -94,17 +100,21 @@ function split(chosen: string[]) {
   return out;
 }
 
+export type Audience = { total: number; byStage: Record<string, number> };
+const audienceChosen = (tags: string[], stages: string[]) => tags.length > 0 || stages.filter(isStage).length > 0;
+
 async function recipients(supabase: Db, tags: string[], exclude: string[], stages: string[] = []) {
+  if (!audienceChosen(tags, stages)) return [];
   const want = split(tags);
   const skip = split(exclude);
   const any = (["tags", "sources", "imports"] as const)
     .filter((k) => want[k].length)
     .map((k) => `${k}.ov.${list(want[k])}`);
-  const out: { id: string; email: string }[] = [];
+  const out: { id: string; email: string; stage: string }[] = [];
   for (let from = 0; ; from += 1000) {
     let q = supabase
       .from("email_contacts")
-      .select("id, email")
+      .select("id, email, stage")
       .is("unsubscribed_at", null)
       .is("bounced_at", null)
       .is("complained_at", null);
@@ -120,8 +130,12 @@ async function recipients(supabase: Db, tags: string[], exclude: string[], stage
   return out;
 }
 
-export async function countRecipients(tags: string[], exclude: string[], stages: string[] = []): Promise<number> {
-  return (await recipients(await staff(), tags, exclude, stages)).length;
+// How many it would go to, and how many in each stage.
+export async function countRecipients(tags: string[], exclude: string[], stages: string[] = []): Promise<Audience> {
+  const list = await recipients(await staff(), tags, exclude, stages);
+  const byStage: Record<string, number> = {};
+  for (const r of list) byStage[r.stage] = (byStage[r.stage] ?? 0) + 1;
+  return { total: list.length, byStage };
 }
 
 async function sendOne(
@@ -173,6 +187,7 @@ export async function startCampaign(id: string): Promise<Result & { total?: numb
   if (!c) return { ok: false, error: "Unknown campaign." };
   if (c.status !== "draft" && c.status !== "scheduled") return { ok: false, error: "This campaign has already been sent." };
   if (!c.subject.trim() || !c.body.trim()) return { ok: false, error: "Add a subject and a message first." };
+  if (!audienceChosen(c.tags, c.stages)) return { ok: false, error: "Pick at least one stage or tag for who gets this." };
   const list = await recipients(supabase, c.tags, c.exclude_tags, c.stages);
   if (list.length === 0) return { ok: false, error: "No one matches these stages and tags." };
   for (let i = 0; i < list.length; i += 500) {
@@ -206,6 +221,7 @@ export async function sendBatch(id: string): Promise<Result & { left?: number; s
   let failed = 0;
   const rows = queued ?? [];
   for (let i = 0; i < rows.length; i += AT_ONCE) {
+    if (i > 0) await new Promise((r) => setTimeout(r, PAUSE_MS));
     await Promise.all(
       rows.slice(i, i + AT_ONCE).map(async (row) => {
         const contact = row.email_contacts;
@@ -221,10 +237,11 @@ export async function sendBatch(id: string): Promise<Result & { left?: number; s
             .from("email_sends")
             .update({ status: "sent", message_id: res.messageId, sent_at: new Date().toISOString() })
             .eq("id", row.id);
-        } else {
+        } else if (!throttled(res.error)) {
           failed++;
           await supabase.from("email_sends").update({ status: "failed", error: res.error }).eq("id", row.id);
         }
+        // Amazon said slow down: it stays queued for the next batch.
       }),
     );
   }
