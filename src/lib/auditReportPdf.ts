@@ -488,8 +488,22 @@ function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
       .filter(({ outs }) => outs.some((o) => o.kind !== "checklist" || o.options.some((x) => x.on)));
     if (sections.length === 0) return;
     heading(step.title);
+    let group: string | undefined;
     for (const { sec, outs } of sections) {
-      if (sec.title) {
+      // A group (Organization Settings) gets the section heading once; its
+      // subsections get smaller titles.
+      if (sec.group && sec.group !== group) {
+        w.ensure(50);
+        w.y -= 4;
+        w.page.drawText(plain(sec.group).toUpperCase(), { x: M, y: w.y - 12, size: 12, font: w.bold, color: SOFT });
+        w.y -= 21;
+      }
+      group = sec.group;
+      if (sec.title && sec.group) {
+        w.ensure(28);
+        w.page.drawText(plain(sec.title), { x: M, y: w.y - 10, size: 10.5, font: w.bold, color: SOFT });
+        w.y -= 17;
+      } else if (sec.title) {
         w.ensure(34);
         w.y -= 4;
         w.page.drawText(plain(sec.title).toUpperCase(), { x: M, y: w.y - 12, size: 12, font: w.bold, color: SOFT });

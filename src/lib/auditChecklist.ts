@@ -31,7 +31,9 @@ export type ChecklistItem =
   // template has a prefix.
   | { key: string; type: "prefixes"; label: string; report: string; reportNone: string };
 
-export type ChecklistSection = { title?: string; items: ChecklistItem[] };
+// `group` puts sections under one heading as subsections (Organization
+// Settings > Contact Roles, Documents, File Roles).
+export type ChecklistSection = { title?: string; group?: string; items: ChecklistItem[] };
 export type ChecklistStep = { key: string; title: string; sections: ChecklistSection[] };
 
 const MERGE_FORMATS = [
@@ -239,6 +241,20 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
               "Create a Listing team for easy filtering in your views. You'll be able to keep all of your listings under one team and your transactions under another.",
           },
           {
+            key: "two_tc_teams",
+            type: "check",
+            label: "Only 2 TC teams (many users)",
+            report:
+              "On the Listing and Transaction teams, it looks like each user is assigned to every listing and transaction that comes in. I did notice that most transactions are assigned to a few users on your team, though, and I'd like to hear more about how you split team member transactions and responsibilities. If a transaction is assigned to one Lead TC, do the other Lead TCs have tasks they're responsible for? If not, it's best to only assign users to the listing and transaction teams they're actually working in. This gives each user a clean view of only the properties they're part of. Ideally, each Lead TC has their own team, and anyone responsible for tasks under that TC is assigned only that team. Open to Close makes it easy to reorganize users and roles for vacations, sick days and so on, and with the size and structure of your team, this feature could be put to good use.",
+          },
+          {
+            key: "no_user_roles",
+            type: "check",
+            label: "No user roles (many users)",
+            report:
+              "If each team member handles their own set of tasks, consider assigning a User Role to each user, then going through your task templates to assign a User Role to each one. This comes in handy when creating custom views for each team member, so they only see the tasks assigned to them. Some teams color-code tasks to split roles and responsibilities. If your team has gone this route, I'd recommend assigning User Roles instead.",
+          },
+          {
             key: "teams_improvements",
             type: "check",
             label: "Teams can use improvements",
@@ -260,6 +276,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             type: "checklist",
             label: "Current integrations",
             options: ["Google", "Microsoft", "Dotloop", "Stripe", "Follow Up Boss", "SkySlope", "Brokermint", "DocuSign"],
+          },
+          {
+            key: "no_doc_management",
+            type: "check",
+            label: "No doc management",
+            report:
+              "Connect Dotloop, SkySlope, Brokermint or DocuSign (whichever your team uses) to avoid downloading and uploading documents or switching sites to manage them. Each integration is different, so it's best to understand its capabilities and benefits before investing time in setting it up.",
           },
         ],
       },
@@ -283,9 +306,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             key: "email_signature_inaccurate",
             type: "check",
             label: "Email signature default is inaccurate",
-            report:
-              "Create a new email signature with {{detail}}'s body, and rename the current one to \"Default Email Signature\".",
-            detail: { type: "text", label: "Defaulted email signature name" },
+            report: "Your email signature default may be inaccurate: one or more signatures have not been assigned to a user.",
           },
           {
             key: "phone_numbers_active",
@@ -300,6 +321,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Application Settings",
         items: [
           {
+            key: "no_notification_summary",
+            type: "check",
+            label: "No notification/summary",
+            report:
+              "Review and confirm these are the notification settings you'd like as your defaults. If you're not receiving a notification when a user sends a message, I'd recommend receiving a daily summary, or vice versa.",
+          },
+          {
             key: "health_bar_hidden",
             type: "check",
             label: "Property table's health bar is hidden",
@@ -310,6 +338,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
       },
       {
         title: "Contact Roles",
+        group: "Organization Settings",
         items: [
           {
             key: "contact_roles_unorganized",
@@ -317,6 +346,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             label: "Contact roles are unorganized",
             report:
               "Organize your contact roles with the primary parties to the transaction first, then the remaining contacts in alphabetical order.",
+          },
+          {
+            key: "missing_cc_roles",
+            type: "check",
+            label: "Missing CC on roles",
+            report:
+              "Review your contact roles and add a \"CC on (Contact Role)\" role for any contact who may have someone outside the contract or transaction that needs to be copied on all transaction emails. For example, CC on Buyer may be a son, a partner who isn't on the contract, or a POA. A title officer or lender may also have an assistant who should be copied. Once these are set up, add the roles in bulk to your email templates in the Template Editor.",
           },
           {
             key: "contact_role_recommendations",
@@ -329,6 +365,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
       },
       {
         title: "Documents",
+        group: "Organization Settings",
         items: [
           {
             key: "documents_trigger_file_role",
@@ -355,6 +392,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
       },
       {
         title: "File Roles",
+        group: "Organization Settings",
         items: [
           {
             key: "file_role_recommendations",
@@ -1019,11 +1057,16 @@ const REPORT_LABELS: Record<string, string | null> = {
   team_members: "# of team members",
   team_count: "# of teams",
   one_tc_team: "Separate your TC and listing teams",
+  two_tc_teams: "Assign users only to the teams they work in",
+  no_user_roles: "Assign user roles",
+  no_doc_management: "Connect your document management",
+  no_notification_summary: "Review your notification and summary settings",
+  missing_cc_roles: "Add CC contact roles",
   teams_improvements: "Improve your teams",
   integrations: "Your current integrations",
   timezone: "Your time zone",
   email_address: "Your email provider",
-  email_signature_inaccurate: "Update your default email signature",
+  email_signature_inaccurate: "Check your email signature defaults",
   phone_numbers_active: "Use your Twilio number for outgoing texts only",
   health_bar_hidden: "Show the health bar on your property table",
   contact_roles_unorganized: "Organize your contact roles",

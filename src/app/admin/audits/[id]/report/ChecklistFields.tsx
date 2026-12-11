@@ -33,12 +33,21 @@ export function ChecklistFields({
           </h2>
           <div className="flex flex-col gap-5 p-5">
             {step.sections.map((sec, j) => (
-              <div key={sec.title ?? j} className="flex flex-col gap-3">
-                {sec.title && (
-                  <h3 className="border-b border-border-soft pb-1 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
-                    {sec.title}
+              <div key={sec.title ?? j} className={`flex flex-col gap-3 ${sec.group ? "sm:pl-4" : ""}`}>
+                {/* A group's heading, above its first subsection. */}
+                {sec.group && step.sections[j - 1]?.group !== sec.group && (
+                  <h3 className="-mb-1 border-b border-border-soft pb-1 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint sm:-ml-4">
+                    {sec.group}
                   </h3>
                 )}
+                {sec.title &&
+                  (sec.group ? (
+                    <h4 className="text-xs font-semibold text-ink-soft">{sec.title}</h4>
+                  ) : (
+                    <h3 className="border-b border-border-soft pb-1 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
+                      {sec.title}
+                    </h3>
+                  ))}
                 <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   {sec.items.map((item) => (
                     <Item key={item.key} item={item} values={values} onChange={onChange} />
