@@ -6,6 +6,7 @@ import type { Tables } from "@/lib/supabase/types";
 import { setUrlParam } from "@/lib/urlState";
 import { CONTACT_STAGES, STAGE_STYLE, type ContactStage } from "@/lib/contactStages";
 import { connectionsFor, type ContactLink } from "@/lib/contactConnections";
+import { ACTIVITY_FILTERS, DELIVERY, DELIVERY_FILTERS, activityOf, deliveryOf, type CampaignInfo, type ContactSend, type Delivery } from "@/lib/contactDelivery";
 import {
   addContactEmail,
   createTeammate,
@@ -65,11 +66,24 @@ function counted(contacts: Contact[], pick: (c: Contact) => string[]) {
 export function ContactsList({
   contacts,
   links,
+  campaigns,
+  sends,
   initial,
 }: {
   contacts: Contact[];
   links: ContactLink[];
-  initial: { q: string; tag: string; status: string; stage: string; source: string };
+  campaigns: CampaignInfo[];
+  sends: ContactSend[];
+  initial: {
+    q: string;
+    tag: string;
+    status: string;
+    stage: string;
+    source: string;
+    campaign: string;
+    delivery: string;
+    activity: string;
+  };
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initial.q);
@@ -77,6 +91,27 @@ export function ContactsList({
   const [status, setStatus] = useState(initial.status);
   const [stage, setStage] = useState(initial.stage);
   const [source, setSource] = useState(initial.source);
+  const [campaign, setCampaign] = useState(initial.campaign);
+  const [delivery, setDelivery] = useState(initial.delivery);
+  const [activity, setActivity] = useState(initial.activity);
+  // Each contact's sends, latest campaign first; the one shown is the
+  // picked campaign's, or their latest.
+  const sendsByContact = useMemo(() => {
+    const order = new Map(campaigns.map((c, i) => [c.id, i]));
+    const map = new Map<string, ContactSend[]>();
+    for (const s of sends) {
+      if (!s.contact_id || !order.has(s.campaign_id)) continue;
+      const list = map.get(s.contact_id) ?? [];
+      list.push(s);
+      map.set(s.contact_id, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => (order.get(a.campaign_id) ?? 0) - (order.get(b.campaign_id) ?? 0));
+    return map;
+  }, [sends, campaigns]);
+  const shownSend = (c: Contact) => {
+    const list = sendsByContact.get(c.id) ?? [];
+    return campaign ? list.find((s) => s.campaign_id === campaign) : list[0];
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
@@ -144,12 +179,16 @@ export function ContactsList({
         (!source || c.sources.includes(source) || c.imports.includes(source)) &&
         (!status || contactStatus(c) === status) &&
         (!stage || c.stage === stage) &&
+        (!campaign || (sendsByContact.get(c.id) ?? []).some((s) => s.campaign_id === campaign)) &&
+        (!delivery || deliveryOf(c, shownSend(c)) === delivery) &&
+        (!activity || activityOf(shownSend(c)) === activity) &&
         (!needle ||
           [c.email, ...c.emails, c.first_name, c.last_name, contactName(c), c.company, c.phone, ...c.tags, c.states.join(", "), c.tools.join(", ")].some((v) =>
             v?.toLowerCase().includes(needle),
           )),
     );
-  }, [rows, q, tag, source, status, stage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, tag, source, status, stage, campaign, delivery, activity, sendsByContact]);
   // Always A to Z by name (the email when there's no name).
   const sorted = useMemo(
     () => [...filtered].sort((a, b) => (contactName(a) || a.email).localeCompare(contactName(b) || b.email, "en", { sensitivity: "base" })),
@@ -197,7 +236,10 @@ export function ContactsList({
     } else router.refresh();
   }
 
-  const filter = (key: "q" | "tag" | "status" | "stage" | "source", value: string) => {
+  const filter = (key: "q" | "tag" | "status" | "stage" | "source" | "campaign" | "delivery" | "activity", value: string) => {
+    if (key === "campaign") setCampaign(value);
+    if (key === "delivery") setDelivery(value);
+    if (key === "activity") setActivity(value);
     if (key === "q") setQ(value);
     if (key === "tag") setTag(value);
     if (key === "source") setSource(value);
@@ -289,6 +331,34 @@ export function ContactsList({
             </option>
           ))}
         </select>
+        {campaigns.length > 0 && (
+          <>
+            <select value={campaign} onChange={(e) => filter("campaign", e.target.value)} className={INPUT} aria-label="Campaign">
+              <option value="">Latest campaign</option>
+              {campaigns.map((cp) => (
+                <option key={cp.id} value={cp.id}>
+                  {cp.name}
+                </option>
+              ))}
+            </select>
+            <select value={delivery} onChange={(e) => filter("delivery", e.target.value)} className={INPUT} aria-label="Delivery">
+              <option value="">Any delivery</option>
+              {DELIVERY_FILTERS.map((x) => (
+                <option key={x} value={x}>
+                  {DELIVERY[x].label}
+                </option>
+              ))}
+            </select>
+            <select value={activity} onChange={(e) => filter("activity", e.target.value)} className={INPUT} aria-label="Activity">
+              <option value="">Any activity</option>
+              {ACTIVITY_FILTERS.map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <button
           type="button"
           onClick={() => setEditing("new")}
@@ -369,7 +439,7 @@ export function ContactsList({
       </datalist>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-        <table className="w-full min-w-[34rem] border-separate border-spacing-0 text-left text-sm">
+        <table className="w-full min-w-[42rem] border-separate border-spacing-0 text-left text-sm">
           <thead className="text-xs text-ink-faint">
             <tr>
               <th
@@ -405,6 +475,8 @@ export function ContactsList({
               </th>
               <th className="border-b border-border px-3 py-2 font-semibold">Stage</th>
               <th className="border-b border-border px-3 py-2 font-semibold">Tags</th>
+              <th className="border-b border-border px-3 py-2 text-center font-semibold">Delivery</th>
+              <th className="border-b border-border px-3 py-2 text-center font-semibold">Activity</th>
             </tr>
           </thead>
           <tbody>
@@ -448,11 +520,20 @@ export function ContactsList({
                 <td className="border-b border-border-soft px-3 py-2 group-hover:bg-bg">
                   <TagEditor compact tags={c.tags} options={tags.map(([t]) => t)} onChange={(next) => edit(c, { tags: next })} />
                 </td>
+                <td className="border-b border-border-soft px-3 py-2 text-center group-hover:bg-bg">
+                  <DeliveryIcon delivery={deliveryOf(c, shownSend(c))} />
+                </td>
+                <td className="whitespace-nowrap border-b border-border-soft px-3 py-2 text-center text-xs text-ink-soft group-hover:bg-bg">
+                  {(() => {
+                    const s = shownSend(c);
+                    return s && deliveryOf(c, s) !== "none" ? `${s.open_count} | ${s.click_count}` : "";
+                  })()}
+                </td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-3 py-8 text-center text-sm text-ink-faint">
+                <td colSpan={5} className="px-3 py-8 text-center text-sm text-ink-faint">
                   {rows.length === 0 ? "No contacts yet. Import a list or add one." : "No contacts match."}
                 </td>
               </tr>
@@ -476,6 +557,8 @@ export function ContactsList({
           onChanged={() => router.refresh()}
           onLink={(link, on) => setLinkChanges((l) => [...l, { link, on }])}
           onCreated={(c) => setAdded((a) => [c, ...a])}
+          sends={editing === "new" ? [] : (sendsByContact.get(editing.id) ?? [])}
+          campaigns={campaigns}
           onReplace={(c) => {
             setAdded((a) => [c, ...a.filter((x) => x.id !== c.id)]);
             setEditing(c);
@@ -650,6 +733,42 @@ function TagEditor({
   );
 }
 
+const shortDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" }) : "";
+
+// Delivery of a campaign: red x (unsubscribed), yellow warning (bounced),
+// green check (opened), empty box (not opened), nothing (not sent).
+function DeliveryIcon({ delivery }: { delivery: Delivery }) {
+  if (delivery === "none") return null;
+  const title = DELIVERY[delivery].label;
+  const box = "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded";
+  if (delivery === "unsubscribed")
+    return (
+      <span title={title} aria-label={title} className={`${box} bg-danger text-white`}>
+        <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </span>
+    );
+  if (delivery === "bounced")
+    return (
+      <span title={title} aria-label={title} className={`${box} text-gold`}>
+        <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="currentColor">
+          <path d="M12 2 1 21h22L12 2zm0 6 .01 0L13 15h-2l1-7zm0 9.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z" />
+        </svg>
+      </span>
+    );
+  if (delivery === "opened")
+    return (
+      <span title={title} aria-label={title} className={`${box} bg-success text-white`}>
+        <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12l5 5L20 7" />
+        </svg>
+      </span>
+    );
+  return <span title={title} aria-label={title} className={`${box} border-2 border-ink-faint/60`} />;
+}
+
 // Paper-plane icon for the email's subscribed / unsubscribed button.
 function SendIcon() {
   return (
@@ -672,6 +791,8 @@ function ContactCard({
   onLink,
   onCreated,
   onReplace,
+  sends,
+  campaigns,
   tagOptions,
   sourceOptions,
   stateOptions,
@@ -687,6 +808,8 @@ function ContactCard({
   onLink: (link: ContactLink, on: boolean) => void;
   onCreated: (c: Contact) => void;
   onReplace: (c: Contact) => void;
+  sends: ContactSend[];
+  campaigns: CampaignInfo[];
   tagOptions: string[];
   sourceOptions: string[];
   stateOptions: string[];
@@ -710,6 +833,7 @@ function ContactCard({
   const [newSource, setNewSource] = useState("");
   const [unsubscribed, setUnsubscribed] = useState(Boolean(contact?.unsubscribed_at));
   const [showConnections, setShowConnections] = useState(false);
+  const [showCampaigns, setShowCampaigns] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -982,6 +1106,51 @@ function ContactCard({
                   onCreated={onCreated}
                   onMerge={(c) => mergeIn(c.id, contactName(c) || c.email)}
                 />
+              )}
+            </div>
+          )}
+
+          {contact && (
+            <div className="rounded-lg border border-border bg-bg">
+              <button
+                type="button"
+                onClick={() => setShowCampaigns((v) => !v)}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold text-ink-soft"
+                aria-expanded={showCampaigns}
+              >
+                <span>
+                  Campaign details <span className="ml-1 rounded-full bg-surface px-1.5 py-px text-ink-faint">{sends.length}</span>
+                </span>
+                <span aria-hidden>{showCampaigns ? "\u25B4" : "\u25BE"}</span>
+              </button>
+              {showCampaigns && (
+                <div className="border-t border-border px-3 py-2.5">
+                  {sends.length === 0 ? (
+                    <p className="text-xs text-ink-faint">No campaigns sent to them yet.</p>
+                  ) : (
+                    <ul className="flex flex-col gap-2.5">
+                      {sends.map((s) => {
+                        const cp = campaigns.find((x) => x.id === s.campaign_id);
+                        const dlv = deliveryOf(contact, s);
+                        return (
+                          <li key={s.campaign_id} className="flex flex-col gap-0.5 text-sm">
+                            <div className="flex items-center gap-2">
+                              <DeliveryIcon delivery={dlv} />
+                              <span className="min-w-0 truncate font-semibold text-ink">{cp?.name ?? "Campaign"}</span>
+                              <span className="ml-auto shrink-0 text-xs text-ink-faint">{shortDate(s.sent_at ?? cp?.started_at ?? null)}</span>
+                            </div>
+                            <div className="pl-6 text-xs text-ink-soft">
+                              {DELIVERY[dlv].label} &middot; {s.open_count} open{s.open_count === 1 ? "" : "s"} &middot; {s.click_count} click
+                              {s.click_count === 1 ? "" : "s"}
+                              {s.opened_at && <> &middot; first opened {shortDate(s.opened_at)}</>}
+                              {s.clicked_at && <> &middot; first clicked {shortDate(s.clicked_at)}</>}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           )}

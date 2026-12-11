@@ -1312,6 +1312,8 @@ export type Database = {
           opened_at: string | null
           clicked_at: string | null
           bounced_at: string | null
+          open_count: number
+          click_count: number
           created_at: string
         }
         Insert: {
@@ -1327,6 +1329,8 @@ export type Database = {
           opened_at?: string | null
           clicked_at?: string | null
           bounced_at?: string | null
+          open_count?: number
+          click_count?: number
           created_at?: string
         }
         Update: {
@@ -1342,6 +1346,8 @@ export type Database = {
           opened_at?: string | null
           clicked_at?: string | null
           bounced_at?: string | null
+          open_count?: number
+          click_count?: number
           created_at?: string
         }
         Relationships: [
@@ -2078,6 +2084,10 @@ export type Database = {
       email_contacts_import: {
         Args: { rows: Json; add_tags: string[]; add_imports?: string[] }
         Returns: Json
+      }
+      bump_email_send: {
+        Args: { p_id: string; p_click: boolean }
+        Returns: undefined
       }
       merge_email_contacts: {
         Args: { keep: string; other: string }

@@ -115,15 +115,11 @@ export async function POST(request: Request) {
           .is("complained_at", null);
       }
       break;
+    // Each open and click is counted; the first one's time is kept (a
+    // click also means it was opened, even with images off).
     case "Open":
-      if (send) await db.from("email_sends").update({ opened_at: now }).eq("id", send.id).is("opened_at", null);
-      break;
     case "Click":
-      if (send) {
-        await db.from("email_sends").update({ clicked_at: now }).eq("id", send.id).is("clicked_at", null);
-        // A click means it was opened, even if images were off.
-        if (!send.opened_at) await db.from("email_sends").update({ opened_at: now }).eq("id", send.id).is("opened_at", null);
-      }
+      if (send) await db.rpc("bump_email_send", { p_id: send.id, p_click: type === "Click" });
       break;
   }
   return new NextResponse("OK");

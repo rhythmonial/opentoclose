@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { ContactsList } from "./ContactsList";
+import type { ContactSend } from "@/lib/contactDelivery";
 import { ContactsTabs } from "./ContactsTabs";
 
 export const metadata: Metadata = { title: "Contacts | OTC Setup with Josie" };
@@ -12,7 +13,16 @@ export const metadata: Metadata = { title: "Contacts | OTC Setup with Josie" };
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tag?: string; status?: string; stage?: string; source?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    tag?: string;
+    status?: string;
+    stage?: string;
+    source?: string;
+    campaign?: string;
+    delivery?: string;
+    activity?: string;
+  }>;
 }) {
   const supabase = await createClient();
   const {
@@ -34,6 +44,23 @@ export default async function LeadsPage({
     if (!data || data.length < 1000) break;
   }
   const { data: links } = await supabase.from("email_contact_links").select("a, b, kind");
+  // Campaigns sent, and each contact's sends (for Delivery and Activity).
+  const { data: campaigns } = await supabase
+    .from("email_campaigns")
+    .select("id, name, started_at")
+    .not("started_at", "is", null)
+    .order("started_at", { ascending: false });
+  const sends: ContactSend[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from("email_sends")
+      .select("contact_id, campaign_id, status, sent_at, opened_at, clicked_at, open_count, click_count")
+      .not("contact_id", "is", null)
+      .order("created_at", { ascending: false })
+      .range(from, from + 999);
+    sends.push(...((data ?? []) as ContactSend[]));
+    if (!data || data.length < 1000) break;
+  }
   const sp = await searchParams;
 
   return (
@@ -46,7 +73,18 @@ export default async function LeadsPage({
       <ContactsList
         contacts={contacts}
         links={links ?? []}
-        initial={{ q: sp.q ?? "", tag: sp.tag ?? "", status: sp.status ?? "", stage: sp.stage ?? "", source: sp.source ?? "" }}
+        campaigns={campaigns ?? []}
+        sends={sends}
+        initial={{
+          q: sp.q ?? "",
+          tag: sp.tag ?? "",
+          status: sp.status ?? "",
+          stage: sp.stage ?? "",
+          source: sp.source ?? "",
+          campaign: sp.campaign ?? "",
+          delivery: sp.delivery ?? "",
+          activity: sp.activity ?? "",
+        }}
       />
     </main>
   );
