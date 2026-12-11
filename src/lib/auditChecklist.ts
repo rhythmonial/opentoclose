@@ -171,7 +171,7 @@ function intakeFormItems(side: string): ChecklistItem[] {
     [
       "layout_field_order",
       "Layout matches field order",
-      "You can rearrange the intake form layout into the order things appear in your contract, for a smoother intake process.",
+      "You can rearrange the intake form layout into the order things appear in your contract, for a smoother intake process. Bring all of the field sections with a green check to the top of the form's layout, and organize them to flow with the contract and intake process.",
     ],
   ];
   return items.map(([key, label, report]) => ({ key: `${side}_intake_${key}`, type: "check", label, report }));
