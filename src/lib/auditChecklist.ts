@@ -741,6 +741,10 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Trigger Templates",
         items: [],
       },
+      {
+        title: "Property Templates",
+        items: [],
+      },
     ],
   },
   {
