@@ -1020,6 +1020,8 @@ const PREFIX_WORDS = new Set(
 const PREFIX_FORMATS = {
   paren: { re: /^\(\s*([^()]{1,24}?)\s*\)\s*\S/, show: (t: string) => `(${t}) Name` },
   bracket: { re: /^\[\s*([^[\]]{1,24}?)\s*\]\s*\S/, show: (t: string) => `[${t}] Name` },
+  // Text before a ")" with no "(" ("B/S) Name", "SPANISH B INTRO) Name").
+  close: { re: /^([^()[\]]{1,24}?)\s*\)\s*\S/, show: (t: string) => `${t}) Name` },
   dash: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*[-–—]\s*\S/, show: (t: string) => `${t} - Name` },
   colon: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*:\s*\S/, show: (t: string) => `${t}: Name` },
   pipe: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*\|\s*\S/, show: (t: string) => `${t} | Name` },
@@ -1035,8 +1037,11 @@ function titlePrefix(name: string): { format: PrefixFormat; token: string } | nu
     const m = name.match(PREFIX_FORMATS[format].re);
     if (!m) continue;
     const token = m[1].trim();
-    // Anything in brackets at the start ("(Buyer Agent)") is a prefix.
-    const bracketed = (format === "paren" || format === "bracket") && token.split(/\s+/).length <= 3;
+    // Anything in brackets at the start ("(Buyer Agent)") is a prefix, and
+    // so is a few words before a ")" ("B NEW BUILD INTRO)").
+    const bracketed =
+      ((format === "paren" || format === "bracket") && token.split(/\s+/).length <= 3) ||
+      (format === "close" && token.split(/\s+/).length <= 4);
     if (bracketed || looksLikePrefix(token)) return { format, token };
   }
   return null;
