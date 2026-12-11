@@ -6,6 +6,7 @@ import {
   duplicateGroups,
   nameCount,
   prefixCheck,
+  reportLabel,
   withCommas,
   type ChecklistItem,
   type ChecklistValues,
@@ -14,6 +15,50 @@ import {
 const INPUT =
   "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
 const LABEL = "text-sm font-medium text-ink";
+
+// What the client's report says for an item: its heading, then the message
+// (for each answer, where there's more than one).
+function reportHint(item: ChecklistItem) {
+  const detail = (t: string) => t.replace(/\{\{detail\}\}/g, "[what you type in the box]");
+  let body = "";
+  switch (item.type) {
+    case "check":
+    case "text":
+    case "textarea":
+      body = item.report ? detail(item.report) : "";
+      break;
+    case "yesno":
+      body = `If yes: ${item.reportYes}\n\nIf no: ${item.reportNo}`;
+      break;
+    case "toggle":
+      body = `If checked: ${item.reportOn}\n\nIf not checked: ${item.reportOff}`;
+      break;
+    case "duplicates":
+      body = `${item.report} [the duplicates found]`;
+      break;
+    case "prefixes":
+      body = `${item.report} [the names without a prefix]\n\nIf none have a prefix: ${item.reportNone}`;
+      break;
+    default:
+      body = "";
+  }
+  const head = reportLabel(item);
+  if (head === null) return "Not shown in the client's report.";
+  return [head, body].filter(Boolean).join("\n\n");
+}
+
+// An item's question. Hover it to see what the client's report will say.
+function ItemLabel({ item }: { item: ChecklistItem }) {
+  const hint = reportHint(item);
+  return (
+    <span className={`${LABEL} cursor-help`} title={hint}>
+      {item.label}
+      <span aria-hidden className="ml-1 align-super text-[10px] text-ink-faint">
+        &#9432;
+      </span>
+    </span>
+  );
+}
 
 // Josie's audit checklist: each step's sections and items, filled in as
 // she audits. `onChange` gets an item's key and its new value.
@@ -79,14 +124,14 @@ function Item({
     case "text":
       return (
         <label className="flex flex-col gap-1.5">
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <input value={str(item.key)} onChange={(e) => onChange(item.key, e.target.value)} className={INPUT} />
         </label>
       );
     case "textarea":
       return (
         <label className={`flex flex-col gap-1.5 ${wide}`}>
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <textarea
             value={str(item.key)}
             onChange={(e) => onChange(item.key, e.target.value)}
@@ -99,7 +144,7 @@ function Item({
     case "select":
       return (
         <label className="flex flex-col gap-1.5">
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <select value={str(item.key)} onChange={(e) => onChange(item.key, e.target.value)} className={INPUT}>
             <option value="">Select&hellip;</option>
             {item.options.map((o) => (
@@ -114,7 +159,7 @@ function Item({
     case "checklist":
       return (
         <div className={`flex flex-col gap-1.5 ${wide}`}>
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <Multi options={item.options} value={arr(item.key)} onChange={(v) => onChange(item.key, v)} />
         </div>
       );
@@ -132,7 +177,7 @@ function Item({
               onChange={(e) => onChange(item.key, e.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0"
             />
-            <span className={LABEL}>{item.label}</span>
+            <ItemLabel item={item} />
           </label>
           {on && item.detail && (
             <div className="ml-6 flex flex-col gap-1.5">
@@ -158,7 +203,7 @@ function Item({
       const v = str(item.key);
       return (
         <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <div className="flex gap-4 text-sm text-ink">
             {["yes", "no"].map((o) => (
               <label key={o} className="flex items-center gap-1.5">
@@ -185,7 +230,7 @@ function Item({
             onChange={(e) => onChange(item.key, e.target.checked)}
             className="mt-0.5 h-4 w-4 shrink-0"
           />
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
         </label>
       );
     case "prefixes": {
@@ -193,7 +238,7 @@ function Item({
       const check = prefixCheck(text);
       return (
         <div className={`flex flex-col gap-1.5 ${wide}`}>
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <textarea
             value={text}
             onChange={(e) => onChange(item.key, e.target.value)}
@@ -238,7 +283,7 @@ function Item({
       const count = nameCount(text);
       return (
         <div className={`flex flex-col gap-1.5 ${wide}`}>
-          <span className={LABEL}>{item.label}</span>
+          <ItemLabel item={item} />
           <textarea
             value={text}
             onChange={(e) => onChange(item.key, e.target.value)}
@@ -319,7 +364,7 @@ function NumberItem({
   const [dropped, setDropped] = useState(false);
   return (
     <label className="flex flex-col gap-1.5">
-      <span className={LABEL}>{item.label}</span>
+      <ItemLabel item={item} />
       <span className="relative">
         <input
           inputMode={item.percent ? "decimal" : "numeric"}
