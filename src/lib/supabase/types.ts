@@ -570,6 +570,7 @@ export type Database = {
           image_path: string
           title: string
           items: string[]
+          hidden_items: string[]
           notes: string
           created_at: string
         }
@@ -581,6 +582,7 @@ export type Database = {
           image_path: string
           title?: string
           items?: string[]
+          hidden_items?: string[]
           notes?: string
           created_at?: string
         }
@@ -592,6 +594,7 @@ export type Database = {
           image_path?: string
           title?: string
           items?: string[]
+          hidden_items?: string[]
           notes?: string
           created_at?: string
         }

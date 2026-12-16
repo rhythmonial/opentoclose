@@ -39,13 +39,17 @@ export async function addSlides(
   return { ok: true, slides: data ?? [] };
 }
 
-export async function updateSlide(id: string, change: { title?: string; items?: string[]; notes?: string }): Promise<Result> {
+export async function updateSlide(
+  id: string,
+  change: { title?: string; items?: string[]; hidden_items?: string[]; notes?: string },
+): Promise<Result> {
   if (!UUID.test(id)) return { ok: false, error: "Unknown slide." };
   const supabase = await requireStaff();
-  const row: { title?: string; items?: string[]; notes?: string } = {};
+  const row: { title?: string; items?: string[]; hidden_items?: string[]; notes?: string } = {};
   if (change.title !== undefined) row.title = change.title.slice(0, 300);
   if (change.notes !== undefined) row.notes = change.notes.slice(0, 4000);
   if (change.items !== undefined) row.items = [...new Set(change.items)].slice(0, 100);
+  if (change.hidden_items !== undefined) row.hidden_items = [...new Set(change.hidden_items)].slice(0, 100);
   const { error } = await supabase.from("audit_slides").update(row).eq("id", id);
   if (error) return { ok: false, error: error.message };
   return { ok: true };

@@ -42,6 +42,7 @@ export default async function PresentationPage({
     file_name: s.file_name,
     title: s.title,
     items: s.items,
+    hidden_items: s.hidden_items,
     notes: s.notes,
     url: urlFor.get(s.image_path) ?? null,
   }));

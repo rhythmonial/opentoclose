@@ -15,6 +15,9 @@ export type EditorSlide = {
   file_name: string;
   title: string;
   items: string[];
+  // Taken off the slide: shaded in the builder, not on the slide, and not
+  // back in the list to assign.
+  hidden_items: string[];
   notes: string;
   url: string | null;
 };
@@ -63,7 +66,7 @@ export function PresentationEditor({
     () => [...slides].sort((a, b) => a.position - b.position || a.file_name.localeCompare(b.file_name, "en", { numeric: true })),
     [slides],
   );
-  const used = useMemo(() => new Set(slides.flatMap((s) => s.items)), [slides]);
+  const used = useMemo(() => new Set(slides.flatMap((s) => [...s.items, ...s.hidden_items])), [slides]);
   const current = ordered.find((s) => s.id === selected) ?? null;
   const select = (id: string) => {
     setSelected(id);
@@ -72,7 +75,7 @@ export function PresentationEditor({
 
   // Saves a slide's change a moment after the last keystroke.
   const timers = useRef(new Map<string, number>());
-  function change(id: string, patch: Partial<Pick<EditorSlide, "title" | "items" | "notes">>, now = false) {
+  function change(id: string, patch: Partial<Pick<EditorSlide, "title" | "items" | "hidden_items" | "notes">>, now = false) {
     setSlides((all) => all.map((s) => (s.id === id ? { ...s, ...patch } : s)));
     const run = async () => {
       timers.current.delete(id);
@@ -115,6 +118,7 @@ export function PresentationEditor({
           file_name: s.file_name,
           title: "",
           items: [],
+          hidden_items: [],
           notes: "",
           url: local.get(s.file_name) ?? null,
         }));
@@ -132,7 +136,8 @@ export function PresentationEditor({
   function assign(keys: string[], title: string) {
     if (!current) return;
     const items = [...current.items, ...keys.filter((k) => !current.items.includes(k))];
-    change(current.id, current.title.trim() ? { items } : { items, title }, true);
+    const hidden_items = current.hidden_items.filter((k) => !keys.includes(k));
+    change(current.id, current.title.trim() ? { items, hidden_items } : { items, hidden_items, title }, true);
   }
 
   async function remove(id: string) {
@@ -302,10 +307,48 @@ export function PresentationEditor({
                         <button
                           type="button"
                           aria-label={`Take ${entries[k]?.label ?? k} off this slide`}
-                          onClick={() => change(current.id, { items: current.items.filter((x) => x !== k) }, true)}
+                          onClick={() =>
+                            change(
+                              current.id,
+                              { items: current.items.filter((x) => x !== k), hidden_items: [...current.hidden_items, k] },
+                              true,
+                            )
+                          }
                           className="text-ink-faint hover:text-danger"
                         >
                           &times;
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {/* Taken off this slide: shaded, click to put back. */}
+                {current.hidden_items.length > 0 && (
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {current.hidden_items.map((k) => (
+                      <li key={k} className="flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-1.5 text-sm opacity-50 hover:opacity-80">
+                        <button
+                          type="button"
+                          title="Put it back on this slide"
+                          onClick={() =>
+                            change(
+                              current.id,
+                              { items: [...current.items, k], hidden_items: current.hidden_items.filter((x) => x !== k) },
+                              true,
+                            )
+                          }
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <span className="block font-semibold text-ink line-through decoration-ink-faint">{entries[k]?.label ?? k}</span>
+                          <span className="block text-xs text-ink-faint">Hidden on this slide. Click to show it again.</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Send it back to the list of items to assign"
+                          onClick={() => change(current.id, { hidden_items: current.hidden_items.filter((x) => x !== k) }, true)}
+                          className="shrink-0 text-xs text-ink-faint underline"
+                        >
+                          Back to list
                         </button>
                       </li>
                     ))}
