@@ -43,8 +43,8 @@ Josie`,
 
 Your OTC Audit is complete! Here's your OTC Audit Report and Presentation showing where to find each correction in your account.
 
-Report: {{report_link}}
-Presentation: {{video_link}}
+{{report_link}}
+{{video_link}}
 
 These will break down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the presentation and use the report as a checklist.
 {{#upsell}}
