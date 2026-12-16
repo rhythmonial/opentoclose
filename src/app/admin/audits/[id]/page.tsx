@@ -104,6 +104,16 @@ export default async function AuditRequestPage({
                 )}
               </div>
             </div>
+            <div className="border-t border-border-soft pt-4">
+              <h2 className={LABEL}>About their setup</h2>
+              <p className="mt-1 whitespace-pre-wrap text-ink">{r.frustrations}</p>
+              {r.anything_else && (
+                <>
+                  <h2 className={`mt-4 ${LABEL}`}>Anything else</h2>
+                  <p className="mt-1 whitespace-pre-wrap text-ink">{r.anything_else}</p>
+                </>
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border-soft pt-4 sm:grid-cols-3">
               <div>
                 <div className={LABEL}>Login</div>
@@ -120,16 +130,6 @@ export default async function AuditRequestPage({
                   <span className="text-xs text-danger">The saved password couldn&rsquo;t be read; retype it.</span>
                 )}
               </label>
-            </div>
-            <div className="border-t border-border-soft pt-4">
-              <h2 className={LABEL}>About their setup</h2>
-              <p className="mt-1 whitespace-pre-wrap text-ink">{r.frustrations}</p>
-              {r.anything_else && (
-                <>
-                  <h2 className={`mt-4 ${LABEL}`}>Anything else</h2>
-                  <p className="mt-1 whitespace-pre-wrap text-ink">{r.anything_else}</p>
-                </>
-              )}
             </div>
           </section>
 
@@ -183,7 +183,8 @@ export default async function AuditRequestPage({
                   </a>
                 </span>
                 <LinkInput name="report_link" initial={r.report_link ?? ""} fallback={auditReportLink(origin, r.id)} />
-                <div className="flex min-w-0 flex-col gap-1.5">
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="flex items-center gap-1">
                   <span className="mr-auto text-sm font-medium text-ink">Presentation</span>
                   <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" aria-label="Edit the presentation" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
@@ -198,7 +199,6 @@ export default async function AuditRequestPage({
                 </span>
                 <LinkInput name="video_link" initial={r.video_link ?? ""} fallback={`${origin}/audit/slides/${r.id}`} />
               </div>
-            </div>
             </div>
             <UpsellFields
               initial={r.upsell_hours === null ? "" : String(r.upsell_hours)}
