@@ -36,10 +36,7 @@ export function ScreenshotSlide({
     <div className={`${FRAME} flex-row bg-white`}>
       {/* The text: a column down the left. */}
       <div className="flex w-[34%] shrink-0 flex-col gap-[0.9cqw] overflow-hidden py-[4%] pl-[3.5%] pr-[2%]">
-        <div className="flex items-baseline gap-[1cqw]">
-          {number !== undefined && <span className="font-caption text-[1.5cqw] font-bold text-gold">{number}</span>}
-          <h2 className="font-display text-[2.3cqw] font-bold leading-tight text-navy">{title || "Untitled slide"}</h2>
-        </div>
+        <h2 className="font-display text-[2.3cqw] font-bold leading-tight text-navy">{title || "Untitled slide"}</h2>
         {tasks.length > 0 && (
           <ul className="flex flex-col gap-[0.8cqw] text-ink">
             {tasks.map((t) => (
@@ -62,6 +59,10 @@ export function ScreenshotSlide({
           <img src="/brand/logo-mark.png" alt="" className="h-[2.4cqw] w-auto" />
           <span className="font-display text-[1.3cqw] font-bold text-navy">OTC Setup with Josie</span>
         </div>
+        {/* The page number, bottom right. */}
+        {number !== undefined && (
+          <span className="absolute bottom-[3%] right-[3%] font-caption text-[1.2cqw] font-semibold tabular-nums text-ink-faint">{number}</span>
+        )}
         {imageUrl ? (
           <img
             src={imageUrl}
