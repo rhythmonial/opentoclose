@@ -19,15 +19,16 @@ function refresh(id: string) {
 }
 
 // Saves an audit request from its page: status, audit date, delivered
-// date, video and report links, upsell hours and notes. Moving it to in progress
-// (or later) stamps the paid date; to delivered or upsold with no
-// delivered date picked, today.
-export async function updateAuditRequest(form: FormData) {
+// date, presentation and report links, upsell hours and notes. Moving it to
+// in progress (or later) stamps the paid date; to delivered or upsold with
+// no delivered date picked, today. Saving upsell hours makes (or updates)
+// their pay link. The page saves as you go; Save & Close also goes back.
+async function saveAudit(form: FormData): Promise<{ ok: boolean; error?: string }> {
   const id = String(form.get("id") ?? "");
-  if (!UUID.test(id)) redirect("/dashboard/clients");
+  if (!UUID.test(id)) return { ok: false, error: "Unknown request." };
   const supabase = await requireStaff();
-  const { data: current } = await supabase.from("audit_requests").select("paid_at, fee").eq("id", id).maybeSingle();
-  if (!current) redirect("/dashboard/clients");
+  const { data: current } = await supabase.from("audit_requests").select("paid_at, delivered_at, fee").eq("id", id).maybeSingle();
+  if (!current) return { ok: false, error: "Unknown request." };
 
   const status = String(form.get("status") ?? "");
   const auditDate = String(form.get("audit_date") ?? "").trim();
@@ -39,21 +40,19 @@ export async function updateAuditRequest(form: FormData) {
   const password = String(form.get("otc_password") ?? "").slice(0, 200);
   const hoursRaw = String(form.get("upsell_hours") ?? "").trim();
   const upsellHours = hoursRaw === "" ? null : Number(hoursRaw);
-  const back = `/admin/audits/${id}`;
-  if (!isAuditStatus(status)) redirect(`${back}?error=Pick+a+status.`);
-  if (auditDate && !isYmd(auditDate)) redirect(`${back}?error=Pick+a+valid+audit+date.`);
-  if (deliveredDate && !isYmd(deliveredDate)) redirect(`${back}?error=Pick+a+valid+delivered+date.`);
+  if (!isAuditStatus(status)) return { ok: false, error: "Pick a status." };
+  if (auditDate && !isYmd(auditDate)) return { ok: false, error: "Pick a valid audit date." };
+  if (deliveredDate && !isYmd(deliveredDate)) return { ok: false, error: "Pick a valid delivered date." };
   if (upsellHours !== null && (!Number.isFinite(upsellHours) || upsellHours < 0 || upsellHours > 9999))
-    redirect(`${back}?error=Upsell+hours+must+be+a+number.`);
-  if (video && !isLink(video)) redirect(`${back}?error=Presentation+link+must+start+with+http.`);
-  if (reportLink && !isLink(reportLink)) redirect(`${back}?error=Report+link+must+start+with+http.`);
-
+    return { ok: false, error: "Upsell hours must be a number." };
+  if (video && !isLink(video)) return { ok: false, error: "The presentation link must start with http." };
+  if (reportLink && !isLink(reportLink)) return { ok: false, error: "The report link must start with http." };
 
   const now = new Date().toISOString();
   const deliveredAt = deliveredDate
     ? ymdToTimestamp(deliveredDate)
     : DELIVERED_OR_LATER.includes(status)
-      ? now
+      ? (current.delivered_at ?? now)
       : null;
   const { error } = await supabase
     .from("audit_requests")
@@ -66,14 +65,14 @@ export async function updateAuditRequest(form: FormData) {
       report_link: reportLink || null,
       otc_username: username || null,
       otc_password_enc: password ? encryptCredential(password) : null,
-      // Its amount: the hours at the hourly rate, less the audit fee.
+      // Its amount: the hours at the hourly rate (or bundles), less the audit fee.
       upsell_hours: upsellHours,
       upsell_amount: upsellAmount(upsellHours, current.fee),
       ...(PAID_OR_LATER.includes(status) && !current.paid_at ? { paid_at: now } : {}),
       updated_at: now,
     })
     .eq("id", id);
-  if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
+  if (error) return { ok: false, error: error.message };
   // The upsell's pay link (and the standard hourly and bundle links the
   // Send Report email offers), made or updated to match its amount.
   try {
@@ -83,9 +82,23 @@ export async function updateAuditRequest(form: FormData) {
   } catch (err) {
     console.error(`Couldn't make the pay links for audit ${id}:`, err);
     refresh(id);
-    redirect(`${back}?error=${encodeURIComponent("Saved, but the Stripe pay link couldn't be made. Try saving again.")}`);
+    return { ok: false, error: "Saved, but the Stripe pay link couldn't be made. It'll try again on the next change." };
   }
   refresh(id);
+  return { ok: true };
+}
+
+// Saving as you go (no page change).
+export async function autosaveAuditRequest(form: FormData) {
+  return saveAudit(form);
+}
+
+// Save & Close: saves, then back to the Clients page (or the audit page
+// with the problem).
+export async function updateAuditRequest(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const res = await saveAudit(form);
+  if (!res.ok) redirect(UUID.test(id) ? `/admin/audits/${id}?error=${encodeURIComponent(res.error ?? "Couldn't save.")}` : "/dashboard/clients");
   redirect("/dashboard/clients");
 }
 

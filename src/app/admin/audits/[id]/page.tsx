@@ -4,10 +4,10 @@ import { accessLabel, AUDIT_STATUSES, AUDIT_TZ, easternYmd, formatYmd, isBundleH
 import { decryptCredential } from "@/lib/auditCredentials";
 import { requireStaff } from "../staff";
 import { StatusBadge } from "../StatusBadge";
-import { updateAuditRequest } from "../actions";
 import { AuditDates } from "./AuditDates";
 import { DeleteAudit } from "./DeleteAudit";
 import { LinkInput } from "./LinkInput";
+import { AutoSaveForm } from "./AutoSaveForm";
 import { PayLink } from "./PayLink";
 import { PasswordInput } from "./PasswordInput";
 import { auditReportLink } from "@/lib/auditReportFile";
@@ -87,7 +87,7 @@ export default async function AuditRequestPage({
           <div className="mt-4 rounded-lg border border-danger/30 bg-danger/5 px-4 py-2.5 text-sm text-danger">{error}</div>
         )}
 
-        <form action={updateAuditRequest}>
+        <AutoSaveForm>
           <input type="hidden" name="id" value={r.id} />
           <section className="mt-5 flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 text-sm">
             <div className="grid grid-cols-2 gap-x-6">
@@ -227,12 +227,12 @@ export default async function AuditRequestPage({
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <button type="submit" className="rounded-lg bg-accent px-6 py-2.5 text-sm font-semibold text-white">
-                Save
+                Save &amp; Close
               </button>
               <DeleteAudit id={r.id} name={r.name} />
             </div>
           </section>
-        </form>
+        </AutoSaveForm>
       </div>
     </main>
   );
