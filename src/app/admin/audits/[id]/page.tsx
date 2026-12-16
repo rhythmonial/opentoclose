@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { accessLabel, AUDIT_STATUSES, AUDIT_TZ, easternYmd, formatYmd, reportDue, upsellPricing } from "@/lib/audits";
+import { accessLabel, AUDIT_STATUSES, AUDIT_TZ, easternYmd, formatYmd, isBundleHours, reportDue, upsellPricing } from "@/lib/audits";
 import { decryptCredential } from "@/lib/auditCredentials";
 import { requireStaff } from "../staff";
 import { StatusBadge } from "../StatusBadge";
@@ -39,6 +39,17 @@ export default async function AuditRequestPage({
   const password = decryptCredential(r.otc_password_enc);
   const hasLogin = Boolean(r.otc_username?.trim() && password);
   const origin = await siteOrigin();
+  // The pay links: this audit's upsell link and the standard hourly and
+  // bundle links (made when upsell hours are saved).
+  const { data: links } = await supabase
+    .from("payment_links")
+    .select("kind, url, amount_cents, audit_id")
+    .eq("active", true)
+    .or(`audit_id.eq.${r.id},kind.eq.hourly,kind.eq.bundle`)
+    .order("created_at", { ascending: false });
+  const upsellPay = (links ?? []).find((l) => l.kind === "upsell" && l.audit_id === r.id) ?? null;
+  const hourlyPay = (links ?? []).find((l) => l.kind === "hourly") ?? null;
+  const bundlePay = (links ?? []).find((l) => l.kind === "bundle") ?? null;
 
   return (
     <main className="flex flex-1 justify-center bg-bg px-4 py-10">
@@ -138,6 +149,11 @@ export default async function AuditRequestPage({
                 upsell_hours: r.upsell_hours === null ? "[hours]" : String(r.upsell_hours),
                 audit_fee: `$${r.fee}`,
                 upsell_pricing: r.upsell_hours ? upsellPricing(Number(r.upsell_hours)) : "[pricing]",
+                upsell_link: upsellPay?.url ?? "[save the upsell hours to make the pay link]",
+                hourly_link: hourlyPay?.url ?? "[hourly link]",
+                bundle_link: bundlePay?.url ?? "[bundle link]",
+                has_upsell: Boolean(r.upsell_hours && Number(r.upsell_hours) > 0),
+                is_bundle: isBundleHours(r.upsell_hours ? Number(r.upsell_hours) : null),
                 upsell_amount:
                   r.upsell_amount === null
                     ? "[amount]"
@@ -196,7 +212,11 @@ export default async function AuditRequestPage({
                 <LinkInput name="report_link" initial={r.report_link ?? ""} />
               </div>
             </div>
-            <UpsellFields initial={r.upsell_hours === null ? "" : String(r.upsell_hours)} fee={r.fee} />
+            <UpsellFields
+              initial={r.upsell_hours === null ? "" : String(r.upsell_hours)}
+              fee={r.fee}
+              payLink={upsellPay ? { url: upsellPay.url, amount: upsellPay.amount_cents / 100 } : null}
+            />
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink">Notes</span>
               <textarea name="notes" rows={5} defaultValue={r.notes ?? ""} className={INPUT} />

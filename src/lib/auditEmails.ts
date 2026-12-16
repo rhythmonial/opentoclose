@@ -1,7 +1,11 @@
+import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
+
 // Emails to send an audit client from their audit page: pick one, and it
 // opens as a Gmail draft with the to, subject and body filled in.
 // {{fields}} are filled from the request; {{#no_login}}…{{/no_login}} only
-// shows when there's no OTC login saved for them.
+// shows when there's no OTC login saved for them; {{#upsell}}…{{/upsell}}
+// only when there are upsell hours, {{#bundle}}…{{/bundle}} when they're in
+// whole 10-hour bundles and {{#hourly}}…{{/hourly}} when they're not.
 export const AUDIT_EMAILS = [
   {
     key: "payment_link",
@@ -41,7 +45,24 @@ Your OTC Audit is complete! Here's your slideshow walkthrough, showing where to 
 {{video_link}}
 
 The report attached breaks down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the walkthrough alongside the report and use the report as your checklist.
+{{#upsell}}
+Want me to make these updates for you? Based on what I found, I estimate about {{upsell_hours}} hours of work.
+{{#bundle}}
+That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. You can pay here:
+{{upsell_link}}
 
+Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+
+Prefer to pay as you go? You can pay \${{hourly_rate}}/hour here instead:
+{{hourly_link}}
+{{/bundle}}{{#hourly}}
+At \${{hourly_rate}}/hour, with your {{audit_fee}} audit fee credited, your total would be {{upsell_amount}}. You can pay here:
+{{upsell_link}}
+
+OTC setups are never really done. If you'd like to save {{bundle_savings}}, purchase the 10-hour bundle for \${{bundle_price}} instead:
+{{bundle_link}}
+These hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+{{/hourly}}{{/upsell}}
 Have questions? Just reply to this email.
 
 Josie`,
@@ -87,7 +108,13 @@ export type AuditEmailFields = {
   upsell_hours: string;
   upsell_amount: string;
   upsell_pricing: string;
+  upsell_link: string;
+  hourly_link: string;
+  bundle_link: string;
   audit_fee: string;
+  // Upsell hours set, and whether they're whole 10-hour bundles.
+  has_upsell: boolean;
+  is_bundle: boolean;
   // Whether an OTC login is saved for them.
   has_login: boolean;
 };
@@ -105,9 +132,18 @@ export function fillAuditEmail(text: string, f: AuditEmailFields) {
     upsell_amount: f.upsell_amount,
     audit_fee: f.audit_fee,
     upsell_pricing: f.upsell_pricing,
+    upsell_link: f.upsell_link,
+    hourly_link: f.hourly_link,
+    bundle_link: f.bundle_link,
+    hourly_rate: String(UPSELL_HOURLY_RATE),
+    bundle_price: String(UPSELL_BUNDLE.price),
+    bundle_savings: `$${UPSELL_BUNDLE.hours * UPSELL_HOURLY_RATE - UPSELL_BUNDLE.price}`,
     first_name: f.name.trim().split(/\s+/)[0] ?? f.name,
   };
   return text
     .replace(/\{\{#no_login\}\}([\s\S]*?)\{\{\/no_login\}\}/g, (_all, inner: string) => (f.has_login ? "" : inner))
+    .replace(/\{\{#upsell\}\}([\s\S]*?)\{\{\/upsell\}\}/g, (_all, inner: string) => (f.has_upsell ? inner : ""))
+    .replace(/\{\{#bundle\}\}([\s\S]*?)\{\{\/bundle\}\}/g, (_all, inner: string) => (f.is_bundle ? inner : ""))
+    .replace(/\{\{#hourly\}\}([\s\S]*?)\{\{\/hourly\}\}/g, (_all, inner: string) => (f.is_bundle ? "" : inner))
     .replace(/\{\{(\w+)\}\}/g, (all, key: string) => values[key] ?? all);
 }

@@ -561,6 +561,48 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_links: {
+        Row: {
+          id: string
+          kind: string
+          stripe_link_id: string
+          url: string
+          description: string
+          amount_cents: number
+          adjustable_quantity: boolean
+          email: string | null
+          audit_id: string | null
+          active: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          kind: string
+          stripe_link_id: string
+          url: string
+          description: string
+          amount_cents: number
+          adjustable_quantity?: boolean
+          email?: string | null
+          audit_id?: string | null
+          active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          stripe_link_id?: string
+          url?: string
+          description?: string
+          amount_cents?: number
+          adjustable_quantity?: boolean
+          email?: string | null
+          audit_id?: string | null
+          active?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
       audit_slides: {
         Row: {
           id: string

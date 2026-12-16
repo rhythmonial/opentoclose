@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CopyIcon } from "@/components/CopyButton";
 import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE, isBundleHours, upsellAmount } from "@/lib/audits";
 
 const INPUT =
@@ -9,7 +10,16 @@ const money = (n: number) => n.toLocaleString("en-US", { style: "currency", curr
 
 // The upsell's hours, and beside it the amount: hours at the hourly rate,
 // less the audit fee (credited toward the work).
-export function UpsellFields({ initial, fee }: { initial: string; fee: number }) {
+export function UpsellFields({
+  initial,
+  fee,
+  payLink,
+}: {
+  initial: string;
+  fee: number;
+  // The saved amount's Stripe pay link (copy it into an email).
+  payLink: { url: string; amount: number } | null;
+}) {
   const [hours, setHours] = useState(initial);
   const amount = upsellAmount(Number(hours) || null, fee);
   return (
@@ -27,8 +37,9 @@ export function UpsellFields({ initial, fee }: { initial: string; fee: number })
       </label>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">Amount</span>
-        <span className="py-2 text-sm text-ink">
+        <span className="flex flex-wrap items-center gap-x-1 py-2 text-sm text-ink">
           {amount === null ? "—" : money(amount)}
+          {amount !== null && payLink && payLink.amount === amount && <CopyIcon text={payLink.url} />}
           {amount !== null && (
             <span className="text-xs text-ink-faint">
               {" "}
@@ -38,6 +49,9 @@ export function UpsellFields({ initial, fee }: { initial: string; fee: number })
             </span>
           )}
         </span>
+        {amount !== null && (!payLink || payLink.amount !== amount) && (
+          <span className="text-xs text-ink-faint">Save to make the pay link.</span>
+        )}
       </div>
     </div>
   );

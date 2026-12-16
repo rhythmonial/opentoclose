@@ -7,6 +7,7 @@ import { cleanReport } from "@/lib/auditReport";
 import { encryptCredential } from "@/lib/auditCredentials";
 import { auditReportLink } from "@/lib/auditReportFile";
 import { siteOrigin } from "@/lib/site-origin";
+import { standardLink, upsellLink } from "@/lib/paymentLinks";
 import { DELIVERED_OR_LATER, easternYmd, isAuditStatus, isYmd, PAID_OR_LATER, upsellAmount, ymdToTimestamp } from "@/lib/audits";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -73,6 +74,17 @@ export async function updateAuditRequest(form: FormData) {
     })
     .eq("id", id);
   if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
+  // The upsell's pay link (and the standard hourly and bundle links the
+  // Send Report email offers), made or updated to match its amount.
+  try {
+    const { data: a } = await supabase.from("audit_requests").select("id, name, team_name, upsell_hours, fee").eq("id", id).maybeSingle();
+    if (a) await upsellLink(a);
+    if (upsellHours) await Promise.all([standardLink("hourly"), standardLink("bundle")]);
+  } catch (err) {
+    console.error(`Couldn't make the pay links for audit ${id}:`, err);
+    refresh(id);
+    redirect(`${back}?error=${encodeURIComponent("Saved, but the Stripe pay link couldn't be made. Try saving again.")}`);
+  }
   refresh(id);
   redirect("/dashboard/clients");
 }
