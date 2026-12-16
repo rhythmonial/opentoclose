@@ -147,15 +147,13 @@ export function TeamOwner({
       </div>
 
       {mode === "view" && owner && (
-        <div className="mt-1 text-ink">
-          <div className="font-semibold">{name || owner.email}</div>
-          <div className="text-ink-soft">
-            <a href={`mailto:${owner.email}`} className="hover:text-accent">
-              {owner.email}
-            </a>
-            {owner.phone && <> &middot; {owner.phone}</>}
-            {owner.company && <> &middot; {owner.company}</>}
-          </div>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-ink">
+          <span className="font-semibold">{name || owner.email}</span>
+          <a href={`mailto:${owner.email}`} className="text-ink-soft hover:text-accent">
+            {owner.email}
+          </a>
+          {owner.phone && <span className="text-ink-soft">{owner.phone}</span>}
+          {owner.company && <span className="text-ink-faint">{owner.company}</span>}
         </div>
       )}
       {mode === "view" && !owner && <p className="mt-1 text-ink-faint">No team owner yet. Click + to pick one of your contacts or add a new one.</p>}
