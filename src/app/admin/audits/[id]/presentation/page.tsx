@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { cleanReport } from "@/lib/auditReport";
-import { formatYmd } from "@/lib/audits";
+import { easternYmd, formatYmd } from "@/lib/audits";
 import { slideOptions, SLIDES_BUCKET } from "@/lib/auditSlides";
 import { reportEntries } from "@/lib/auditReportPdf";
 import { siteOrigin } from "@/lib/site-origin";
@@ -56,6 +56,7 @@ export default async function PresentationPage({
       name={r.name}
       team={r.team_name}
       auditDate={r.audit_date ? formatYmd(r.audit_date) : null}
+      initialDelivered={r.delivered_at ? easternYmd(r.delivered_at) : null}
       fee={r.fee}
       initialSlides={slides}
       groups={slideOptions(entries)}

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { type AuditReport } from "@/lib/auditReport";
-import { formatYmd } from "@/lib/audits";
 import { saveAuditReport } from "../../actions";
 import { ChecklistFields } from "./ChecklistFields";
 
@@ -31,12 +30,11 @@ export function ReportForm({
   const [report, setReport] = useState(initial);
   const [complete, setComplete] = useState(initialComplete);
   const [status, setStatus] = useState<"saving" | "saved" | "error" | "changed" | null>(null);
-  const [delivered, setDelivered] = useState(initialDelivered);
+  const delivered = initialDelivered;
 
   // Create Presentation: saves it as complete, then opens the presentation
   // builder in a new window, to add the screenshots and assign the report's
-  // items to slides. It delivers the report, so today becomes its delivered
-  // date if it hasn't one.
+  // items to slides. The delivery date is set there.
   async function runReport() {
     // Opened now, while it's still the click, so it isn't blocked as a popup.
     const tab = window.open("", "_blank");
@@ -45,10 +43,6 @@ export function ReportForm({
     const url = `/admin/audits/${id}/presentation`;
     if (tab) tab.location.href = url;
     else window.open(url, "_blank");
-    if (!delivered) {
-      const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-      setDelivered(formatYmd(today));
-    }
   }
 
   // The latest report and a count of edits, so a save sends what's on the

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireStaff } from "../../staff";
 import { fileNumber, SLIDES_BUCKET } from "@/lib/auditSlides";
 import { siteOrigin } from "@/lib/site-origin";
+import { isYmd, ymdToTimestamp } from "@/lib/audits";
 
 type Result = { ok: boolean; error?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -76,4 +77,20 @@ export async function setWalkthroughLink(auditId: string): Promise<Result & { ur
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/admin/audits/${auditId}`);
   return { ok: true, url };
+}
+
+// The audit's delivery date (YYYY-MM-DD, or null to clear it), the same one
+// as on the audit page.
+export async function setDeliveredDate(auditId: string, ymd: string | null): Promise<Result> {
+  if (!UUID.test(auditId)) return { ok: false, error: "Unknown audit." };
+  if (ymd !== null && !isYmd(ymd)) return { ok: false, error: "Pick a valid date." };
+  const supabase = await requireStaff();
+  const { error } = await supabase
+    .from("audit_requests")
+    .update({ delivered_at: ymd ? ymdToTimestamp(ymd) : null, updated_at: new Date().toISOString() })
+    .eq("id", auditId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/admin/audits/${auditId}`);
+  revalidatePath("/dashboard/clients");
+  return { ok: true };
 }

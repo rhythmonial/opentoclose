@@ -7,7 +7,8 @@ import { SLIDES_BUCKET, type ReportEntry, type SlideOptionGroup } from "@/lib/au
 import { ClosingSlide, CoverSlide, ScreenshotSlide, SlideBox } from "@/components/AuditSlide";
 import { CopyIcon } from "@/components/CopyButton";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
-import { addSlides, deleteSlide, setWalkthroughLink, updateSlide } from "./actions";
+import { addSlides, deleteSlide, setDeliveredDate, setWalkthroughLink, updateSlide } from "./actions";
+import { formatYmd } from "@/lib/audits";
 
 export type EditorSlide = {
   id: string;
@@ -33,6 +34,7 @@ export function PresentationEditor({
   name,
   team,
   auditDate,
+  initialDelivered,
   fee,
   initialSlides,
   groups,
@@ -46,6 +48,8 @@ export function PresentationEditor({
   name: string;
   team: string;
   auditDate: string | null;
+  // The delivery date (YYYY-MM-DD), the same as the audit page's.
+  initialDelivered: string | null;
   fee: number;
   initialSlides: EditorSlide[];
   groups: SlideOptionGroup[];
@@ -60,6 +64,17 @@ export function PresentationEditor({
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isWalkthrough, setIsWalkthrough] = useState(walkthroughSet);
+  const [delivered, setDelivered] = useState(initialDelivered);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  async function saveDelivered(ymd: string | null) {
+    const before = delivered;
+    setDelivered(ymd);
+    const res = await setDeliveredDate(auditId, ymd);
+    if (!res.ok) {
+      setDelivered(before);
+      setError(res.error ?? "Couldn't save the delivery date.");
+    }
+  }
   const fileInput = useRef<HTMLInputElement>(null);
 
   const ordered = useMemo(
@@ -262,7 +277,7 @@ export function PresentationEditor({
         <section className="flex min-w-0 flex-col gap-4">
           <SlideBox>
             {selected === "cover" ? (
-              <CoverSlide name={name} team={team} auditDate={auditDate} />
+              <CoverSlide name={name} team={team} auditDate={auditDate} deliveredDate={delivered ? formatYmd(delivered) : null} />
             ) : selected === "closing" ? (
               <ClosingSlide fee={fee} />
             ) : current ? (
@@ -279,6 +294,28 @@ export function PresentationEditor({
               </div>
             )}
           </SlideBox>
+
+          {/* The cover's delivery date (the audit page's Delivery Date). */}
+          {selected === "cover" && (
+            <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-ink-soft">Delivery date</span>
+                <input
+                  type="date"
+                  value={delivered ?? ""}
+                  onChange={(e) => void saveDelivered(e.target.value || null)}
+                  className={`${INPUT} w-auto`}
+                />
+              </label>
+              {delivered ? (
+                <button type="button" onClick={() => void saveDelivered(null)} className="pb-2 text-xs text-ink-faint underline">
+                  Remove
+                </button>
+              ) : (
+                <span className="pb-2 text-xs text-ink-faint">Not set. Add it from the list on the right, or pick a date.</span>
+              )}
+            </div>
+          )}
 
           {current && (
             <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
@@ -388,6 +425,21 @@ export function PresentationEditor({
               Next &rarr;
             </button>
           </div>
+          {/* The delivery date, first: today, added to the cover with a click. */}
+          {!delivered && (
+            <button
+              type="button"
+              onClick={() => {
+                void saveDelivered(today);
+                select("cover");
+              }}
+              title="Add today as the delivery date on the cover (change it below the slide)"
+              className="flex flex-col rounded-xl border border-border bg-surface px-3 py-2 text-left hover:bg-accent-soft/40"
+            >
+              <span className="text-sm font-bold text-navy">Delivery date</span>
+              <span className="text-xs text-ink-soft">{formatYmd(today)} &middot; click to add to the cover</span>
+            </button>
+          )}
           {remaining.length === 0 && <p className="text-xs text-ink-faint">Every report item is on a slide.</p>}
           {remaining.map((g) => (
             <div key={g.id} className="rounded-xl border border-border bg-surface">

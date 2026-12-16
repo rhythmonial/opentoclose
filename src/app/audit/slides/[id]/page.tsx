@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatYmd } from "@/lib/audits";
+import { easternYmd, formatYmd } from "@/lib/audits";
 import { SLIDES_BUCKET } from "@/lib/auditSlides";
 import { reportEntries } from "@/lib/auditReportPdf";
 import { cleanReport } from "@/lib/auditReport";
@@ -20,7 +20,7 @@ export default async function AuditSlidesPage({ params }: { params: Promise<{ id
   );
   if (!/^[0-9a-f-]{36}$/i.test(id)) return notReady;
   const db = createAdminClient();
-  const { data: r } = await db.from("audit_requests").select("id, name, team_name, audit_date, fee, report_completed_at, report").eq("id", id).maybeSingle();
+  const { data: r } = await db.from("audit_requests").select("id, name, team_name, audit_date, delivered_at, fee, report_completed_at, report").eq("id", id).maybeSingle();
   if (!r || !r.report_completed_at) return notReady;
   const { data: rows } = await db.from("audit_slides").select("*").eq("audit_id", id).order("position").order("file_name");
   const paths = (rows ?? []).map((s) => s.image_path);
@@ -40,6 +40,7 @@ export default async function AuditSlidesPage({ params }: { params: Promise<{ id
       name={r.name}
       team={r.team_name}
       auditDate={r.audit_date ? formatYmd(r.audit_date) : null}
+      deliveredDate={r.delivered_at ? formatYmd(easternYmd(r.delivered_at)) : null}
       fee={r.fee}
       slides={slides}
     />

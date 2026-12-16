@@ -6,7 +6,17 @@ import { AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
 
 const FRAME = "relative flex aspect-video w-full flex-col overflow-hidden rounded-xl shadow-sm ring-1 ring-black/5";
 
-export function CoverSlide({ name, team, auditDate }: { name: string; team: string; auditDate: string | null }) {
+export function CoverSlide({
+  name,
+  team,
+  auditDate,
+  deliveredDate = null,
+}: {
+  name: string;
+  team: string;
+  auditDate: string | null;
+  deliveredDate?: string | null;
+}) {
   return (
     <div className={`${FRAME} items-center justify-center bg-navy text-center text-white`}>
       <img src="/brand/logo-mark-dark.png" alt="" className="mb-[3%] h-[14%] w-auto" />
@@ -14,6 +24,7 @@ export function CoverSlide({ name, team, auditDate }: { name: string; team: stri
       <div className="mt-[1.5%] font-display text-[4.2cqw] font-bold leading-tight">{team || name}</div>
       {team && <div className="mt-[1%] text-[2cqw] text-white/80">Prepared for {name}</div>}
       {auditDate && <div className="mt-[3%] text-[1.5cqw] text-white/60">Audit date: {auditDate}</div>}
+      {deliveredDate && <div className="mt-[0.6%] text-[1.5cqw] text-white/60">Delivery date: {deliveredDate}</div>}
       <div className="absolute bottom-[5%] text-[1.3cqw] text-white/60">OTC Setup with Josie</div>
     </div>
   );
