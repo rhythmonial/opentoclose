@@ -228,6 +228,8 @@ export default async function AuditRequestPage({
               initial={r.upsell_hours === null ? "" : String(r.upsell_hours)}
               fee={r.fee}
               payLink={upsellPay ? { url: upsellPay.url, amount: upsellPay.amount_cents / 100 } : null}
+              hourlyUrl={`${origin}/audit/upsell/${r.id}?plan=hourly`}
+              bundleUrl={`${origin}/audit/upsell/${r.id}?plan=bundle`}
             />
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink">Notes</span>

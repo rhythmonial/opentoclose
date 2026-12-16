@@ -61,6 +61,24 @@ Have questions? Just reply to this email.
 Josie`,
   },
   {
+    key: "updated_links",
+    label: "Updated Payment Links",
+    subject: "Updated payment links with your audit credit",
+    body: `Hi {{greeting}}!
+
+I wanted to send you updated payment links for the updates we discussed. These include the {{audit_fee}} credit for your OTC Audit, which is applied automatically at checkout.
+
+**Pay as you go:** you can pay \${{hourly_rate}}/hour [here]({{hourly_link}}). Just select the number of hours you'd like to start with, and we can go from there!
+
+**10-hour bundle:** you can purchase the 10-hour bundle for \${{bundle_price}} [here]({{bundle_link}}). Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+
+If you've already paid, just let me know and I'll make sure your credit is applied.
+
+Have questions? Just reply to this email.
+
+Josie`,
+  },
+  {
     key: "setup_offer",
     label: "Setup Offer",
     subject: "Let's get your OTC updates done",

@@ -14,15 +14,22 @@ export function UpsellFields({
   initial,
   fee,
   payLink,
+  hourlyUrl,
+  bundleUrl,
 }: {
   initial: string;
   fee: number;
   // The saved amount's Stripe pay link (copy it into an email).
   payLink: { url: string; amount: number } | null;
+  // This audit's checkout links, with the audit fee credited (hours or
+  // bundles of their choosing).
+  hourlyUrl: string;
+  bundleUrl: string;
 }) {
   const [hours, setHours] = useState(initial);
   const amount = upsellAmount(Number(hours) || null, fee);
   return (
+    <div className="flex flex-col gap-3">
     <div className="grid grid-cols-2 gap-x-6">
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">Upsell hours</span>
@@ -53,6 +60,16 @@ export function UpsellFields({
           <span className="text-xs text-ink-faint">Save to make the pay link.</span>
         )}
       </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink">
+      <span className="font-medium">Links with {money(fee)} credit:</span>
+      <span className="flex items-center gap-1">
+        Hourly <CopyIcon text={hourlyUrl} />
+      </span>
+      <span className="flex items-center gap-1">
+        10-hour bundle <CopyIcon text={bundleUrl} />
+      </span>
+    </div>
     </div>
   );
 }
