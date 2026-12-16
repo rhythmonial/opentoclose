@@ -1,6 +1,6 @@
 // The slides of an audit's presentation, 16:9: the cover, a screenshot
-// slide (title, tasks and instructions on top, the screenshot centered
-// along the bottom) and the closing slide.
+// slide (title, tasks and instructions in a column down the left, the
+// screenshot on the right, the brand top right) and the closing slide.
 /* eslint-disable @next/next/no-img-element -- screenshots come from short-lived storage links */
 import { AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
 
@@ -33,33 +33,43 @@ export function ScreenshotSlide({
   imageUrl: string | null;
 }) {
   return (
-    <div className={`${FRAME} bg-white`}>
-      <div className="flex shrink-0 flex-col gap-[0.8cqw] px-[4%] pt-[3%]">
-        <div className="flex items-baseline gap-[1.2cqw]">
+    <div className={`${FRAME} flex-row bg-white`}>
+      {/* The text: a column down the left. */}
+      <div className="flex w-[34%] shrink-0 flex-col gap-[0.9cqw] overflow-hidden py-[4%] pl-[3.5%] pr-[2%]">
+        <div className="flex items-baseline gap-[1cqw]">
           {number !== undefined && <span className="font-caption text-[1.5cqw] font-bold text-gold">{number}</span>}
-          <h2 className="font-display text-[2.6cqw] font-bold leading-tight text-navy">{title || "Untitled slide"}</h2>
+          <h2 className="font-display text-[2.3cqw] font-bold leading-tight text-navy">{title || "Untitled slide"}</h2>
         </div>
         {tasks.length > 0 && (
-          <ul className="flex flex-col gap-[0.6cqw] text-ink">
+          <ul className="flex flex-col gap-[0.8cqw] text-ink">
             {tasks.map((t) => (
-              <li key={t.label} className="flex items-start gap-[0.8cqw]">
-                <span aria-hidden className="mt-[0.35cqw] inline-block h-[1.2cqw] w-[1.2cqw] shrink-0 rounded-[0.2cqw] border-[0.15cqw] border-navy" />
+              <li key={t.label} className="flex items-start gap-[0.7cqw]">
+                <span aria-hidden className="mt-[0.3cqw] inline-block h-[1.1cqw] w-[1.1cqw] shrink-0 rounded-[0.2cqw] border-[0.15cqw] border-navy" />
                 <span className="min-w-0">
-                  <span className="block text-[1.45cqw] font-semibold leading-snug">{t.label}</span>
-                  {t.text && <span className="block whitespace-pre-line text-[1.2cqw] leading-snug text-ink-soft">{t.text}</span>}
+                  <span className="block text-[1.3cqw] font-semibold leading-snug">{t.label}</span>
+                  {t.text && <span className="block whitespace-pre-line text-[1.05cqw] leading-snug text-ink-soft">{t.text}</span>}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        {notes.trim() && <p className="whitespace-pre-line text-[1.3cqw] text-ink-soft">{notes}</p>}
+        {notes.trim() && <p className="whitespace-pre-line text-[1.1cqw] leading-snug text-ink-soft">{notes}</p>}
       </div>
-      {/* The screenshot fills what's left, centered along the bottom. */}
-      <div className="flex min-h-0 flex-1 items-end justify-center px-[4%] pt-[1.5%]">
+      {/* The screenshot: right side, centered top to bottom, with the brand
+          above it on the right. */}
+      <div className="relative flex min-w-0 flex-1 items-center justify-end py-[7%] pr-[3%]">
+        <div className="absolute right-[3%] top-[3%] flex items-center gap-[0.7cqw]">
+          <img src="/brand/logo-mark.png" alt="" className="h-[2.4cqw] w-auto" />
+          <span className="font-display text-[1.3cqw] font-bold text-navy">OTC Setup with Josie</span>
+        </div>
         {imageUrl ? (
-          <img src={imageUrl} alt={title} className="max-h-full max-w-full rounded-t-[0.6cqw] object-contain object-bottom shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" />
+          <img
+            src={imageUrl}
+            alt={title}
+            className="max-h-full max-w-full rounded-[0.6cqw] object-contain shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_0.4cqw_1.2cqw_rgba(0,0,0,0.08)]"
+          />
         ) : (
-          <div className="mb-[3%] text-[1.4cqw] text-ink-faint">Screenshot unavailable</div>
+          <div className="text-[1.4cqw] text-ink-faint">Screenshot unavailable</div>
         )}
       </div>
     </div>
