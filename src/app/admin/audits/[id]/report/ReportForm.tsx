@@ -33,15 +33,16 @@ export function ReportForm({
   const [status, setStatus] = useState<"saving" | "saved" | "error" | "changed" | null>(null);
   const [delivered, setDelivered] = useState(initialDelivered);
 
-  // Run Report: saves it as complete, then opens the PDF in a new tab (to
-  // build the walkthrough beside it). Opening it delivers it, so
-  // today becomes its delivered date if it hasn't one.
+  // Create Presentation: saves it as complete, then opens the presentation
+  // builder in a new window, to add the screenshots and assign the report's
+  // items to slides. It delivers the report, so today becomes its delivered
+  // date if it hasn't one.
   async function runReport() {
     // Opened now, while it's still the click, so it isn't blocked as a popup.
     const tab = window.open("", "_blank");
     setComplete(true);
     await save(true, true);
-    const url = `/admin/audits/${id}/report/pdf?view=1`;
+    const url = `/admin/audits/${id}/presentation`;
     if (tab) tab.location.href = url;
     else window.open(url, "_blank");
     if (!delivered) {
@@ -150,8 +151,8 @@ export function ReportForm({
               onClick={() => void runReport()}
               title={
                 complete
-                  ? "Report has been run. Run again to save the latest answers and open the PDF."
-                  : "Run the report: marks it complete and delivered, and opens the PDF in a new tab"
+                  ? "Saves the latest answers and opens the presentation builder"
+                  : "Marks the report complete and delivered, and opens the presentation builder in a new window"
               }
               className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white ${complete ? "bg-success" : "bg-danger"}`}
             >
@@ -160,14 +161,14 @@ export function ReportForm({
                   <path d="M5 12l5 5L20 7" />
                 </svg>
               )}
-              Run Report
+              Create Presentation
             </button>
           </div>
         </div>
 
         <p className="mb-3 text-xs text-ink-faint print:hidden">
           Work through each step as you audit. Changes save on their own; text boxes take Markdown (
-          <code>- bullets</code>, <code>**bold**</code>). Run Report when you&rsquo;re done; download the PDF from the audit page.
+          <code>- bullets</code>, <code>**bold**</code>). Create Presentation when you&rsquo;re done; download the PDF from the audit page.
         </p>
 
         {/* The report. */}

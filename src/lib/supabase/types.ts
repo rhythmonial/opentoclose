@@ -561,6 +561,42 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_slides: {
+        Row: {
+          id: string
+          audit_id: string
+          position: number
+          file_name: string
+          image_path: string
+          title: string
+          items: string[]
+          notes: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          audit_id: string
+          position: number
+          file_name: string
+          image_path: string
+          title?: string
+          items?: string[]
+          notes?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          audit_id?: string
+          position?: number
+          file_name?: string
+          image_path?: string
+          title?: string
+          items?: string[]
+          notes?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       audit_requests: {
         Row: {
           id: string

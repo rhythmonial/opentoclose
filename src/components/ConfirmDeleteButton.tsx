@@ -14,9 +14,12 @@ const SIZES = {
 export function ConfirmDeleteButton({
   title,
   size = "md",
+  onConfirm,
 }: {
   title: string;
   size?: keyof typeof SIZES;
+  // Outside a form: called on the confirming click instead of submitting.
+  onConfirm?: () => void;
 }) {
   const [armedAt, setArmedAt] = useState<number | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
@@ -45,7 +48,7 @@ export function ConfirmDeleteButton({
   return (
     <button
       ref={ref}
-      type={armed ? "submit" : "button"}
+      type={armed && !onConfirm ? "submit" : "button"}
       title={armed ? undefined : title}
       aria-label={armed ? `Confirm: ${title}` : title}
       onClick={(e) => {
@@ -57,6 +60,9 @@ export function ConfirmDeleteButton({
         } else if (Date.now() - armedAt < 400) {
           // A double-click shouldn't arm and confirm in one go.
           e.preventDefault();
+        } else if (onConfirm) {
+          setArmedAt(null);
+          onConfirm();
         }
       }}
       className={`inline-flex ${box} items-center justify-center rounded-lg border transition-all duration-200 ${
