@@ -39,13 +39,14 @@ Josie`,
     key: "send_report",
     label: "Send Report",
     subject: "Your OTC Audit Report is ready",
-    body: `Hi {{first_name}}!
+    body: `Hi {{first_name}} & Team!
 
-Your OTC Audit is complete! Here's your slideshow walkthrough, showing where to find each correction in your account.
+Your OTC Audit is complete! Here's your OTC Audit Report and Presentation showing where to find each correction in your account.
 
-{{video_link}}
+Report: {{report_link}}
+Presentation: {{video_link}}
 
-The report attached breaks down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the walkthrough or refer to the report as your checklist.
+These will break down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the presentation and use the report as a checklist.
 {{#upsell}}
 Want me to make these updates for you? Based on what I found, I estimate about {{upsell_hours}} hours of work between 1-on-1 and implementation time.
 {{#bundle}}
