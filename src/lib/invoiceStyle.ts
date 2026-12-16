@@ -23,3 +23,17 @@ export function invoiceCreation(opts: { description: string; for?: string; kind:
 
 // The note under the pay button.
 export const checkoutNote = (text: string) => ({ submit: { message: text } });
+
+// The checkout page's look: a navy panel with the logo, a gold pay button
+// and rounded corners, instead of Stripe's plain white page. (Payment links
+// can't set this; they use the brand settings in the Stripe dashboard.)
+export const checkoutBranding = (origin: string) =>
+  ({
+    display_name: "OTC Setup with Josie",
+    background_color: "#00275E",
+    button_color: "#FEB729",
+    border_style: "rounded",
+    font_family: "inter",
+    logo: { type: "url", url: `${origin}/brand/logo-mark-dark.png` },
+    icon: { type: "url", url: `${origin}/brand/logo-mark-dark.png` },
+  }) satisfies Stripe.Checkout.SessionCreateParams.BrandingSettings;

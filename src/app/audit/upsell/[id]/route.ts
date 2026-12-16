@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 import { isBundleHours, UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
-import { checkoutNote, invoiceCreation } from "@/lib/invoiceStyle";
+import { checkoutBranding, checkoutNote, invoiceCreation } from "@/lib/invoiceStyle";
 import { siteOrigin } from "@/lib/site-origin";
 
 // The price boxes at the end of an audit's report and presentation: a
@@ -75,6 +75,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         kind: "audit_upsell",
         auditId: a.id,
       }),
+      branding_settings: checkoutBranding(origin),
       custom_text: checkoutNote(`Your $${a.fee} audit fee is already credited. Hours never expire.`),
       payment_intent_data: {
         description: `OTC Setup (${plan === "bundle" ? "10-hour bundle" : "hourly"}), audit fee credited - ${a.team_name || a.name}`,
