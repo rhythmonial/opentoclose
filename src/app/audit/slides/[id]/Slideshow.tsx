@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClosingSlide, CoverSlide, ScreenshotSlide, SlideBox } from "@/components/AuditSlide";
 
-export type ShowSlide = { id: string; title: string; tasks: string[]; notes: string; url: string | null };
+export type ShowSlide = { id: string; title: string; tasks: { label: string; text: string }[]; notes: string; url: string | null };
 
 // The client's walkthrough: cover, each screenshot slide, closing. Arrow
 // keys, the buttons or a swipe move between slides; the slide number is in

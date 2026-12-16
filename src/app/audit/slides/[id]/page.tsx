@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatYmd } from "@/lib/audits";
-import { itemLabels, SLIDES_BUCKET } from "@/lib/auditSlides";
+import { SLIDES_BUCKET } from "@/lib/auditSlides";
+import { reportEntries } from "@/lib/auditReportPdf";
+import { cleanReport } from "@/lib/auditReport";
 import { Slideshow, type ShowSlide } from "./Slideshow";
 
 export const metadata: Metadata = { title: "OTC Audit Walkthrough | OTC Setup with Josie", robots: { index: false } };
@@ -18,17 +20,17 @@ export default async function AuditSlidesPage({ params }: { params: Promise<{ id
   );
   if (!/^[0-9a-f-]{36}$/i.test(id)) return notReady;
   const db = createAdminClient();
-  const { data: r } = await db.from("audit_requests").select("id, name, team_name, audit_date, fee, report_completed_at").eq("id", id).maybeSingle();
+  const { data: r } = await db.from("audit_requests").select("id, name, team_name, audit_date, fee, report_completed_at, report").eq("id", id).maybeSingle();
   if (!r || !r.report_completed_at) return notReady;
   const { data: rows } = await db.from("audit_slides").select("*").eq("audit_id", id).order("position").order("file_name");
   const paths = (rows ?? []).map((s) => s.image_path);
   const { data: signed } = paths.length ? await db.storage.from(SLIDES_BUCKET).createSignedUrls(paths, 60 * 60 * 12) : { data: [] };
   const urlFor = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
-  const labels = itemLabels();
+  const entries = reportEntries(cleanReport(r.report).checklist);
   const slides: ShowSlide[] = (rows ?? []).map((s) => ({
     id: s.id,
     title: s.title,
-    tasks: s.items.map((k) => labels[k] ?? k),
+    tasks: s.items.filter((k) => entries[k]).map((k) => entries[k]),
     notes: s.notes,
     url: urlFor.get(s.image_path) ?? null,
   }));

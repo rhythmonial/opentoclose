@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { setUrlParam } from "@/lib/urlState";
-import { SLIDES_BUCKET, type SlideOptionGroup } from "@/lib/auditSlides";
+import { SLIDES_BUCKET, type ReportEntry, type SlideOptionGroup } from "@/lib/auditSlides";
 import { ClosingSlide, CoverSlide, ScreenshotSlide, SlideBox } from "@/components/AuditSlide";
 import { CopyIcon } from "@/components/CopyButton";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
@@ -33,7 +33,7 @@ export function PresentationEditor({
   fee,
   initialSlides,
   groups,
-  labels,
+  entries,
   clientUrl,
   walkthroughSet,
   complete,
@@ -46,7 +46,7 @@ export function PresentationEditor({
   fee: number;
   initialSlides: EditorSlide[];
   groups: SlideOptionGroup[];
-  labels: Record<string, string>;
+  entries: Record<string, ReportEntry>;
   clientUrl: string;
   walkthroughSet: boolean;
   complete: boolean;
@@ -264,7 +264,7 @@ export function PresentationEditor({
               <ScreenshotSlide
                 number={ordered.indexOf(current) + 1}
                 title={current.title}
-                tasks={current.items.map((k) => labels[k] ?? k)}
+                tasks={current.items.map((k) => entries[k] ?? { label: k, text: "" })}
                 notes={current.notes}
                 imageUrl={current.url}
               />
@@ -294,11 +294,14 @@ export function PresentationEditor({
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {current.items.map((k) => (
-                      <li key={k} className="flex items-center gap-2 rounded-lg bg-bg px-3 py-1.5 text-sm">
-                        <span className="min-w-0 flex-1">{labels[k] ?? k}</span>
+                      <li key={k} className="flex items-start gap-2 rounded-lg bg-bg px-3 py-1.5 text-sm">
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-ink">{entries[k]?.label ?? k}</span>
+                          {entries[k]?.text && <span className="line-clamp-2 block text-xs text-ink-soft">{entries[k].text}</span>}
+                        </span>
                         <button
                           type="button"
-                          aria-label={`Take ${labels[k] ?? k} off this slide`}
+                          aria-label={`Take ${entries[k]?.label ?? k} off this slide`}
                           onClick={() => change(current.id, { items: current.items.filter((x) => x !== k) }, true)}
                           className="text-ink-faint hover:text-danger"
                         >
@@ -325,8 +328,22 @@ export function PresentationEditor({
 
         {/* Report items to assign */}
         <aside className="flex flex-col gap-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
-          <div className="text-xs font-semibold text-ink-soft">
-            {current ? "Click to add to this slide" : "Pick a screenshot slide to add report items"}
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 text-xs font-semibold text-ink-soft">
+              {current ? "Click to add to this slide" : "Pick a screenshot slide to add report items"}
+            </span>
+            {/* On to the next slide. */}
+            <button
+              type="button"
+              disabled={selected === "closing"}
+              onClick={() => {
+                const ids = ["cover", ...ordered.map((s) => s.id), "closing"];
+                select(ids[Math.min(ids.length - 1, ids.indexOf(selected) + 1)]);
+              }}
+              className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+            >
+              Next &rarr;
+            </button>
           </div>
           {remaining.length === 0 && <p className="text-xs text-ink-faint">Every report item is on a slide.</p>}
           {remaining.map((g) => (
@@ -348,9 +365,11 @@ export function PresentationEditor({
                       type="button"
                       disabled={!current}
                       onClick={() => assign([it.key], it.label)}
-                      className="w-full px-3 py-1 text-left text-sm text-ink hover:bg-accent-soft/40 disabled:cursor-default disabled:text-ink-soft disabled:hover:bg-transparent"
+                      title={it.text}
+                      className="w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-accent-soft/40 disabled:cursor-default disabled:text-ink-soft disabled:hover:bg-transparent"
                     >
-                      {it.label}
+                      <span className="block font-semibold">{it.label}</span>
+                      {it.text && <span className="line-clamp-2 block text-xs font-normal text-ink-soft">{it.text}</span>}
                     </button>
                   </li>
                 ))}

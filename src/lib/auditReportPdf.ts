@@ -389,6 +389,27 @@ type Output =
 // gets a box to tick off.
 const FACT_TYPES = new Set(["select", "multiselect", "number", "checklist"]);
 
+// What the client's report says for each answered item: its heading and
+// its text (a list's names on their own lines), for the presentation.
+export function reportEntries(v: ChecklistValues): Record<string, { label: string; text: string }> {
+  const out: Record<string, { label: string; text: string }> = {};
+  for (const step of AUDIT_CHECKLIST)
+    for (const sec of step.sections)
+      for (const item of sec.items) {
+        const o = itemOutput(item, v);
+        if (!o) continue;
+        const text =
+          o.kind === "checklist"
+            ? o.options.filter((x) => x.on).map((x) => x.name).join(", ")
+            : o.kind === "list"
+              ? [o.text, ...o.list.map((x) => `- ${x}`)].join("\n")
+              : o.text;
+        if (o.kind === "checklist" && !text) continue;
+        out[item.key] = { label: o.label, text: text === o.label ? "" : text };
+      }
+  return out;
+}
+
 function itemOutput(item: ChecklistItem, v: ChecklistValues): (Output & { key: string; todo: boolean }) | null {
   const label = reportLabel(item);
   if (label === null) return null;

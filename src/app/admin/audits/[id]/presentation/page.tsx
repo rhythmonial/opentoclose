@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { cleanReport } from "@/lib/auditReport";
 import { formatYmd } from "@/lib/audits";
-import { itemLabels, slideOptions, SLIDES_BUCKET } from "@/lib/auditSlides";
+import { slideOptions, SLIDES_BUCKET } from "@/lib/auditSlides";
+import { reportEntries } from "@/lib/auditReportPdf";
 import { siteOrigin } from "@/lib/site-origin";
 import { requireStaff } from "../../staff";
 import { PresentationEditor, type EditorSlide } from "./PresentationEditor";
@@ -45,6 +46,7 @@ export default async function PresentationPage({
     url: urlFor.get(s.image_path) ?? null,
   }));
   const { slide } = await searchParams;
+  const entries = reportEntries(cleanReport(r.report).checklist);
   const origin = await siteOrigin();
 
   return (
@@ -55,8 +57,8 @@ export default async function PresentationPage({
       auditDate={r.audit_date ? formatYmd(r.audit_date) : null}
       fee={r.fee}
       initialSlides={slides}
-      groups={slideOptions(cleanReport(r.report).checklist)}
-      labels={itemLabels()}
+      groups={slideOptions(entries)}
+      entries={entries}
       clientUrl={`${origin}/audit/slides/${r.id}`}
       walkthroughSet={r.video_link === `${origin}/audit/slides/${r.id}`}
       complete={Boolean(r.report_completed_at)}

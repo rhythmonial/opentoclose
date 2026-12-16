@@ -28,7 +28,7 @@ export function ScreenshotSlide({
 }: {
   number?: number;
   title: string;
-  tasks: string[];
+  tasks: { label: string; text: string }[];
   notes: string;
   imageUrl: string | null;
 }) {
@@ -40,11 +40,14 @@ export function ScreenshotSlide({
           <h2 className="font-display text-[2.6cqw] font-bold leading-tight text-navy">{title || "Untitled slide"}</h2>
         </div>
         {tasks.length > 0 && (
-          <ul className="flex flex-col gap-[0.3cqw] text-[1.45cqw] text-ink">
+          <ul className="flex flex-col gap-[0.6cqw] text-ink">
             {tasks.map((t) => (
-              <li key={t} className="flex items-start gap-[0.8cqw]">
+              <li key={t.label} className="flex items-start gap-[0.8cqw]">
                 <span aria-hidden className="mt-[0.35cqw] inline-block h-[1.2cqw] w-[1.2cqw] shrink-0 rounded-[0.2cqw] border-[0.15cqw] border-navy" />
-                <span>{t}</span>
+                <span className="min-w-0">
+                  <span className="block text-[1.45cqw] font-semibold leading-snug">{t.label}</span>
+                  {t.text && <span className="block whitespace-pre-line text-[1.2cqw] leading-snug text-ink-soft">{t.text}</span>}
+                </span>
               </li>
             ))}
           </ul>
