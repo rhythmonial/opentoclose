@@ -65,7 +65,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const metadata = { kind: "audit_upsell", audit_id: a.id, plan };
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
-      customer_email: a.email,
+      // No prefilled email: Stripe locks a prefilled one, and the invoice
+      // should have whoever is actually paying (the owner or the audit contact).
+      customer_creation: "always",
+      name_collection: { business: { enabled: true, optional: true } },
       line_items: [line],
       discounts: [{ coupon: couponId }],
       metadata,

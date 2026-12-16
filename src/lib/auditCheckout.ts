@@ -7,13 +7,15 @@ import { checkoutBranding, invoiceCreation } from "@/lib/invoiceStyle";
 // are made), back to the thank-you page once paid. null if Stripe can't be
 // reached.
 export async function auditCheckoutUrl(
-  request: { id: string; email: string; fee: number },
+  request: { id: string; fee: number },
   origin: string,
 ): Promise<string | null> {
   try {
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
-      customer_email: request.email,
+      // No prefilled email (Stripe locks it): the invoice gets whoever pays.
+      customer_creation: "always",
+      name_collection: { business: { enabled: true, optional: true } },
       client_reference_id: `${AUDIT_REF_PREFIX}${request.id}`,
       metadata: { kind: "audit", audit_request_id: request.id },
       branding_settings: checkoutBranding(origin),
