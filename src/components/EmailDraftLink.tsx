@@ -1,9 +1,7 @@
 "use client";
 
-// A link that drafts an email: on a phone it's a mailto: link, which opens
-// the email app (Gmail, when it's the phone's default); on a computer it
-// opens a Gmail draft in a new tab (mailto: there needs a desktop email app
-// set as the default).
+// A link that drafts an email in the browser's default mail app (a mailto:
+// link), with the to, cc, subject and body filled in.
 export function EmailDraftLink({
   to,
   cc,
@@ -20,23 +18,11 @@ export function EmailDraftLink({
   className?: string;
   children: React.ReactNode;
 }) {
-  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}${cc ? `&cc=${encodeURIComponent(cc)}` : ""}&su=${encodeURIComponent(
-    subject,
-  )}&body=${encodeURIComponent(body)}`;
-  const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  // Line breaks need the CRLF form for mail apps to keep them.
+  const text = body.replace(/\r?\n/g, "\r\n");
+  const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   return (
-    <a
-      href={gmail}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => {
-        if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
-          e.preventDefault();
-          window.location.href = mailto;
-        }
-      }}
-      className={className}
-    >
+    <a href={mailto} className={className}>
       {children}
     </a>
   );
