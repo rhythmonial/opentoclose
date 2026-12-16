@@ -82,15 +82,17 @@ export function ClosingSlide({ fee }: { fee: number }) {
     <div className={`${FRAME} items-center justify-center bg-navy px-[10%] text-center text-white`}>
       <div className="font-caption text-[1.6cqw] font-semibold uppercase tracking-wide text-gold">What&rsquo;s next</div>
       <div className="mt-[1.5%] font-display text-[3.8cqw] font-bold leading-tight">Want us to make these updates?</div>
-      <div className="mt-[3%] grid w-full grid-cols-2 gap-[2.5%] text-left">
-        <div className="rounded-[1cqw] bg-white/10 p-[4%]">
-          <div className="font-display text-[3cqw] font-bold">${UPSELL_HOURLY_RATE}/hour</div>
-          <div className="mt-[2%] text-[1.4cqw] leading-snug text-white/80">Pay as you go for the updates you&rsquo;d like done.</div>
-        </div>
-        <div className="rounded-[1cqw] bg-gold/20 p-[4%] ring-1 ring-gold/50">
-          <div className="font-display text-[3cqw] font-bold">$999 <span className="text-[1.6cqw] font-semibold text-white/80">for 10 hours</span></div>
-          <div className="mt-[2%] text-[1.4cqw] leading-snug text-white/80">The 10-hour bundle, about $100/hour.</div>
-        </div>
+      <div className="mt-[3%] grid w-full grid-cols-2 gap-[2.5%]">
+        {[
+          { price: `$${UPSELL_HOURLY_RATE}`, unit: "per hour", note: "Pay as you go for the updates you'd like done." },
+          { price: "$999", unit: "for 10 hours", note: "The 10-hour bundle, about $100/hour." },
+        ].map((o) => (
+          <div key={o.unit} className="flex flex-col items-center rounded-[1cqw] bg-white p-[4%] text-center">
+            <div className="font-display text-[3cqw] font-bold leading-tight text-navy">{o.price}</div>
+            <div className="text-[1.4cqw] font-semibold text-accent">{o.unit}</div>
+            <div className="mt-[3%] text-[1.35cqw] leading-snug text-ink-soft">{o.note}</div>
+          </div>
+        ))}
       </div>
       <p className="mt-[3%] text-[1.6cqw] leading-snug text-white/85">Your ${fee} audit fee is credited toward either one.</p>
       <p className="mt-[1.5%] text-[1.8cqw] leading-snug text-white/85">
