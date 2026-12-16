@@ -101,7 +101,7 @@ export function ClosingSlide({ fee, auditId }: { fee: number; auditId: string })
         ].map((o) => (
           <a
             key={o.unit}
-            href={`/audit/upsell/${auditId}?plan=${o.plan}`}
+            href={`/audit/setup/${auditId}?plan=${o.plan}`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex flex-col items-center rounded-[1cqw] border-[0.3cqw] border-gold bg-white p-[4%] text-center transition hover:-translate-y-0.5 hover:shadow-lg"

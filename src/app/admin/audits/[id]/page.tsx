@@ -173,8 +173,8 @@ export default async function AuditRequestPage({
                 audit_fee: `$${r.fee}`,
                 upsell_pricing: r.upsell_hours ? upsellPricing(Number(r.upsell_hours)) : "[pricing]",
                 upsell_link: upsellPay?.url ?? "[save the upsell hours to make the pay link]",
-                hourly_link: `${origin}/audit/upsell/${r.id}?plan=hourly`,
-                bundle_link: `${origin}/audit/upsell/${r.id}?plan=bundle`,
+                hourly_link: `${origin}/audit/setup/${r.id}?plan=hourly`,
+                bundle_link: `${origin}/audit/setup/${r.id}?plan=bundle`,
                 has_upsell: Boolean(r.upsell_hours && Number(r.upsell_hours) > 0),
                 is_bundle: isBundleHours(r.upsell_hours ? Number(r.upsell_hours) : null),
                 upsell_amount:
@@ -228,8 +228,8 @@ export default async function AuditRequestPage({
               initial={r.upsell_hours === null ? "" : String(r.upsell_hours)}
               fee={r.fee}
               payLink={upsellPay ? { url: upsellPay.url, amount: upsellPay.amount_cents / 100 } : null}
-              hourlyUrl={`${origin}/audit/upsell/${r.id}?plan=hourly`}
-              bundleUrl={`${origin}/audit/upsell/${r.id}?plan=bundle`}
+              hourlyUrl={`${origin}/audit/setup/${r.id}?plan=hourly`}
+              bundleUrl={`${origin}/audit/setup/${r.id}?plan=bundle`}
             />
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink">Notes</span>
