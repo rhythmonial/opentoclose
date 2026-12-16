@@ -16,6 +16,7 @@ export function ReportForm({
   videoLink,
   initial,
   initialComplete,
+  initialReportLinked,
 }: {
   id: string;
   name: string;
@@ -26,6 +27,8 @@ export function ReportForm({
   videoLink: string | null;
   initial: AuditReport;
   initialComplete: boolean;
+  // Create Report has put the report's link on the audit.
+  initialReportLinked: boolean;
 }) {
   const [report, setReport] = useState(initial);
   const [complete, setComplete] = useState(initialComplete);
@@ -38,11 +41,13 @@ export function ReportForm({
   // Create Report: saves it as complete and puts its client link in the
   // audit's Report link field.
   const [reportNote, setReportNote] = useState<string | null>(null);
+  const [reportLinked, setReportLinked] = useState(initialReportLinked);
   async function createReport() {
     setComplete(true);
     await save(true, true);
     const res = await createReportLink(id);
     setReportNote(res.ok ? "Report link added to the audit" : (res.error ?? "Couldn't add the report link."));
+    if (res.ok) setReportLinked(true);
   }
 
   async function runReport() {
@@ -152,9 +157,18 @@ export function ReportForm({
             <button
               type="button"
               onClick={() => void createReport()}
-              title="Marks the report complete and adds its client link to the audit's Report link field"
-              className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft/40"
+              title={
+                reportLinked
+                  ? "Report created. Click again to save the latest answers."
+                  : "Marks the report complete and adds its client link to the audit's Report link field"
+              }
+              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white ${reportLinked ? "bg-success" : "bg-danger"}`}
             >
+              {reportLinked && (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+              )}
               Create Report
             </button>
             {/* Marks the report complete (its client link works from then on). */}

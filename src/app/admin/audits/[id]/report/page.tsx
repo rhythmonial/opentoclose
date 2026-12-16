@@ -37,6 +37,7 @@ export default async function AuditReportPage({
       videoLink={r.video_link}
       initial={cleanReport(r.report)}
       initialComplete={Boolean(r.report_completed_at)}
+      initialReportLinked={Boolean(r.report_link)}
     />
   );
 }
