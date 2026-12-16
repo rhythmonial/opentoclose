@@ -9,7 +9,7 @@ import { DeleteAudit } from "./DeleteAudit";
 import { LinkInput } from "./LinkInput";
 import { AutoSaveForm } from "./AutoSaveForm";
 import { PayLink } from "./PayLink";
-import { PasswordInput } from "./PasswordInput";
+import { PasswordInput, UsernameInput } from "./PasswordInput";
 import { TeamOwner } from "./TeamOwner";
 import { auditReportLink } from "@/lib/auditReportFile";
 import { UpsellFields } from "./UpsellFields";
@@ -145,7 +145,7 @@ export default async function AuditRequestPage({
               </div>
               <label className="flex flex-col gap-1">
                 <span className={LABEL}>OTC username</span>
-                <input name="otc_username" defaultValue={r.otc_username ?? ""} autoComplete="off" className={INPUT} />
+                <UsernameInput name="otc_username" initial={r.otc_username ?? ""} />
               </label>
               <label className="flex flex-col gap-1">
                 <span className={LABEL}>OTC password</span>
