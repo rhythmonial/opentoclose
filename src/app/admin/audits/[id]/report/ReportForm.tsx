@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { type AuditReport } from "@/lib/auditReport";
-import { saveAuditReport } from "../../actions";
+import { createReportLink, saveAuditReport } from "../../actions";
 import { ChecklistFields } from "./ChecklistFields";
 
 export function ReportForm({
@@ -35,6 +35,16 @@ export function ReportForm({
   // Create Presentation: saves it as complete, then opens the presentation
   // builder in a new window, to add the screenshots and assign the report's
   // items to slides. The delivery date is set there.
+  // Create Report: saves it as complete and puts its client link in the
+  // audit's Report link field.
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  async function createReport() {
+    setComplete(true);
+    await save(true, true);
+    const res = await createReportLink(id);
+    setReportNote(res.ok ? "Report link added to the audit" : (res.error ?? "Couldn't add the report link."));
+  }
+
   async function runReport() {
     // Opened now, while it's still the click, so it isn't blocked as a popup.
     const tab = window.open("", "_blank");
@@ -139,6 +149,14 @@ export function ReportForm({
                 <rect x="7" y="13" width="10" height="8" rx="1" />
               </svg>
             </button>
+            <button
+              type="button"
+              onClick={() => void createReport()}
+              title="Marks the report complete and adds its client link to the audit's Report link field"
+              className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft/40"
+            >
+              Create Report
+            </button>
             {/* Marks the report complete (its client link works from then on). */}
             <button
               type="button"
@@ -160,6 +178,7 @@ export function ReportForm({
           </div>
         </div>
 
+        {reportNote && <p className="mb-2 text-sm font-semibold text-success print:hidden">{reportNote}</p>}
         <p className="mb-3 text-xs text-ink-faint print:hidden">
           Work through each step as you audit. Changes save on their own; text boxes take Markdown (
           <code>- bullets</code>, <code>**bold**</code>). Create Presentation when you&rsquo;re done; download the PDF from the audit page.

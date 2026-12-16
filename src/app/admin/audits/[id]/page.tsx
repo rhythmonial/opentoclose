@@ -164,30 +164,46 @@ export default async function AuditRequestPage({
               </label>
             </div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink">Walkthrough link</span>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-ink">Presentation</span>
                 <LinkInput name="video_link" initial={r.video_link ?? ""} />
-                {r.video_link && (
-                  <a href={r.video_link} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent">
-                    Open video &#8599;
+                <span className="flex flex-wrap items-center gap-1">
+                  {r.video_link && (
+                    <a href={r.video_link} target="_blank" rel="noopener noreferrer" className="mr-2 text-xs font-semibold text-accent">
+                      View Presentation &#8599;
+                    </a>
+                  )}
+                  <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" aria-label="Edit the presentation" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                    </svg>
+                  </Link>
+                  <a href={`/admin/audits/${r.id}/presentation/pdf`} title="Download the presentation (PDF)" aria-label="Download the presentation" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 3v12" />
+                      <path d="M7 10l5 5 5-5" />
+                      <path d="M5 21h14" />
+                    </svg>
                   </a>
-                )}
-              </label>
+                </span>
+              </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-ink">Report</span>
-                <span className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href={`/admin/audits/${r.id}/report`}
-                    className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft/40"
-                  >
-                    Open form
+                <LinkInput name="report_link" initial={r.report_link ?? ""} />
+                <span className="flex flex-wrap items-center gap-1">
+                  {r.report_link && (
+                    <a href={r.report_link} target="_blank" rel="noopener noreferrer" className="mr-2 text-xs font-semibold text-accent">
+                      View Report &#8599;
+                    </a>
+                  )}
+                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" aria-label="Edit the report" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                    </svg>
                   </Link>
-                  <a
-                    href={`/admin/audits/${r.id}/report/pdf`}
-                    title="Download PDF"
-                    aria-label="Download PDF"
-                    className="rounded-lg p-2 text-accent hover:bg-accent-soft/40"
-                  >
+                  <a href={`/admin/audits/${r.id}/report/pdf`} title="Download the report (PDF)" aria-label="Download the report" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 3v12" />
                       <path d="M7 10l5 5 5-5" />

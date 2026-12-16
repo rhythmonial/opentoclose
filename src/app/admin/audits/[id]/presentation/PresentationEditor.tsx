@@ -234,9 +234,9 @@ export function PresentationEditor({
               else setIsWalkthrough(true);
             }}
             className={`rounded-lg px-3 py-2 text-xs font-semibold ${isWalkthrough ? "bg-success-soft text-success" : "border border-border text-ink-soft hover:text-ink"}`}
-            title="Use this slideshow as the walkthrough link in the Send Report email and the report"
+            title="Put this slideshow's link in the audit's Presentation field (used in the Send Report email and the report)"
           >
-            {isWalkthrough ? "✓ Walkthrough link" : "Use as walkthrough link"}
+            {isWalkthrough ? "✓ Presentation link" : "Use as presentation link"}
           </button>
         </div>
       </div>

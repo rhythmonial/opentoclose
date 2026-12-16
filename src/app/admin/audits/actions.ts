@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { requireStaff } from "./staff";
 import { cleanReport } from "@/lib/auditReport";
 import { encryptCredential } from "@/lib/auditCredentials";
+import { auditReportLink } from "@/lib/auditReportFile";
+import { siteOrigin } from "@/lib/site-origin";
 import { DELIVERED_OR_LATER, easternYmd, isAuditStatus, isYmd, PAID_OR_LATER, upsellAmount, ymdToTimestamp } from "@/lib/audits";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -31,6 +33,7 @@ export async function updateAuditRequest(form: FormData) {
   const deliveredDate = String(form.get("delivered_date") ?? "").trim();
   const notes = String(form.get("notes") ?? "").trim().slice(0, 10000);
   const video = String(form.get("video_link") ?? "").trim().slice(0, 1000);
+  const reportLink = String(form.get("report_link") ?? "").trim().slice(0, 1000);
   const username = String(form.get("otc_username") ?? "").trim().slice(0, 200);
   const password = String(form.get("otc_password") ?? "").slice(0, 200);
   const hoursRaw = String(form.get("upsell_hours") ?? "").trim();
@@ -41,7 +44,8 @@ export async function updateAuditRequest(form: FormData) {
   if (deliveredDate && !isYmd(deliveredDate)) redirect(`${back}?error=Pick+a+valid+delivered+date.`);
   if (upsellHours !== null && (!Number.isFinite(upsellHours) || upsellHours < 0 || upsellHours > 9999))
     redirect(`${back}?error=Upsell+hours+must+be+a+number.`);
-  if (video && !isLink(video)) redirect(`${back}?error=Video+link+must+start+with+http.`);
+  if (video && !isLink(video)) redirect(`${back}?error=Presentation+link+must+start+with+http.`);
+  if (reportLink && !isLink(reportLink)) redirect(`${back}?error=Report+link+must+start+with+http.`);
 
 
   const now = new Date().toISOString();
@@ -58,6 +62,7 @@ export async function updateAuditRequest(form: FormData) {
       delivered_at: deliveredAt,
       notes: notes || null,
       video_link: video || null,
+      report_link: reportLink || null,
       otc_username: username || null,
       otc_password_enc: password ? encryptCredential(password) : null,
       // Its amount: the hours at the hourly rate, less the audit fee.
@@ -168,4 +173,16 @@ export async function markReportDelivered(id: string): Promise<{ ok: boolean; de
     refresh(id);
   }
   return { ok: true, delivered: easternYmd(deliveredAt) };
+}
+
+// Create Report: the report's client link goes in its Report link field
+// (the report is marked complete first, so the link works).
+export async function createReportLink(id: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+  if (!UUID.test(id)) return { ok: false, error: "Unknown request." };
+  const supabase = await requireStaff();
+  const url = auditReportLink(await siteOrigin(), id);
+  const { error } = await supabase.from("audit_requests").update({ report_link: url }).eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  refresh(id);
+  return { ok: true, url };
 }
