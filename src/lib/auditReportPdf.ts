@@ -1,7 +1,7 @@
 import "server-only";
 import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
-import { AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { AUDIT_TEXT_NUMBER, UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
 import { AUDIT_CHECKLIST, REPORT_PAIRS, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
@@ -361,7 +361,7 @@ export async function auditReportPdf({
   }
 
   // Closing: the implementation offer.
-  const offer = `Implementation is $${UPSELL_HOURLY_RATE}/hour, and your $${fee} audit fee is credited toward it. Reply to this email or text ${AUDIT_TEXT_NUMBER} to get started.`;
+  const offer = `Implementation is $${UPSELL_HOURLY_RATE}/hour, or $${UPSELL_BUNDLE.price} for a 10-hour bundle, and your $${fee} audit fee is credited toward either one. Reply to this email or text ${AUDIT_TEXT_NUMBER} to get started.`;
   const offerLines = w.wrap(offer, font, 10, W - 2 * M - 28);
   const boxH = 26 + offerLines.length * 14 + 10;
   w.y -= 16;

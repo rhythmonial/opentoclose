@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { accessLabel, AUDIT_STATUSES, AUDIT_TZ, easternYmd, formatYmd, reportDue } from "@/lib/audits";
+import { accessLabel, AUDIT_STATUSES, AUDIT_TZ, easternYmd, formatYmd, reportDue, upsellPricing } from "@/lib/audits";
 import { decryptCredential } from "@/lib/auditCredentials";
 import { requireStaff } from "../staff";
 import { StatusBadge } from "../StatusBadge";
@@ -137,6 +137,7 @@ export default async function AuditRequestPage({
                 report_link: auditReportLink(origin, r.id),
                 upsell_hours: r.upsell_hours === null ? "[hours]" : String(r.upsell_hours),
                 audit_fee: `$${r.fee}`,
+                upsell_pricing: r.upsell_hours ? upsellPricing(Number(r.upsell_hours)) : "[pricing]",
                 upsell_amount:
                   r.upsell_amount === null
                     ? "[amount]"
@@ -165,52 +166,34 @@ export default async function AuditRequestPage({
             </div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink">Presentation</span>
-                <LinkInput name="video_link" initial={r.video_link ?? ""} />
-                <span className="flex flex-wrap items-center gap-1">
-                  {r.video_link && (
-                    <a href={r.video_link} target="_blank" rel="noopener noreferrer" className="mr-2 text-xs font-semibold text-accent">
-                      View Presentation &#8599;
-                    </a>
-                  )}
-                  <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" aria-label="Edit the presentation" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                    </svg>
+                <span className="flex items-center gap-1">
+                  <span className="mr-1 text-sm font-medium text-ink">Presentation</span>
+                  <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" aria-label="Edit the presentation" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
                   </Link>
-                  <a href={`/admin/audits/${r.id}/presentation/pdf`} title="Download the presentation (PDF)" aria-label="Download the presentation" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 3v12" />
-                      <path d="M7 10l5 5 5-5" />
-                      <path d="M5 21h14" />
-                    </svg>
+                  <a href={r.video_link || `/audit/slides/${r.id}`} target="_blank" rel="noopener noreferrer" title="View the presentation as the client sees it" aria-label="View the presentation" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                  </a>
+                  <a href={`/admin/audits/${r.id}/presentation/pdf`} title="Download the presentation (PDF)" aria-label="Download the presentation" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
                   </a>
                 </span>
+                <LinkInput name="video_link" initial={r.video_link ?? ""} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink">Report</span>
-                <LinkInput name="report_link" initial={r.report_link ?? ""} />
-                <span className="flex flex-wrap items-center gap-1">
-                  {r.report_link && (
-                    <a href={r.report_link} target="_blank" rel="noopener noreferrer" className="mr-2 text-xs font-semibold text-accent">
-                      View Report &#8599;
-                    </a>
-                  )}
-                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" aria-label="Edit the report" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                    </svg>
+                <span className="flex items-center gap-1">
+                  <span className="mr-1 text-sm font-medium text-ink">Report</span>
+                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" aria-label="Edit the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
                   </Link>
-                  <a href={`/admin/audits/${r.id}/report/pdf`} title="Download the report (PDF)" aria-label="Download the report" className="rounded-lg p-2 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 3v12" />
-                      <path d="M7 10l5 5 5-5" />
-                      <path d="M5 21h14" />
-                    </svg>
+                  <a href={r.report_link || `/audit/report/${r.id}`} target="_blank" rel="noopener noreferrer" title="View the report as the client sees it" aria-label="View the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                  </a>
+                  <a href={`/admin/audits/${r.id}/report/pdf`} title="Download the report (PDF)" aria-label="Download the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
                   </a>
                 </span>
+                <LinkInput name="report_link" initial={r.report_link ?? ""} />
               </div>
             </div>
             <UpsellFields initial={r.upsell_hours === null ? "" : String(r.upsell_hours)} fee={r.fee} />

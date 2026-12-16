@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { UPSELL_HOURLY_RATE, upsellAmount } from "@/lib/audits";
+import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE, isBundleHours, upsellAmount } from "@/lib/audits";
 
 const INPUT =
   "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent";
@@ -32,7 +32,9 @@ export function UpsellFields({ initial, fee }: { initial: string; fee: number })
           {amount !== null && (
             <span className="text-xs text-ink-faint">
               {" "}
-              ({hours} hrs &times; {money(UPSELL_HOURLY_RATE)} &minus; {money(fee)} credit)
+              {isBundleHours(Number(hours))
+                ? `(${Number(hours) / UPSELL_BUNDLE.hours} × 10-hour bundle at ${money(UPSELL_BUNDLE.price)} − ${money(fee)} credit)`
+                : `(${hours} hrs × ${money(UPSELL_HOURLY_RATE)} − ${money(fee)} credit)`}
             </span>
           )}
         </span>

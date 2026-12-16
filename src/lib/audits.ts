@@ -99,5 +99,16 @@ export const DELIVERED_OR_LATER = ["delivered", "upsold"];
 // The upsell is billed hourly, less the audit fee (it's credited toward
 // the work).
 export const UPSELL_HOURLY_RATE = 125;
+// Hours in whole 10-hour blocks are priced as 10-hour bundles ($999 each);
+// anything else is hourly.
+export const UPSELL_BUNDLE = { hours: 10, price: 999 } as const;
+export const isBundleHours = (hours: number | null) => !!hours && hours > 0 && hours % UPSELL_BUNDLE.hours === 0;
+export const upsellGross = (hours: number) =>
+  isBundleHours(hours) ? (hours / UPSELL_BUNDLE.hours) * UPSELL_BUNDLE.price : hours * UPSELL_HOURLY_RATE;
 export const upsellAmount = (hours: number | null, fee = AUDIT_FEE) =>
-  hours && hours > 0 ? Math.max(0, hours * UPSELL_HOURLY_RATE - fee) : null;
+  hours && hours > 0 ? Math.max(0, upsellGross(hours) - fee) : null;
+// "2 × 10-hour bundle at $999" or "12 hrs × $125", for the upsell email.
+export const upsellPricing = (hours: number) =>
+  isBundleHours(hours)
+    ? `${hours / UPSELL_BUNDLE.hours === 1 ? "a" : hours / UPSELL_BUNDLE.hours} 10-hour bundle${hours / UPSELL_BUNDLE.hours === 1 ? "" : "s"} at $${UPSELL_BUNDLE.price}${hours / UPSELL_BUNDLE.hours === 1 ? "" : " each"}`
+    : `$${UPSELL_HOURLY_RATE}/hour`;
