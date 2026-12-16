@@ -163,8 +163,9 @@ export function emailHtml(text: string): string {
   const paras = text
     .replace(/\r/g, "")
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px">${p.split("\n").map(inline).join("<br>")}</p>`)
-    .join("");
+    .map((p) => p.split("\n").map(inline).join("<br>"))
+    // Blank lines, not paragraph margins: mail apps drop the margins on paste.
+    .join("<br><br>");
   return `<div style="font-family:Verdana,Geneva,sans-serif;font-size:13px;line-height:1.5">${paras}</div>`;
 }
 
