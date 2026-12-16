@@ -5,6 +5,7 @@ import { PLAN_PRICES } from "@/lib/pricing";
 import { syncSubscription } from "@/lib/billing";
 import { AUDIT_REF_PREFIX } from "@/lib/audits";
 import { markAuditPaid } from "@/lib/auditPayments";
+import { handleLinkPayment } from "@/lib/linkPayments";
 
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -30,9 +31,13 @@ export async function POST(request: Request) {
   ) {
     const session = event.data.object;
     if (session.payment_status === "paid") {
-      const error = session.client_reference_id?.startsWith(AUDIT_REF_PREFIX)
-        ? await markAuditPaid(session)
-        : await fulfill(session);
+      // An invoice link (made on the Stripe tab or for an audit upsell),
+      // an audit payment, or a client's plan, step or hours.
+      const error = session.payment_link
+        ? await handleLinkPayment(session)
+        : session.client_reference_id?.startsWith(AUDIT_REF_PREFIX)
+          ? await markAuditPaid(session)
+          : await fulfill(session);
       if (error) {
         console.error(`Stripe fulfillment failed for ${session.id}: ${error}`);
         // Non-2xx makes Stripe retry later.

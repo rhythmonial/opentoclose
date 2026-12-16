@@ -1,0 +1,64 @@
+import "server-only";
+import type Stripe from "stripe";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+
+// A payment through one of the site's invoice links. An audit's upsell link
+// marks that audit Upsold. A standard hourly or bundle link marks the
+// payer's latest delivered audit Upsold (matched by email). Josie gets an
+// email either way. Returns an error to have Stripe retry, or null.
+export async function handleLinkPayment(session: Stripe.Checkout.Session): Promise<string | null> {
+  const linkId = typeof session.payment_link === "string" ? session.payment_link : session.payment_link?.id;
+  if (!linkId) return null;
+  const db = createAdminClient();
+  const { data: link } = await db.from("payment_links").select("*").eq("stripe_link_id", linkId).maybeSingle();
+  if (!link) return null;
+
+  const email = (session.customer_details?.email ?? "").toLowerCase();
+  const payer = session.customer_details?.name || email || "Someone";
+  const paid = ((session.amount_total ?? 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+  // Which audit it's for.
+  let auditId: string | null = link.kind === "upsell" ? link.audit_id : null;
+  if (!auditId && (link.kind === "hourly" || link.kind === "bundle") && email) {
+    const { data: audit } = await db
+      .from("audit_requests")
+      .select("id")
+      .ilike("email", email)
+      .in("status", ["delivered", "in_progress"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    auditId = audit?.id ?? null;
+  }
+
+  let auditName: string | null = null;
+  if (auditId) {
+    const { data: audit } = await db.from("audit_requests").select("name, team_name, status").eq("id", auditId).maybeSingle();
+    if (audit) {
+      auditName = `${audit.name} (${audit.team_name})`;
+      if (audit.status !== "upsold") {
+        const now = new Date().toISOString();
+        const { error } = await db.from("audit_requests").update({ status: "upsold", updated_at: now }).eq("id", auditId);
+        if (error) return error.message;
+      }
+    }
+  }
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
+  await sendEmail({
+    to: SUPPORT_INBOX,
+    subject: `Payment received: ${paid} from ${payer}`,
+    heading: "Invoice link paid",
+    body: [
+      `${payer}${email && payer !== email ? ` (${email})` : ""} paid ${paid}.`,
+      `For: ${link.description}`,
+      auditName ? `Their audit, ${auditName}, is now marked Upsold.` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    ctaLabel: auditId ? "Open the audit" : "See payments",
+    ctaUrl: auditId ? `${site}/admin/audits/${auditId}` : `${site}/dashboard/stripe`,
+  });
+  return null;
+}
