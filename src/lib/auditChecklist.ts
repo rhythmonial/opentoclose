@@ -607,6 +607,113 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
     ],
   },
   {
+    key: "smart_blocks",
+    title: "Smart Blocks",
+    sections: [
+      {
+        title: "Smart Blocks",
+        items: [
+          {
+            key: "sb_few",
+            type: "check",
+            label: "No/few Smart Blocks",
+            report:
+              "Build Smart Blocks to cut down the time it takes to send emails. Adding conditional wording to your email templates means you don't have to edit each email to customize it: just review and send.",
+          },
+          {
+            key: "sb_no_categories",
+            type: "check",
+            label: "No SB categories",
+            report:
+              "Create Smart Block categories to organize your Smart Blocks, so cleanups and updates are much easier.",
+          },
+          {
+            key: "sb_no_prefixes",
+            type: "check",
+            label: "No SB prefixes",
+            report:
+              "Add a B/S/L prefix to your Smart Block names, so you know which transaction types each one is used in.",
+          },
+          {
+            key: "sb_turned_off",
+            type: "check",
+            label: "SBs are turned off",
+            report:
+              "Review your Smart Blocks that are turned off: turn on the ones you'd like to use, and delete the rest to clean up the space.",
+          },
+          {
+            key: "sb_missing_categories",
+            type: "check",
+            label: "Missing categories",
+            report:
+              "Review your Smart Blocks and add a category to the ones that are missing one.",
+          },
+          {
+            key: "sb_no_contact_loops",
+            type: "check",
+            label: "No contact loops",
+            report:
+              "Build Contact Loops to clean up how multiple contacts in the same role show when you send contact information to the parties.",
+          },
+          {
+            key: "sb_no_timeline",
+            type: "check",
+            label: "No timeline SBs",
+            report:
+              "If you use a Transaction Timeline in your email templates, create a Smart Block for each conditional date.",
+          },
+          {
+            key: "sb_no_documents",
+            type: "check",
+            label: "No document SBs",
+            report:
+              "If you use a Document Request Checklist in your email templates, create a Smart Block for each conditional document.",
+          },
+        ],
+      },
+      {
+        title: "Smart Block Groups",
+        items: [
+          {
+            key: "sbg_none",
+            type: "check",
+            label: "No SBGs",
+            report:
+              "Create Smart Block Groups for your Transaction Timeline and/or Document Request Checklist.",
+          },
+          {
+            key: "sbg_no_categories",
+            type: "check",
+            label: "No SBG categories",
+            report:
+              "Create Smart Block Group categories to organize your Smart Block Groups, so cleanups and updates are much easier.",
+          },
+          {
+            key: "sbg_no_prefixes",
+            type: "check",
+            label: "No SBG prefixes",
+            report:
+              "Add a B/S/L prefix to your Smart Block Group names, so you know which transaction types each one is used in.",
+          },
+          {
+            key: "sbg_turned_off",
+            type: "check",
+            label: "SBGs are turned off",
+            report:
+              "Review your Smart Block Groups that are turned off: turn on the ones you'd like to use, and delete the rest to clean up the space.",
+          },
+          {
+            key: "sbg_missing_categories",
+            type: "check",
+            label: "Missing categories",
+            report:
+              "Review your Smart Block Groups and add a category to the ones that are missing one.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     key: "templates",
     title: "Templates",
     sections: [
@@ -1181,6 +1288,19 @@ const REPORT_LABELS: Record<string, string | null> = {
   doc_needs_cleaning: "Break up your document templates by category",
   doc_missing_file_roles: "Add file roles to your document templates",
   doc_no_excluded: "Mark your internal documents as excluded",
+  sb_few: "Build Smart Blocks",
+  sb_no_categories: "Add Smart Block categories",
+  sb_no_prefixes: "Add prefixes to your Smart Blocks",
+  sb_turned_off: "Review the Smart Blocks that are turned off",
+  sb_missing_categories: "Categorize your Smart Blocks",
+  sb_no_contact_loops: "Build Contact Loops",
+  sb_no_timeline: "Add timeline Smart Blocks",
+  sb_no_documents: "Add document Smart Blocks",
+  sbg_none: "Build Smart Block Groups",
+  sbg_no_categories: "Add Smart Block Group categories",
+  sbg_no_prefixes: "Add prefixes to your Smart Block Groups",
+  sbg_turned_off: "Review the Smart Block Groups that are turned off",
+  sbg_missing_categories: "Categorize your Smart Block Groups",
   date_days_fields_missing: "Add calculations for your Due Days fields",
   date_multiple: "Clean up your date templates",
   field_templates_used: "Replace field templates with intake form triggers",
