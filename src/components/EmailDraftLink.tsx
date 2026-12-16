@@ -22,7 +22,7 @@ export function EmailDraftLink({
   const text = body.replace(/\r?\n/g, "\r\n");
   const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   return (
-    <a href={mailto} className={className}>
+    <a href={mailto} target="_blank" rel="noopener noreferrer" className={className}>
       {children}
     </a>
   );
