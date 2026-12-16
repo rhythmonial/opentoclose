@@ -6,6 +6,7 @@ import { StaffNav } from "@/components/StaffNav";
 import { signOut } from "@/app/login/actions";
 import { getSandboxTier } from "@/lib/devSandbox";
 import { updateProfileInfo, inviteClientAdmin, inviteStaff } from "./actions";
+import { runLegacyCleanup } from "@/app/admin/actions";
 import { BillingSection } from "@/components/BillingSection";
 import { freeMonthStatus } from "@/lib/coupons";
 import { InviteTeammateButton } from "@/components/InviteTeammateButton";
@@ -39,9 +40,11 @@ export default async function ProfilePage({
     billing_error?: string;
     hours?: string;
     hours_error?: string;
+    cleanup?: string;
+    cleanup_error?: string;
   }>;
 }) {
-  const { error, invited, saved, billing, billing_error, hours, hours_error } =
+  const { error, invited, saved, billing, billing_error, hours, hours_error, cleanup, cleanup_error } =
     await searchParams;
   const supabase = await createClient();
   const {
@@ -263,6 +266,28 @@ export default async function ProfilePage({
               </svg>
             </button>
           </form>
+
+          {/* Staff-only maintenance, at the bottom of the profile. */}
+          <section className="mt-8 w-full max-w-lg rounded-xl border border-border bg-surface p-5">
+            <h2 className="text-[15px] font-bold text-ink">Internal tools</h2>
+            <p className="mt-1 text-xs text-ink-faint">Staff-only maintenance actions.</p>
+            <h3 className="mt-4 text-sm font-semibold text-ink">Clean up legacy data</h3>
+            <p className="mt-1 text-sm text-ink-soft">
+              Removes columns and types left over from past schema changes, and deletes any smoke-test accounts. Safe to run any time:
+              it only does something if there&rsquo;s actually something left to clean.
+            </p>
+            {cleanup_error && (
+              <div className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3.5 py-2.5 text-sm text-danger">{cleanup_error}</div>
+            )}
+            {cleanup && (
+              <div className="mt-3 rounded-lg border border-success/30 bg-success-soft px-3.5 py-2.5 text-sm text-success">{cleanup}</div>
+            )}
+            <form action={runLegacyCleanup} className="mt-3">
+              <button type="submit" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">
+                Run cleanup
+              </button>
+            </form>
+          </section>
         </main>
       </div>
     );

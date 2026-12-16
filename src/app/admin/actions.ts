@@ -8,8 +8,8 @@ export async function runLegacyCleanup() {
   const { data, error } = await supabase.rpc("run_legacy_cleanup");
 
   if (error) {
-    redirect(`/admin?error=${encodeURIComponent(error.message)}`);
+    redirect(`/profile?cleanup_error=${encodeURIComponent(error.message)}`);
   }
 
-  redirect(`/admin?result=${encodeURIComponent(data ?? "Done.")}`);
+  redirect(`/profile?cleanup=${encodeURIComponent(data ?? "Done.")}`);
 }
