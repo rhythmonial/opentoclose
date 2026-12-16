@@ -23,7 +23,7 @@ I'm looking forward to getting you going!`,
     key: "audit_booked",
     label: "Audit Booked",
     subject: "Your OTC Audit is booked for {{audit_date}}",
-    body: `Hi {{first_name}}!
+    body: `Hi {{greeting}}!
 
 You're all set! Your OTC Audit is booked for {{audit_date}}, and you'll get your written report and slideshow walkthrough by {{report_due}}.
 {{#no_login}}
@@ -74,7 +74,7 @@ Josie`,
     key: "setup_offer",
     label: "Setup Offer",
     subject: "Let's get your OTC updates done",
-    body: `Hi {{first_name}}!
+    body: `Hi {{greeting}}!
 
 Now that you've had a chance to look through your audit, I'd love to take the updates off your plate.
 
@@ -88,7 +88,7 @@ Josie`,
     key: "setup_follow_up",
     label: "Setup Follow-up",
     subject: "Following up on your OTC updates",
-    body: `Hi {{first_name}}!
+    body: `Hi {{greeting}}!
 
 I wanted to follow up on your OTC Audit and see if you had any questions about the report or the updates.
 
