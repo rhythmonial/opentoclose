@@ -82,9 +82,17 @@ export function ClosingSlide({ fee }: { fee: number }) {
     <div className={`${FRAME} items-center justify-center bg-navy px-[10%] text-center text-white`}>
       <div className="font-caption text-[1.6cqw] font-semibold uppercase tracking-wide text-gold">What&rsquo;s next</div>
       <div className="mt-[1.5%] font-display text-[3.8cqw] font-bold leading-tight">Want us to make these updates?</div>
-      <p className="mt-[2.5%] text-[1.8cqw] leading-snug text-white/85">
-        Implementation is ${UPSELL_HOURLY_RATE}/hour, and your ${fee} audit fee is credited toward it.
-      </p>
+      <div className="mt-[3%] grid w-full grid-cols-2 gap-[2.5%] text-left">
+        <div className="rounded-[1cqw] bg-white/10 p-[4%]">
+          <div className="font-display text-[3cqw] font-bold">${UPSELL_HOURLY_RATE}/hour</div>
+          <div className="mt-[2%] text-[1.4cqw] leading-snug text-white/80">Pay as you go for the updates you&rsquo;d like done.</div>
+        </div>
+        <div className="rounded-[1cqw] bg-gold/20 p-[4%] ring-1 ring-gold/50">
+          <div className="font-display text-[3cqw] font-bold">$999 <span className="text-[1.6cqw] font-semibold text-white/80">for 10 hours</span></div>
+          <div className="mt-[2%] text-[1.4cqw] leading-snug text-white/80">The 10-hour bundle, about $100/hour.</div>
+        </div>
+      </div>
+      <p className="mt-[3%] text-[1.6cqw] leading-snug text-white/85">Your ${fee} audit fee is credited toward either one.</p>
       <p className="mt-[1.5%] text-[1.8cqw] leading-snug text-white/85">
         Reply to your report email or text {AUDIT_TEXT_NUMBER} to get started.
       </p>
