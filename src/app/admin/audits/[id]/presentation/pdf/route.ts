@@ -45,6 +45,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     slides,
     logo: await load("/brand/logo-mark.png"),
     logoDark: await load("/brand/logo-mark-dark.png"),
+    payUrl: `${origin}/audit/upsell/${id}`,
   });
   const file = `OTC Audit Presentation - ${r.name} (${r.team_name})`.replace(/[^\w ().-]+/g, "").slice(0, 120);
   return new Response(Buffer.from(pdf), {

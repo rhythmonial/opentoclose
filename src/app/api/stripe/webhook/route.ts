@@ -5,7 +5,7 @@ import { PLAN_PRICES } from "@/lib/pricing";
 import { syncSubscription } from "@/lib/billing";
 import { AUDIT_REF_PREFIX } from "@/lib/audits";
 import { markAuditPaid } from "@/lib/auditPayments";
-import { handleLinkPayment } from "@/lib/linkPayments";
+import { handleAuditUpsellPayment, handleLinkPayment } from "@/lib/linkPayments";
 
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -35,7 +35,9 @@ export async function POST(request: Request) {
       // an audit payment, or a client's plan, step or hours.
       const error = session.payment_link
         ? await handleLinkPayment(session)
-        : session.client_reference_id?.startsWith(AUDIT_REF_PREFIX)
+        : session.metadata?.kind === "audit_upsell"
+          ? await handleAuditUpsellPayment(session)
+          : session.client_reference_id?.startsWith(AUDIT_REF_PREFIX)
           ? await markAuditPaid(session)
           : await fulfill(session);
       if (error) {

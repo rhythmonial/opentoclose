@@ -13,6 +13,7 @@ export function Slideshow({
   team,
   auditDate,
   deliveredDate,
+  auditId,
   fee,
   slides,
 }: {
@@ -20,6 +21,7 @@ export function Slideshow({
   team: string;
   auditDate: string | null;
   deliveredDate: string | null;
+  auditId: string;
   fee: number;
   slides: ShowSlide[];
 }) {
@@ -59,7 +61,7 @@ export function Slideshow({
     i === 0 ? (
       <CoverSlide name={name} team={team} auditDate={auditDate} deliveredDate={deliveredDate} />
     ) : i === total - 1 ? (
-      <ClosingSlide fee={fee} />
+      <ClosingSlide fee={fee} auditId={auditId} />
     ) : (
       <ScreenshotSlide
         number={i}

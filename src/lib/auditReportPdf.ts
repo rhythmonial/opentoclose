@@ -1,7 +1,7 @@
 import "server-only";
 import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
-import { AUDIT_TEXT_NUMBER, UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
 import { AUDIT_CHECKLIST, REPORT_PAIRS, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
@@ -224,6 +224,7 @@ export async function auditReportPdf({
   report,
   logo,
   fee,
+  payUrl,
 }: {
   name: string;
   team: string;
@@ -235,6 +236,8 @@ export async function auditReportPdf({
   logo: Uint8Array | null;
   // What they paid for the audit (credited toward implementation).
   fee: number;
+  // Their checkout page; the price boxes link to it with ?plan=hourly|bundle.
+  payUrl: string;
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`OTC Audit Report - ${name} (${team})`);
@@ -360,17 +363,35 @@ export async function auditReportPdf({
     w.markdown(report.next_steps);
   }
 
-  // Closing: the implementation offer.
-  const offer = `Implementation is $${UPSELL_HOURLY_RATE}/hour, or $${UPSELL_BUNDLE.price} for a 10-hour bundle, and your $${fee} audit fee is credited toward either one. Reply to this email or text ${AUDIT_TEXT_NUMBER} to get started.`;
-  const offerLines = w.wrap(offer, font, 10, W - 2 * M - 28);
-  const boxH = 26 + offerLines.length * 14 + 10;
+  // Closing: the implementation offer, two price boxes that open checkout.
+  const innerW = W - 2 * M - 28;
+  const gap = 14;
+  const bw = (innerW - gap) / 2;
+  const bh = 76;
+  const boxH = 64 + bh + 62;
   w.y -= 16;
   w.ensure(boxH);
-  w.page.drawRectangle({ x: M, y: w.y - boxH, width: W - 2 * M, height: boxH, color: NAVY });
-  w.page.drawText("Want us to make these updates?", { x: M + 14, y: w.y - 20, size: 11, font: bold, color: GOLD });
-  offerLines.forEach((line, i) => {
-    w.page.drawText(line, { x: M + 14, y: w.y - 36 - i * 14, size: 10, font, color: WHITE });
+  const offerTop = w.y;
+  w.page.drawRectangle({ x: M, y: offerTop - boxH, width: W - 2 * M, height: boxH, color: NAVY });
+  const centerAt = (t: string, f: PDFFont, size: number, y: number, color: ReturnType<typeof rgb>, x0 = M, width = W - 2 * M) =>
+    w.page.drawText(t, { x: x0 + (width - f.widthOfTextAtSize(t, size)) / 2, y, size, font: f, color });
+  centerAt("WHAT'S NEXT", bold, 9, offerTop - 20, GOLD);
+  centerAt("Want us to make these updates?", bold, 16, offerTop - 42, WHITE);
+  const boxes = [
+    { plan: "hourly", price: `$${UPSELL_HOURLY_RATE}`, unit: "per hour", note: "Pay as you go for the updates you'd like done." },
+    { plan: "bundle", price: `$${UPSELL_BUNDLE.price}`, unit: `for ${UPSELL_BUNDLE.hours} hours`, note: "The 10-hour bundle, about $100/hour." },
+  ];
+  const boxTop = offerTop - 58;
+  boxes.forEach((b, k) => {
+    const bx = M + 14 + k * (bw + gap);
+    w.page.drawRectangle({ x: bx, y: boxTop - bh, width: bw, height: bh, color: WHITE, borderColor: GOLD, borderWidth: 2 });
+    centerAt(b.price, bold, 22, boxTop - 30, NAVY, bx, bw);
+    centerAt(b.unit, bold, 10.5, boxTop - 46, NAVY, bx, bw);
+    w.wrap(b.note, font, 9.5, bw - 24).forEach((line, j) => centerAt(line, font, 9.5, boxTop - 64 - j * 12, INK, bx, bw));
+    w.link(`${payUrl}?plan=${b.plan}`, bx, boxTop - bh, bw, bh);
   });
+  centerAt(`Your $${fee} audit fee is credited toward either one. Click a box to get started.`, font, 10, boxTop - bh - 20, WHITE);
+  centerAt("Thank you!  -  Josie Cruz  -  OTC Setup with Josie", bold, 10, boxTop - bh - 42, GOLD);
   w.y -= boxH;
 
   return doc.save();

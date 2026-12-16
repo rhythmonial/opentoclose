@@ -2,7 +2,7 @@
 // slide (title, tasks and instructions in a column down the left, the
 // screenshot on the right, the brand top right) and the closing slide.
 /* eslint-disable @next/next/no-img-element -- screenshots come from short-lived storage links */
-import { AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
 
 const FRAME = "relative flex aspect-video w-full flex-col overflow-hidden rounded-xl shadow-sm ring-1 ring-black/5";
 
@@ -88,28 +88,31 @@ export function ScreenshotSlide({
   );
 }
 
-export function ClosingSlide({ fee }: { fee: number }) {
+// The price boxes open checkout for this audit (with the audit fee credited).
+export function ClosingSlide({ fee, auditId }: { fee: number; auditId: string }) {
   return (
     <div className={`${FRAME} items-center justify-center bg-navy px-[10%] text-center text-white`}>
       <div className="font-caption text-[1.6cqw] font-semibold uppercase tracking-wide text-gold">What&rsquo;s next</div>
       <div className="mt-[1.5%] font-display text-[3.8cqw] font-bold leading-tight">Want us to make these updates?</div>
       <div className="mt-[3%] grid w-full grid-cols-2 gap-[2.5%]">
         {[
-          { price: `$${UPSELL_HOURLY_RATE}`, unit: "per hour", note: "Pay as you go for the updates you'd like done." },
-          { price: "$999", unit: "for 10 hours", note: "The 10-hour bundle, about $100/hour." },
+          { plan: "hourly", price: `$${UPSELL_HOURLY_RATE}`, unit: "per hour", note: "Pay as you go for the updates you'd like done." },
+          { plan: "bundle", price: `$${UPSELL_BUNDLE.price}`, unit: `for ${UPSELL_BUNDLE.hours} hours`, note: "The 10-hour bundle, about $100/hour." },
         ].map((o) => (
-          <div key={o.unit} className="flex flex-col items-center rounded-[1cqw] bg-white p-[4%] text-center">
+          <a
+            key={o.unit}
+            href={`/audit/upsell/${auditId}?plan=${o.plan}`}
+            className="flex flex-col items-center rounded-[1cqw] border-[0.3cqw] border-gold bg-white p-[4%] text-center transition hover:-translate-y-0.5 hover:shadow-lg"
+          >
             <div className="font-display text-[3cqw] font-bold leading-tight text-navy">{o.price}</div>
             <div className="text-[1.4cqw] font-semibold text-accent">{o.unit}</div>
             <div className="mt-[3%] text-[1.35cqw] leading-snug text-ink-soft">{o.note}</div>
-          </div>
+          </a>
         ))}
       </div>
       <p className="mt-[3%] text-[1.6cqw] leading-snug text-white/85">Your ${fee} audit fee is credited toward either one.</p>
-      <p className="mt-[1.5%] text-[1.8cqw] leading-snug text-white/85">
-        Reply to your report email or text {AUDIT_TEXT_NUMBER} to get started.
-      </p>
-      <div className="absolute bottom-[5%] text-[1.3cqw] text-white/60">Thank you! &middot; Josie Cruz &middot; OTC Setup with Josie</div>
+      <p className="mt-[1.5%] text-[1.8cqw] leading-snug text-white/85">Click a box to get started.</p>
+      <div className="absolute bottom-[5%] text-[1.3cqw] text-gold">Thank you! &middot; Josie Cruz &middot; OTC Setup with Josie</div>
     </div>
   );
 }

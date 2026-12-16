@@ -41,6 +41,7 @@ export default async function AuditSlidesPage({ params }: { params: Promise<{ id
       team={r.team_name}
       auditDate={r.audit_date ? formatYmd(r.audit_date) : null}
       deliveredDate={r.delivered_at ? formatYmd(easternYmd(r.delivered_at)) : null}
+      auditId={id}
       fee={r.fee}
       slides={slides}
     />

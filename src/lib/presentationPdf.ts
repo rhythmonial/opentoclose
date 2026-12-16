@@ -1,6 +1,6 @@
 import "server-only";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { AUDIT_TEXT_NUMBER, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
 
 // An audit's presentation as a PDF, one 16:9 page per slide, laid out like
 // the slideshow: the cover, each screenshot slide (title, tasks and
@@ -74,6 +74,7 @@ export async function presentationPdf({
   slides,
   logo,
   logoDark,
+  payUrl,
 }: {
   name: string;
   team: string;
@@ -83,6 +84,8 @@ export async function presentationPdf({
   slides: PdfSlide[];
   logo: Uint8Array | null;
   logoDark: Uint8Array | null;
+  // Their checkout page; the price boxes link to it with ?plan=hourly|bundle.
+  payUrl: string;
 }) {
   const doc = await PDFDocument.create();
   doc.setTitle(`OTC Audit Walkthrough - ${team || name}`);
@@ -194,8 +197,8 @@ export async function presentationPdf({
     centered(p, "WHAT'S NEXT", 430, bold, 14, GOLD);
     centered(p, "Want us to make these updates?", 390, bold, 32);
     const boxes = [
-      { price: `$${UPSELL_HOURLY_RATE}`, unit: "per hour", note: "Pay as you go for the updates you'd like done." },
-      { price: "$999", unit: "for 10 hours", note: "The 10-hour bundle, about $100/hour." },
+      { plan: "hourly", price: `$${UPSELL_HOURLY_RATE}`, unit: "per hour", note: "Pay as you go for the updates you'd like done." },
+      { plan: "bundle", price: `$${UPSELL_BUNDLE.price}`, unit: `for ${UPSELL_BUNDLE.hours} hours`, note: "The 10-hour bundle, about $100/hour." },
     ];
     const bw = 300;
     const gap = 30;
@@ -203,7 +206,15 @@ export async function presentationPdf({
     boxes.forEach((b, k) => {
       const x = startX + k * (bw + gap);
       const top = 350;
-      p.drawRectangle({ x, y: top - 130, width: bw, height: 130, color: WHITE });
+      p.drawRectangle({ x, y: top - 130, width: bw, height: 130, color: WHITE, borderColor: GOLD, borderWidth: 3 });
+      const link = doc.context.obj({
+        Type: "Annot",
+        Subtype: "Link",
+        Rect: [x, top - 130, x + bw, top],
+        Border: [0, 0, 0],
+        A: { Type: "Action", S: "URI", URI: PDFString.of(`${payUrl}?plan=${b.plan}`) },
+      });
+      p.node.addAnnot(doc.context.register(link));
       const cx = (t: string, size: number, f: PDFFont) => x + (bw - f.widthOfTextAtSize(plain(t), size)) / 2;
       p.drawText(b.price, { x: cx(b.price, 30, bold), y: top - 45, size: 30, font: bold, color: NAVY });
       p.drawText(b.unit, { x: cx(b.unit, 13, bold), y: top - 66, size: 13, font: bold, color: NAVY });
@@ -212,8 +223,8 @@ export async function presentationPdf({
       });
     });
     centered(p, `Your $${fee} audit fee is credited toward either one.`, 180, font, 14, DIM);
-    centered(p, `Reply to your report email or text ${AUDIT_TEXT_NUMBER} to get started.`, 155, font, 14, DIM);
-    centered(p, "Thank you! - Josie Cruz - OTC Setup with Josie", 28, font, 11, DIM);
+    centered(p, "Click a box to get started.", 155, font, 14, DIM);
+    centered(p, "Thank you! - Josie Cruz - OTC Setup with Josie", 28, font, 11, GOLD);
   }
 
   return doc.save();

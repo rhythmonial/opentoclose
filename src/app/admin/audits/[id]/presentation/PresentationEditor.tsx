@@ -279,7 +279,7 @@ export function PresentationEditor({
             {selected === "cover" ? (
               <CoverSlide name={name} team={team} auditDate={auditDate} deliveredDate={delivered ? formatYmd(delivered) : null} />
             ) : selected === "closing" ? (
-              <ClosingSlide fee={fee} />
+              <ClosingSlide fee={fee} auditId={auditId} />
             ) : current ? (
               <ScreenshotSlide
                 number={ordered.indexOf(current) + 1}

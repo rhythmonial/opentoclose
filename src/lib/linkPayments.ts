@@ -62,3 +62,31 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
   });
   return null;
 }
+
+// A payment from the price boxes in an audit's report or presentation
+// (metadata kind "audit_upsell"): marks the audit Upsold and emails Josie.
+export async function handleAuditUpsellPayment(session: Stripe.Checkout.Session): Promise<string | null> {
+  const auditId = session.metadata?.audit_id;
+  if (!auditId) return null;
+  const db = createAdminClient();
+  const { data: audit } = await db.from("audit_requests").select("name, team_name, status").eq("id", auditId).maybeSingle();
+  if (!audit) return null;
+  if (audit.status !== "upsold") {
+    const { error } = await db.from("audit_requests").update({ status: "upsold", updated_at: new Date().toISOString() }).eq("id", auditId);
+    if (error) return error.message;
+  }
+  const email = (session.customer_details?.email ?? "").toLowerCase();
+  const payer = session.customer_details?.name || email || audit.name;
+  const paid = ((session.amount_total ?? 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const plan = session.metadata?.plan === "hourly" ? "pay as you go hours" : "the 10-hour bundle";
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
+  await sendEmail({
+    to: SUPPORT_INBOX,
+    subject: `Setup paid: ${paid} from ${payer}`,
+    heading: "Setup paid from an audit",
+    body: `${payer}${email && payer !== email ? ` (${email})` : ""} paid ${paid} for ${plan} (audit fee credited).\nTheir audit, ${audit.name} (${audit.team_name}), is now marked Upsold.`,
+    ctaLabel: "Open the audit",
+    ctaUrl: `${site}/admin/audits/${auditId}`,
+  });
+  return null;
+}
