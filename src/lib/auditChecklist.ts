@@ -1200,6 +1200,9 @@ const PREFIX_FORMATS = {
   colon: { re: /^([A-Za-z][A-Za-z/&+]*(?:\s+[A-Za-z][A-Za-z/&+]*){0,3})\s*:\s*\S/, show: (t: string) => `${t}: Name` },
   pipe: { re: /^([A-Za-z][A-Za-z/&+]{0,23})\s*\|\s*\S/, show: (t: string) => `${t} | Name` },
   bare: { re: /^([A-Z]{1,2}|[A-Z]\/[A-Z])\s+\S/, show: (t: string) => `${t} Name` },
+  // A client type word or other consistent first word ("Buyer Welcome",
+  // "Seller Intake"): counts as a prefix whatever style the rest use.
+  word: { re: /^([A-Za-z]+)\s+\S/, show: (t: string) => `${t} Name` },
 } as const;
 type PrefixFormat = keyof typeof PREFIX_FORMATS;
 
@@ -1222,6 +1225,10 @@ function titlePrefix(name: string): { format: PrefixFormat; token: string } | nu
       format === "colon" &&
       token.length <= 24 &&
       token.split(/\s+/).every((w) => looksLikePrefix(w) || /^[A-Z][A-Z/&+]*$/.test(w));
+    if (format === "word") {
+      if (PREFIX_WORDS.has(token.toLowerCase())) return { format, token };
+      continue;
+    }
     if (bracketed || codes || looksLikePrefix(token)) return { format, token };
   }
   return null;
@@ -1232,6 +1239,18 @@ function titlePrefix(name: string): { format: PrefixFormat; token: string } | nu
 export function prefixCheck(text: string) {
   const names = pastedNames(text);
   const found = names.map((name) => ({ name, prefix: titlePrefix(name) }));
+  // Titles with no other prefix that start with the same word, three or
+  // more times ("Inspection Reminder", "Inspection Update"), are using that
+  // word as their prefix.
+  const firstWords = new Map<string, number>();
+  for (const f of found) {
+    const w = !f.prefix && f.name.match(/^([A-Za-z]{2,})\s+\S/)?.[1].toLowerCase();
+    if (w) firstWords.set(w, (firstWords.get(w) ?? 0) + 1);
+  }
+  for (const f of found) {
+    const w = !f.prefix && f.name.match(/^([A-Za-z]{2,})\s+\S/)?.[1];
+    if (w && (firstWords.get(w.toLowerCase()) ?? 0) >= 3) f.prefix = { format: "word", token: w };
+  }
   const counts = new Map<PrefixFormat, number>();
   for (const f of found) if (f.prefix) counts.set(f.prefix.format, (counts.get(f.prefix.format) ?? 0) + 1);
   const main = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -1244,6 +1263,8 @@ export function prefixCheck(text: string) {
   const real = (p: { format: PrefixFormat; token: string } | null) =>
     !!p && !(/^[A-Za-z]{3}$/.test(p.token) && !PREFIX_WORDS.has(p.token.toLowerCase()) && (tokens.get(p.token) ?? 0) < 2);
   const missing = found
+    // A word prefix ("Seller Intake") is fine next to any other style.
+    .filter((f) => f.prefix?.format !== "word")
     .filter((f) => f.prefix?.format !== main || !real(f.prefix))
     .map((f) => ({ name: f.name, reason: f.prefix?.format !== main && real(f.prefix) ? "different style" : "no prefix" }));
   return { count: names.length, style: PREFIX_FORMATS[main].show(example), missing };
