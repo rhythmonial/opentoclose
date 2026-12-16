@@ -1086,6 +1086,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
               'Create a snapshot called "All Contacts" to see and search all of your contacts.',
           },
           {
+            key: "view_contacts_duplicates",
+            type: "check",
+            label: "Duplicate contacts",
+            report:
+              "Sort your contacts by name and scan through them to merge any duplicates.",
+          },
+          {
             key: "view_contacts_no_connections",
             type: "check",
             label: "No contact connections",
@@ -1322,6 +1329,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   view_submissions_no_snapshots: "Add an Intake Submissions snapshot",
   view_dates_no_snapshots: "Add an Upcoming Dates snapshot",
   view_contacts_no_snapshots: "Add an All Contacts snapshot",
+  view_contacts_duplicates: "Merge your duplicate contacts",
   view_contacts_no_connections: "Add contact connections",
   view_reports: "Recommendations",
 };
