@@ -190,6 +190,12 @@ function templateBasics(prefix: string, kind: string, findBy: string): Checklist
       report: `Categorize your ${kind} templates by type (for example General, Inspection, Loan, HOA). ${CATEGORY_TIP}`,
     },
     {
+      key: `${prefix}_missing_categories`,
+      type: "check",
+      label: "Missing categories",
+      report: `Review your ${kind} templates and add a category to the ones that are missing one.`,
+    },
+    {
       key: `${prefix}_missing_prefix`,
       type: "prefixes",
       label: "Template titles missing prefix (paste the template names, one per line)",
@@ -476,9 +482,9 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           {
             key: "address_group",
             type: "check",
-            label: "Address field group present",
+            label: "Address/Intake field group present",
             report:
-              "Move the Address field group's fields into the Transaction field group. It cleans up your field groups and saves jumping from group to group for information.",
+              "Move the Address field group's fields into the Transaction field group. If you have an address/intake field group, move its fields into the Transaction field group as well. It cleans up your field groups and saves jumping from group to group for information.",
           },
           {
             key: "commission_group",
@@ -790,6 +796,12 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
             type: "check",
             label: "No categories",
             report: `Categorize your document templates by client type (for example Transaction, Buyer, Seller, Listing). ${CATEGORY_TIP}`,
+          },
+          {
+            key: "doc_missing_categories",
+            type: "check",
+            label: "Missing categories",
+            report: "Review your document templates and add a category to the ones that are missing one.",
           },
           {
             key: "doc_missing_prefix",
@@ -1275,7 +1287,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   open_triggers: "Open triggers",
   open_tasks: "Open tasks",
   cleanup_count: "Things to clean up",
-  address_group: "Move your Address field group's fields",
+  address_group: "Move your Address/Intake field group's fields",
   commission_group: "Clean up your Commission field group",
   no_listing_group: "Create a Listing Details field group",
   no_archived_group: "Create an Archived Fields field group",
@@ -1352,6 +1364,7 @@ export const REPORT_PAIRS: [string, string][] = [
 const TEMPLATE_KINDS: Record<string, string> = { email: "email", task: "task", doc: "document", text: "text", date: "date", field: "field" };
 const TEMPLATE_LABELS: Record<string, string> = {
   no_categories: "Categorize your {kind} templates",
+  missing_categories: "Categorize the remaining {kind} templates",
   missing_prefix: "Add a prefix to these {kind} template titles",
   unorganized: "Organize your {kind} templates",
   duplicates: "Delete duplicate {kind} templates",
