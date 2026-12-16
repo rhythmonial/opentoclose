@@ -670,6 +670,7 @@ export type Database = {
           report_completed_at: string | null
           upsell_service: string | null
           stripe_session_id: string | null
+          owner_contact_id: string | null
           updated_at: string
         }
         Insert: {
@@ -699,6 +700,7 @@ export type Database = {
           report_completed_at?: string | null
           upsell_service?: string | null
           stripe_session_id?: string | null
+          owner_contact_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -728,6 +730,7 @@ export type Database = {
           report_completed_at?: string | null
           upsell_service?: string | null
           stripe_session_id?: string | null
+          owner_contact_id?: string | null
           updated_at?: string
         }
         Relationships: []

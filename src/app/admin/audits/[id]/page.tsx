@@ -10,6 +10,7 @@ import { LinkInput } from "./LinkInput";
 import { AutoSaveForm } from "./AutoSaveForm";
 import { PayLink } from "./PayLink";
 import { PasswordInput } from "./PasswordInput";
+import { TeamOwner } from "./TeamOwner";
 import { auditReportLink } from "@/lib/auditReportFile";
 import { UpsellFields } from "./UpsellFields";
 import { AuditEmails } from "./AuditEmails";
@@ -36,6 +37,14 @@ export default async function AuditRequestPage({
   const supabase = await requireStaff();
   const { data: r } = await supabase.from("audit_requests").select("*").eq("id", id).maybeSingle();
   if (!r) notFound();
+  const { data: owner } = r.owner_contact_id
+    ? await supabase
+        .from("email_contacts")
+        .select("id, email, first_name, last_name, company, phone")
+        .eq("id", r.owner_contact_id)
+        .maybeSingle()
+    : { data: null };
+  const [requesterFirst, ...requesterRest] = r.name.trim().split(/\s+/);
   const password = decryptCredential(r.otc_password_enc);
   const hasLogin = Boolean(r.otc_username?.trim() && password);
   const origin = await siteOrigin();
@@ -113,6 +122,19 @@ export default async function AuditRequestPage({
                   <p className="mt-1 whitespace-pre-wrap text-ink">{r.anything_else}</p>
                 </>
               )}
+            </div>
+            <div className="border-t border-border-soft pt-4">
+              <TeamOwner
+                auditId={r.id}
+                owner={owner}
+                requester={{
+                  first_name: requesterFirst,
+                  last_name: requesterRest.join(" "),
+                  email: r.email,
+                  phone: r.phone ?? "",
+                  company: r.team_name,
+                }}
+              />
             </div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border-soft pt-4 sm:grid-cols-3">
               <div>
