@@ -318,6 +318,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
           },
           { key: "email_address", type: "select", label: "Email address", options: ["Google", "Microsoft", "Non-API"] },
           {
+            key: "no_default_email",
+            type: "check",
+            label: "No default email",
+            report:
+              "No default email is set up. I'd recommend setting up the API connection (Google or Microsoft) for a 2-way sync, so the emails you send from Open to Close and the replies you receive stay in sync with your inbox.",
+          },
+          {
             key: "email_signature_inaccurate",
             type: "check",
             label: "Email signature default is inaccurate",
@@ -1250,6 +1257,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   integrations: "Your current integrations",
   timezone: "Your time zone",
   email_address: "Your email provider",
+  no_default_email: "Set up a 2-way email sync",
   email_signature_inaccurate: "Check your email signature defaults",
   phone_numbers_active: "Use your Twilio number for outgoing texts only",
   health_bar_hidden: "Show the health bar on your property table",
