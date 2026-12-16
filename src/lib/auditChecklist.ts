@@ -59,6 +59,11 @@ const SPREAD_FIELDS =
 function intakeFormItems(side: string): ChecklistItem[] {
   const items: [string, string, string][] = [
     [
+      "not_in_use",
+      "Not in use",
+      `I think it's important you get your ${side} intake form set up, as it will cut your intake time in half, if not more.`,
+    ],
+    [
       "all_fields",
       "All fields showing or required",
       "Show and require only the contract and intake fields, to save time filling out the form.",
@@ -792,6 +797,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Document Templates",
         items: [
           {
+            key: "doc_not_in_use",
+            type: "check",
+            label: "Not in use",
+            report:
+              "It looks like you may not be using this feature, and it may be for a good reason. I'd want to hear more about your document management process before recommending you spend time setting this up.",
+          },
+          {
             key: "doc_no_categories",
             type: "check",
             label: "No categories",
@@ -851,6 +863,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Date Templates",
         items: [
           {
+            key: "date_not_in_use",
+            type: "check",
+            label: "Not in use",
+            report:
+              "It looks like you're not using this feature. It's a pretty big time and error saver, so I'd definitely want to look at implementing date templates soon.",
+          },
+          {
             key: "date_multiple",
             type: "check",
             label: "Multiple date templates",
@@ -870,6 +889,13 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
       {
         title: "Text Templates",
         items: [
+          {
+            key: "text_not_in_use",
+            type: "check",
+            label: "Not in use",
+            report:
+              "It looks like you may not be using this feature. I think it's great for one-way communications, like deadline reminders and sharing important information that doesn't require a response.",
+          },
           ...templateBasics("text", "text", "text templates that go to the correct contact roles"),
           mergeCleanup("text", "text"),
           { key: "text_other", type: "textarea", label: "Other text template suggestions" },
@@ -1384,6 +1410,7 @@ export const REPORT_PAIRS: [string, string][] = [
 // Template sections share their items ("{kind}" is the template type).
 const TEMPLATE_KINDS: Record<string, string> = { email: "email", task: "task", doc: "document", text: "text", date: "date", field: "field" };
 const TEMPLATE_LABELS: Record<string, string> = {
+  not_in_use: "Your {kind} templates",
   no_categories: "Categorize your {kind} templates",
   missing_categories: "Categorize the remaining {kind} templates",
   missing_prefix: "Add a prefix to these {kind} template titles",
@@ -1394,6 +1421,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
 };
 // Each intake form's items (buyer_intake_…, seller_intake_…, listing_intake_…).
 const INTAKE_LABELS: Record<string, string> = {
+  not_in_use: "Set up your intake form",
   all_fields: "Show and require only the fields you need",
   approval_required: "Require approval fields on the intake form instead",
   documents_on: "Turn off Documents",
