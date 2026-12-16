@@ -3,7 +3,8 @@ import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
 // Emails to send an audit client from their audit page: pick one, and it
 // opens as a Gmail draft with the to, subject and body filled in.
 // {{fields}} are filled from the request; {{#no_login}}…{{/no_login}} only
-// shows when there's no OTC login saved for them; {{#upsell}}…{{/upsell}}
+// shows when there's no OTC login saved for them; [words]({{link}}) become a
+// link on those words when the email is copied; {{#upsell}}…{{/upsell}}
 // only when there are upsell hours, {{#bundle}}…{{/bundle}} when they're in
 // whole 10-hour bundles and {{#hourly}}…{{/hourly}} when they're not.
 export const AUDIT_EMAILS = [
@@ -13,9 +14,7 @@ export const AUDIT_EMAILS = [
     subject: "OTC Audit Payment Link",
     body: `Hi again!
 
-As promised, here's the payment link to get started!
-
-{{payment_link}}
+As promised, here's the [payment link]({{payment_link}}) to get started!
 
 I'm looking forward to getting you going!`,
   },
@@ -41,30 +40,19 @@ Josie`,
     subject: "Your OTC Audit Report is ready",
     body: `Hi {{greeting}}!
 
-Your OTC Audit is complete! Here's your OTC Audit Report and Presentation showing where to find each correction in your account.
-
-{{report_link}}
-{{video_link}}
+Your OTC Audit is complete! Here's your [OTC Audit Report]({{report_link}}) and [Presentation]({{video_link}}) showing where to find each correction in your account.
 
 These will break down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the presentation and use the report as a checklist.
 {{#upsell}}
 Want me to make these updates for you? Based on what I found, I estimate about {{upsell_hours}} hours of work between 1-on-1 and implementation time.
 {{#bundle}}
-That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services. You can pay here!
+That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services. You can [pay here]({{upsell_link}})!
 
-{{upsell_link}}
-
-Prefer to pay as you go? You can pay \${{hourly_rate}}/hour here instead. Just select the number of hours you'd like to start with and we can go from there!
-
-{{hourly_link}}
+Prefer to pay as you go? You can pay \${{hourly_rate}}/hour [here]({{hourly_link}}) instead. Just select the number of hours you'd like to start with and we can go from there!
 {{/bundle}}{{#hourly}}
-At \${{hourly_rate}}/hour, with your {{audit_fee}} audit fee credited, your total would be {{upsell_amount}}. You can pay here!
+At \${{hourly_rate}}/hour, with your {{audit_fee}} audit fee credited, your total would be {{upsell_amount}}. You can [pay here]({{upsell_link}})!
 
-{{upsell_link}}
-
-OTC setups are never really done. If you'd like to save {{bundle_savings}}, purchase the 10-hour bundle for \${{bundle_price}} instead. These hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
-
-{{bundle_link}}
+OTC setups are never really done. If you'd like to save {{bundle_savings}}, [purchase the 10-hour bundle for \${{bundle_price}}]({{bundle_link}}) instead. These hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
 {{/hourly}}{{/upsell}}
 Have questions? Just reply to this email.
 
@@ -154,3 +142,31 @@ export function fillAuditEmail(text: string, f: AuditEmailFields) {
     .replace(/\{\{#hourly\}\}([\s\S]*?)\{\{\/hourly\}\}/g, (_all, inner: string) => (f.is_bundle ? "" : inner))
     .replace(/\{\{(\w+)\}\}/g, (all, key: string) => values[key] ?? all);
 }
+
+// The email as formatted text for pasting: paragraphs, with [words](url)
+// as links on those words, in Verdana.
+const LINK = /\[([^\]]+)\]\((\S+?)\)/g;
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function emailHtml(text: string): string {
+  const inline = (line: string) => {
+    let out = "";
+    let last = 0;
+    for (const m of line.matchAll(LINK)) {
+      out += esc(line.slice(last, m.index));
+      // A link that isn't made yet (still a [placeholder]) stays plain text.
+      out += /^https?:\/\//.test(m[2]) ? `<a href="${esc(m[2])}">${esc(m[1])}</a>` : esc(m[1]);
+      last = (m.index ?? 0) + m[0].length;
+    }
+    return out + esc(line.slice(last));
+  };
+  const paras = text
+    .replace(/\r/g, "")
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px">${p.split("\n").map(inline).join("<br>")}</p>`)
+    .join("");
+  return `<div style="font-family:Verdana,Geneva,sans-serif;font-size:13px;line-height:1.5">${paras}</div>`;
+}
+
+// The same email as plain text (for apps that don't take formatted text).
+export const emailPlain = (text: string) => text.replace(LINK, (_all, words: string, url: string) => `${words} (${url})`);

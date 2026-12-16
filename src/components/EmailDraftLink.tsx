@@ -14,13 +14,14 @@ export function EmailDraftLink({
   // Copied on the email (the team owner), if any.
   cc?: string | null;
   subject: string;
-  body: string;
+  // Left out when the body is pasted in instead.
+  body?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   // Line breaks need the CRLF form for mail apps to keep them.
-  const text = body.replace(/\r?\n/g, "\r\n");
-  const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  const text = (body ?? "").replace(/\r?\n/g, "\r\n");
+  const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(text)}` : ""}`;
   return (
     <a href={mailto} target="_blank" rel="noopener noreferrer" className={className}>
       {children}
