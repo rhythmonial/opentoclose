@@ -132,7 +132,7 @@ export function PresentationEditor({
   }
 
   // Adds report items to the chosen slide (an item, or a whole section).
-  // The first one picked names the slide if it has no title yet.
+  // A slide with no title yet takes the name of the section they're in.
   function assign(keys: string[], title: string) {
     if (!current) return;
     const items = [...current.items, ...keys.filter((k) => !current.items.includes(k))];
@@ -407,7 +407,7 @@ export function PresentationEditor({
                     <button
                       type="button"
                       disabled={!current}
-                      onClick={() => assign([it.key], it.label)}
+                      onClick={() => assign([it.key], g.title)}
                       title={it.text}
                       className="w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-accent-soft/40 disabled:cursor-default disabled:text-ink-soft disabled:hover:bg-transparent"
                     >
