@@ -180,22 +180,8 @@ export default async function AuditRequestPage({
                 <input type="date" name="delivered_date" defaultValue={easternYmd(r.delivered_at)} className={INPUT} />
               </label>
             </div>
-            <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-6">
               <div className="flex flex-col gap-1.5">
-                <span className="flex items-center gap-1">
-                  <span className="mr-auto text-sm font-medium text-ink">Report</span>
-                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" aria-label="Edit the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-                  </Link>
-                  <a href={r.report_link || `/audit/report/${r.id}`} target="_blank" rel="noopener noreferrer" title="View the report as the client sees it" aria-label="View the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-                  </a>
-                  <a href={`/admin/audits/${r.id}/report/pdf`} title="Download the report (PDF)" aria-label="Download the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
-                  </a>
-                </span>
-                <LinkInput name="report_link" initial={r.report_link ?? ""} fallback={auditReportLink(origin, r.id)} />
-                <div className="flex flex-col gap-1.5">
                 <span className="flex items-center gap-1">
                   <span className="mr-auto text-sm font-medium text-ink">Presentation</span>
                   <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" aria-label="Edit the presentation" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
@@ -209,6 +195,20 @@ export default async function AuditRequestPage({
                   </a>
                 </span>
                 <LinkInput name="video_link" initial={r.video_link ?? ""} fallback={`${origin}/audit/slides/${r.id}`} />
+                <div className="flex flex-col gap-1.5">
+                <span className="flex items-center gap-1">
+                  <span className="mr-auto text-sm font-medium text-ink">Report</span>
+                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" aria-label="Edit the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+                  </Link>
+                  <a href={r.report_link || `/audit/report/${r.id}`} target="_blank" rel="noopener noreferrer" title="View the report as the client sees it" aria-label="View the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                  </a>
+                  <a href={`/admin/audits/${r.id}/report/pdf`} title="Download the report (PDF)" aria-label="Download the report" className="rounded-md p-1 text-accent hover:bg-accent-soft/40">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
+                  </a>
+                </span>
+                <LinkInput name="report_link" initial={r.report_link ?? ""} fallback={auditReportLink(origin, r.id)} />
               </div>
             </div>
             </div>
