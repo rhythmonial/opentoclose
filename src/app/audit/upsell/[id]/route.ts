@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 import { isBundleHours, UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { checkoutNote, invoiceCreation } from "@/lib/invoiceStyle";
 import { siteOrigin } from "@/lib/site-origin";
 
 // The price boxes at the end of an audit's report and presentation: a
@@ -29,7 +30,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           price_data: {
             currency: "usd",
             unit_amount: UPSELL_BUNDLE.price * 100,
-            product_data: { name: "OTC Setup - 10-hour bundle", description: "Hours don't expire: 1-on-1 consulting and/or done-for-you setup." },
+            product_data: {
+              name: "OTC Setup: 10-Hour Bundle",
+              description: "10 hours of 1-on-1 consulting and/or done-for-you Open to Close setup. Hours never expire.",
+              images: [`${origin}/brand/logo-mark.png`],
+            },
           },
           quantity: isBundleHours(hours) && hours ? hours / UPSELL_BUNDLE.hours : 1,
           adjustable_quantity: { enabled: true, minimum: 1, maximum: 10 },
@@ -38,7 +43,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           price_data: {
             currency: "usd",
             unit_amount: UPSELL_HOURLY_RATE * 100,
-            product_data: { name: "OTC Setup - pay as you go (per hour)" },
+            product_data: {
+              name: "OTC Setup: Pay as You Go (per hour)",
+              description: "1-on-1 consulting and/or done-for-you Open to Close setup, billed by the hour.",
+              images: [`${origin}/brand/logo-mark.png`],
+            },
           },
           quantity: hours && hours > 0 && !isBundleHours(hours) ? Math.max(1, Math.round(hours)) : 1,
           adjustable_quantity: { enabled: true, minimum: 1, maximum: 40 },
@@ -60,6 +69,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       line_items: [line],
       discounts: [{ coupon: couponId }],
       metadata,
+      invoice_creation: invoiceCreation({
+        description: `OTC Setup: ${plan === "bundle" ? "10-hour bundle" : "pay as you go"}. Your $${a.fee} audit fee is credited.`,
+        for: a.team_name || a.name,
+        kind: "audit_upsell",
+        auditId: a.id,
+      }),
+      custom_text: checkoutNote(`Your $${a.fee} audit fee is already credited. Hours never expire.`),
       payment_intent_data: {
         description: `OTC Setup (${plan === "bundle" ? "10-hour bundle" : "hourly"}), audit fee credited - ${a.team_name || a.name}`,
         metadata,

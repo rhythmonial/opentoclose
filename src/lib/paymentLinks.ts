@@ -1,7 +1,8 @@
 import "server-only";
 import { getStripe } from "@/lib/stripe";
+import { checkoutNote, invoiceCreation } from "@/lib/invoiceStyle";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE, isBundleHours, upsellAmount } from "@/lib/audits";
+import { AUDIT_TEXT_NUMBER, UPSELL_BUNDLE, UPSELL_HOURLY_RATE, isBundleHours, upsellAmount } from "@/lib/audits";
 
 // Stripe payment links ("invoice links") that never expire, to paste into
 // emails. Each is saved in payment_links; one that's replaced is turned off
@@ -36,6 +37,8 @@ export async function createPaymentLink(input: {
       },
     ],
     metadata,
+    invoice_creation: invoiceCreation({ description, kind: metadata.kind, auditId: input.auditId }),
+    custom_text: checkoutNote(`Thank you! Questions? Text ${AUDIT_TEXT_NUMBER}.`),
     payment_intent_data: { description, metadata },
   });
   const row = {
