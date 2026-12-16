@@ -59,8 +59,6 @@ export default async function AuditRequestPage({
     .or(`audit_id.eq.${r.id},kind.eq.hourly,kind.eq.bundle`)
     .order("created_at", { ascending: false });
   const upsellPay = (links ?? []).find((l) => l.kind === "upsell" && l.audit_id === r.id) ?? null;
-  const hourlyPay = (links ?? []).find((l) => l.kind === "hourly") ?? null;
-  const bundlePay = (links ?? []).find((l) => l.kind === "bundle") ?? null;
 
   return (
     <main className="flex flex-1 justify-center bg-bg px-4 py-10">
@@ -175,8 +173,8 @@ export default async function AuditRequestPage({
                 audit_fee: `$${r.fee}`,
                 upsell_pricing: r.upsell_hours ? upsellPricing(Number(r.upsell_hours)) : "[pricing]",
                 upsell_link: upsellPay?.url ?? "[save the upsell hours to make the pay link]",
-                hourly_link: hourlyPay?.url ?? "[hourly link]",
-                bundle_link: bundlePay?.url ?? "[bundle link]",
+                hourly_link: `${origin}/audit/upsell/${r.id}?plan=hourly`,
+                bundle_link: `${origin}/audit/upsell/${r.id}?plan=bundle`,
                 has_upsell: Boolean(r.upsell_hours && Number(r.upsell_hours) > 0),
                 is_bundle: isBundleHours(r.upsell_hours ? Number(r.upsell_hours) : null),
                 upsell_amount:
