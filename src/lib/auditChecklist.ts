@@ -343,18 +343,18 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
         title: "Application Settings",
         items: [
           {
-            key: "no_notification_summary",
-            type: "check",
-            label: "No notification/summary",
-            report:
-              "Review and confirm these are the notification settings you'd like as your defaults. If you're not receiving a notification when a user sends a message, I'd recommend receiving a daily summary, or vice versa.",
-          },
-          {
             key: "health_bar_hidden",
             type: "check",
             label: "Property table's health bar is hidden",
             report:
               "Show the health bar on the property table. The goal is to work directly from the property table instead of jumping in and out of transactions to complete tasks, send emails and manage documents.",
+          },
+          {
+            key: "no_notification_summary",
+            type: "check",
+            label: "No Text notification/summary",
+            report:
+              "Review and confirm these are the notification settings you'd like as your defaults. If you're not receiving a notification when a user sends a message, I'd recommend receiving a daily summary, or vice versa.",
           },
         ],
       },
