@@ -164,6 +164,7 @@ export default async function AuditRequestPage({
               cc={ownerCc}
               fields={{
                 name: r.name,
+                greeting: owner?.first_name?.trim() ? `${owner.first_name.trim()} & Team` : requesterFirst,
                 team: r.team_name,
                 audit_date: formatYmd(r.audit_date),
                 report_due: formatYmd(reportDue(r.audit_date)),

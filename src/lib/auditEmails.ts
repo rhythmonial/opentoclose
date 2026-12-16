@@ -39,7 +39,7 @@ Josie`,
     key: "send_report",
     label: "Send Report",
     subject: "Your OTC Audit Report is ready",
-    body: `Hi {{first_name}} & Team!
+    body: `Hi {{greeting}}!
 
 Your OTC Audit is complete! Here's your OTC Audit Report and Presentation showing where to find each correction in your account.
 
@@ -102,6 +102,9 @@ Josie`,
 
 export type AuditEmailFields = {
   name: string;
+  // Who the Send Report email greets: "<owner first name> & Team" when a team
+  // owner is assigned, otherwise the audit contact's first name.
+  greeting: string;
   team: string;
   audit_date: string;
   report_due: string;
@@ -142,6 +145,7 @@ export function fillAuditEmail(text: string, f: AuditEmailFields) {
     bundle_price: String(UPSELL_BUNDLE.price),
     bundle_savings: `$${UPSELL_BUNDLE.hours * UPSELL_HOURLY_RATE - UPSELL_BUNDLE.price}`,
     first_name: f.name.trim().split(/\s+/)[0] ?? f.name,
+    greeting: f.greeting,
   };
   return text
     .replace(/\{\{#no_login\}\}([\s\S]*?)\{\{\/no_login\}\}/g, (_all, inner: string) => (f.has_login ? "" : inner))
