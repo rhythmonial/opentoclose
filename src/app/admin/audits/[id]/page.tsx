@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { accessLabel, AUDIT_STATUSES, AUDIT_TZ, easternYmd, formatYmd, isBundleHours, reportDue, upsellPricing } from "@/lib/audits";
+import { accessLabel, AUDIT_TZ, easternYmd, formatYmd, isBundleHours, reportDue, upsellPricing } from "@/lib/audits";
 import { decryptCredential } from "@/lib/auditCredentials";
 import { requireStaff } from "../staff";
 import { StatusBadge } from "../StatusBadge";
-import { AuditDates } from "./AuditDates";
+import { StatusDates } from "./AuditDates";
 import { DeleteAudit } from "./DeleteAudit";
 import { LinkInput } from "./LinkInput";
 import { AutoSaveForm } from "./AutoSaveForm";
@@ -104,7 +104,6 @@ export default async function AuditRequestPage({
                 )}
               </div>
             </div>
-            <AuditDates initialAuditDate={r.audit_date ?? ""} />
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border-soft pt-4 sm:grid-cols-3">
               <div>
                 <div className={LABEL}>Login</div>
@@ -164,22 +163,11 @@ export default async function AuditRequestPage({
           </div>
 
           <section className="mt-5 flex flex-col gap-4 rounded-xl border border-border bg-surface p-5">
-            <div className="grid grid-cols-2 gap-x-6">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink">Status</span>
-                <select name="status" defaultValue={r.status} className={INPUT}>
-                  {AUDIT_STATUSES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink">Delivered date</span>
-                <input type="date" name="delivered_date" defaultValue={easternYmd(r.delivered_at)} className={INPUT} />
-              </label>
-            </div>
+            <StatusDates
+              initialStatus={r.status}
+              initialAuditDate={r.audit_date ?? ""}
+              initialDelivered={easternYmd(r.delivered_at)}
+            />
             <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-6">
               <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="flex items-center gap-1">
