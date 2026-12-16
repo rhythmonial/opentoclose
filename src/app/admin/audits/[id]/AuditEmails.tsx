@@ -6,8 +6,8 @@ import { EmailDraftLink } from "@/components/EmailDraftLink";
 
 // Pick an email template and Send: it drafts the email (the email app on a
 // phone, Gmail in a new tab on a computer) with the to, subject and body
-// filled in from this request.
-export function AuditEmails({ email, fields }: { email: string; fields: AuditEmailFields }) {
+// filled in from this request, copying the team owner.
+export function AuditEmails({ email, cc, fields }: { email: string; cc?: string | null; fields: AuditEmailFields }) {
   const [key, setKey] = useState("");
   const template = AUDIT_EMAILS.find((t) => t.key === key);
   return (
@@ -30,6 +30,7 @@ export function AuditEmails({ email, fields }: { email: string; fields: AuditEma
       {template ? (
         <EmailDraftLink
           to={email}
+          cc={cc}
           subject={fillAuditEmail(template.subject, fields)}
           body={fillAuditEmail(template.body, fields)}
           className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white"

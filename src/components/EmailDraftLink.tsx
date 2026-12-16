@@ -6,21 +6,24 @@
 // set as the default).
 export function EmailDraftLink({
   to,
+  cc,
   subject,
   body,
   className,
   children,
 }: {
   to: string;
+  // Copied on the email (the team owner), if any.
+  cc?: string | null;
   subject: string;
   body: string;
   className?: string;
   children: React.ReactNode;
 }) {
-  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(
+  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}${cc ? `&cc=${encodeURIComponent(cc)}` : ""}&su=${encodeURIComponent(
     subject,
   )}&body=${encodeURIComponent(body)}`;
-  const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return (
     <a
       href={gmail}

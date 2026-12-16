@@ -41,27 +41,29 @@ Josie`,
     subject: "Your OTC Audit Report is ready",
     body: `Hi {{first_name}}!
 
-Your OTC Audit is complete! Here's your slideshow walkthrough, showing where to find each correction in your account:
+Your OTC Audit is complete! Here's your slideshow walkthrough, showing where to find each correction in your account.
+
 {{video_link}}
 
-The report attached breaks down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the walkthrough alongside the report and use the report as your checklist.
+The report attached breaks down what to fix, work on, and improve across your whole account, from your settings and fields to your templates, intake forms, and views. Go through the walkthrough or refer to the report as your checklist.
 {{#upsell}}
-Want me to make these updates for you? Based on what I found, I estimate about {{upsell_hours}} hours of work.
+Want me to make these updates for you? Based on what I found, I estimate about {{upsell_hours}} hours of work between 1-on-1 and implementation time.
 {{#bundle}}
-That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. You can pay here:
+That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services. You can pay here!
+
 {{upsell_link}}
 
-Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+Prefer to pay as you go? You can pay \${{hourly_rate}}/hour here instead. Just select the number of hours you'd like to start with and we can go from there!
 
-Prefer to pay as you go? You can pay \${{hourly_rate}}/hour here instead:
 {{hourly_link}}
 {{/bundle}}{{#hourly}}
-At \${{hourly_rate}}/hour, with your {{audit_fee}} audit fee credited, your total would be {{upsell_amount}}. You can pay here:
+At \${{hourly_rate}}/hour, with your {{audit_fee}} audit fee credited, your total would be {{upsell_amount}}. You can pay here!
+
 {{upsell_link}}
 
-OTC setups are never really done. If you'd like to save {{bundle_savings}}, purchase the 10-hour bundle for \${{bundle_price}} instead:
+OTC setups are never really done. If you'd like to save {{bundle_savings}}, purchase the 10-hour bundle for \${{bundle_price}} instead. These hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+
 {{bundle_link}}
-These hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
 {{/hourly}}{{/upsell}}
 Have questions? Just reply to this email.
 

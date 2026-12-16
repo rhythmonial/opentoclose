@@ -44,6 +44,8 @@ export default async function AuditRequestPage({
         .eq("id", r.owner_contact_id)
         .maybeSingle()
     : { data: null };
+  // The team owner is copied on the emails (unless they're who it goes to).
+  const ownerCc = owner && owner.email.toLowerCase() !== r.email.toLowerCase() ? owner.email : null;
   const [requesterFirst, ...requesterRest] = r.name.trim().split(/\s+/);
   const password = decryptCredential(r.otc_password_enc);
   const hasLogin = Boolean(r.otc_username?.trim() && password);
@@ -109,7 +111,7 @@ export default async function AuditRequestPage({
                 {r.paid_at ? (
                   <EasternWhen iso={r.paid_at} />
                 ) : (
-                  <PayLink link={auditPayLink(origin, r.id)} email={r.email} />
+                  <PayLink link={auditPayLink(origin, r.id)} email={r.email} cc={ownerCc} />
                 )}
               </div>
             </div>
@@ -159,6 +161,7 @@ export default async function AuditRequestPage({
           <div className="mt-5">
             <AuditEmails
               email={r.email}
+              cc={ownerCc}
               fields={{
                 name: r.name,
                 team: r.team_name,
