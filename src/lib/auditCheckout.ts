@@ -29,7 +29,7 @@ export async function auditCheckoutUrl(
             unit_amount: request.fee * 100,
             product_data: {
               name: "OTC Audit",
-              images: [`${origin}/brand/logo-mark.png`],
+              images: [`${origin}/brand/logo-mark-dark.png`],
               description: "A full review of your Open to Close account: a written report and a slideshow walkthrough.",
             },
           },

@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             product_data: {
               name: "OTC Setup: 10-Hour Bundle",
               description: "10 hours of 1-on-1 consulting and/or done-for-you Open to Close setup. Hours never expire.",
-              images: [`${origin}/brand/logo-mark.png`],
+              images: [`${origin}/brand/logo-mark-dark.png`],
             },
           },
           quantity: isBundleHours(hours) && hours ? hours / UPSELL_BUNDLE.hours : 1,
@@ -46,7 +46,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             product_data: {
               name: "OTC Setup: Pay as You Go (per hour)",
               description: "1-on-1 consulting and/or done-for-you Open to Close setup, billed by the hour.",
-              images: [`${origin}/brand/logo-mark.png`],
+              images: [`${origin}/brand/logo-mark-dark.png`],
             },
           },
           quantity: hours && hours > 0 && !isBundleHours(hours) ? Math.max(1, Math.round(hours)) : 1,
