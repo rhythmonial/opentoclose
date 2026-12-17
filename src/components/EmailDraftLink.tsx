@@ -8,6 +8,7 @@ export function EmailDraftLink({
   subject,
   body,
   className,
+  onClick,
   children,
 }: {
   to: string;
@@ -17,13 +18,15 @@ export function EmailDraftLink({
   // Left out when the body is pasted in instead.
   body?: string;
   className?: string;
+  // Runs when it's clicked, as the email opens.
+  onClick?: () => void;
   children: React.ReactNode;
 }) {
   // Line breaks need the CRLF form for mail apps to keep them.
   const text = (body ?? "").replace(/\r?\n/g, "\r\n");
   const mailto = `mailto:${encodeURIComponent(to)}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(text)}` : ""}`;
   return (
-    <a href={mailto} target="_blank" rel="noopener noreferrer" className={className}>
+    <a href={mailto} target="_blank" rel="noopener noreferrer" onClick={onClick} className={className}>
       {children}
     </a>
   );

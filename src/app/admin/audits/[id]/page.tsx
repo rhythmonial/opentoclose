@@ -46,6 +46,10 @@ export default async function AuditRequestPage({
     : { data: null };
   // The team owner is copied on the emails (unless they're who it goes to).
   const ownerCc = owner && owner.email.toLowerCase() !== r.email.toLowerCase() ? owner.email : null;
+  const { data: emailRows } = await supabase.from("audit_emails").select("*").eq("audit_id", r.id).order("created_at", { ascending: false });
+  const drafts: Record<string, { subject: string; body: string }> = {};
+  for (const e of emailRows ?? []) if (!e.sent_at) drafts[e.template_key] = { subject: e.subject, body: e.body };
+  const history = (emailRows ?? []).flatMap((e) => (e.sent_at ? [{ ...e, sent_at: e.sent_at }] : []));
   const [requesterFirst, ...requesterRest] = r.name.trim().split(/\s+/);
   const password = decryptCredential(r.otc_password_enc);
   const hasLogin = Boolean(r.otc_username?.trim() && password);
@@ -155,9 +159,11 @@ export default async function AuditRequestPage({
             </div>
           </section>
 
-          {/* Email templates, between the details and the editable fields. */}
-          <div className="mt-5">
+          {/* Emails: preview, edit, copy and send, and what was sent. */}
             <AuditEmails
+              auditId={r.id}
+              drafts={drafts}
+              history={history}
               email={r.email}
               cc={ownerCc}
               fields={{
@@ -184,7 +190,6 @@ export default async function AuditRequestPage({
                 has_login: hasLogin,
               }}
             />
-          </div>
 
           <section className="mt-5 flex flex-col gap-4 rounded-xl border border-border bg-surface p-5">
             <StatusDates

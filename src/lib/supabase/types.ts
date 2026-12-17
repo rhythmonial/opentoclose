@@ -642,6 +642,53 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_emails: {
+        Row: {
+          id: string
+          audit_id: string
+          template_key: string
+          subject: string
+          body: string
+          to_email: string | null
+          cc_email: string | null
+          sent_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          audit_id: string
+          template_key: string
+          subject: string
+          body: string
+          to_email?: string | null
+          cc_email?: string | null
+          sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          audit_id?: string
+          template_key?: string
+          subject?: string
+          body?: string
+          to_email?: string | null
+          cc_email?: string | null
+          sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_emails_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: false
+            referencedRelation: "audit_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_requests: {
         Row: {
           id: string
