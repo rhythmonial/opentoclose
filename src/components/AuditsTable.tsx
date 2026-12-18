@@ -83,15 +83,9 @@ export function AuditsTable({
                 <div className="whitespace-nowrap font-semibold text-ink">{r.name}</div>
                 <div className="max-w-[16rem] text-xs text-ink-faint">{r.team_name}</div>
               </td>
-              <td className="whitespace-nowrap px-5 py-3.5 text-ink-soft">
-                <div>
-                  <span className="text-xs text-ink-faint">Requested: </span>
-                  {r.requested}
-                </div>
-                <div className="mt-1.5">
-                  <span className="text-xs text-ink-faint">Delivered: </span>
-                  {r.delivered ?? "—"}
-                </div>
+              <td className="whitespace-nowrap px-5 py-3.5 text-xs text-ink-faint">
+                <div>Requested: {r.requested}</div>
+                <div className="mt-1">Delivered: {r.delivered ?? "—"}</div>
               </td>
               <td className="px-5 py-3.5" onClick={stop}>
                 {r.audit_date ? (
