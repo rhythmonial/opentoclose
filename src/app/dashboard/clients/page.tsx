@@ -486,24 +486,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </UrlDetails>
       </section>
 
-      <section className="mb-9">
-        <details open={(foundingApps?.length ?? 0) > 0}>
-          <summary className="cursor-pointer">
-            <h2 className="inline font-display text-lg font-bold text-ink">
-              New OTC Setups ({foundingApps?.length ?? 0})
-            </h2>
-            <p className="mt-1 text-sm text-ink-soft">
-              Applications from the founding group form. Click one to see their answers. Won
-              moves them to won leads on the Contacts Leads tab (and Clients once they sign up);
-              Lost files them under archived leads.
-            </p>
-          </summary>
-          <FoundingMembers
-            apps={(foundingApps ?? []).map((a) => ({ ...a, answers: (a.answers ?? {}) as Record<string, string> }))}
-          />
-        </details>
-      </section>
-
       <section id="clients" className="mt-9">
         <UrlDetails param="clients" open={clientsOpen === "open"}>
           <summary className="cursor-pointer">
@@ -641,6 +623,24 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             ))}
           </div>
         </UrlDetails>
+      </section>
+
+      <section className="mt-9">
+        <details open={(foundingApps?.length ?? 0) > 0}>
+          <summary className="cursor-pointer">
+            <h2 className="inline font-display text-lg font-bold text-ink">
+              Existing OTC Setups ({foundingApps?.length ?? 0})
+            </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Applications from the founding group form. Click one to see their answers. Won
+              moves them to won leads on the Contacts Leads tab (and Clients once they sign up);
+              Lost files them under archived leads.
+            </p>
+          </summary>
+          <FoundingMembers
+            apps={(foundingApps ?? []).map((a) => ({ ...a, answers: (a.answers ?? {}) as Record<string, string> }))}
+          />
+        </details>
       </section>
     </main>
   );
