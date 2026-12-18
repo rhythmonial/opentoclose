@@ -200,9 +200,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       r.status !== "churned" &&
       !pendingFounderEmails.has(r.ownerEmail),
   );
-  // Won: finished their setup. Lost: unsubscribed.
-  const wonRows = clientRows.filter((r) => r.status === "completed");
-  const lostRows = clientRows.filter((r) => r.status === "churned");
 
   const allClientGroups: {
     label: string;
@@ -501,7 +498,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               Existing OTC Setups ({activeRows.length})
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
-              Clients who signed up from the audit. Active and paused by plan. Won and Lost below.
+              Clients who signed up from the audit. Active and paused by plan. Won and Lost clients are on the Leads tab in Contacts.
             </p>
           </summary>
           <div className="mt-4 flex flex-col gap-6">
@@ -566,68 +563,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   </table>
                 </div>
               </div>
-            ))}
-
-            {[
-              { label: "Won", rows: wonRows, empty: "No clients have completed their setup yet." },
-              { label: "Lost", rows: lostRows, empty: "No clients have unsubscribed." },
-            ].map((g) => (
-              <details key={g.label} className="rounded-xl border border-border bg-surface">
-                <summary className="cursor-pointer px-5 py-3.5 text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                  {g.label} ({g.rows.length})
-                </summary>
-                <div className="overflow-x-auto border-t border-border-soft">
-                  <table className="w-full min-w-[640px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                        <th className="px-5 py-3">Name</th>
-                        <th className="px-5 py-3">Stage &amp; section</th>
-                        <th className="px-5 py-3">Progress</th>
-                        <th className="px-5 py-3">{g.label === "Won" ? "Outcome" : "Reason"}</th>
-                        <th className="px-5 py-3">Subscription</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {g.rows.map((row) => (
-                        <tr key={row.id} className="border-b border-border-soft align-top last:border-0">
-                          {clientNameCell(row)}
-                          {stageCell(row)}
-                          <td className="px-5 py-3.5 text-ink-soft">
-                            {row.engagementType === "custom" || row.hoursPurchased > 0
-                              ? hoursText(row)
-                              : lessonsText(row)}
-                          </td>
-                          <td className="px-5 py-3.5 text-ink-soft">
-                            {row.cancelReason ? (
-                              <span title="Cancellation reason">{row.cancelReason}</span>
-                            ) : row.daysToComplete !== null ? (
-                              `Completed in ${row.daysToComplete} day${row.daysToComplete === 1 ? "" : "s"}`
-                            ) : (
-                              row.outcome || "\u2014"
-                            )}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <SubscriptionStatus
-                              accountId={row.id}
-                              accountName={row.name}
-                              subscription={row.subscription}
-                              freeUntil={row.freeUntil}
-                              comped={row.comped}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                      {g.rows.length === 0 && (
-                        <tr>
-                          <td className="px-5 py-6 text-sm text-ink-soft" colSpan={5}>
-                            {g.empty}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
             ))}
           </div>
         </UrlDetails>

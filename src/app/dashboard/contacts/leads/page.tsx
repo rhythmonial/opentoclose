@@ -7,6 +7,7 @@ import { LeadStatusSelect } from "@/components/LeadStatusSelect";
 import { AddLeadDialog } from "@/components/AddLeadDialog";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { deleteLead, setLeadArchived } from "../../leads/actions";
+import { SubscriptionStatus } from "@/components/SubscriptionStatus";
 import { ContactsTabs } from "../ContactsTabs";
 
 export const metadata: Metadata = { title: "Leads | OTC Setup with Josie" };
@@ -24,12 +25,33 @@ export default async function LeadsTabPage() {
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (me?.role !== "dev") redirect("/dashboard");
 
-  const [{ data: leads }, { data: profiles }, { data: initiations }, { data: payments }, { data: steps }] = await Promise.all([
+  const [
+    { data: leads },
+    { data: profiles },
+    { data: initiations },
+    { data: payments },
+    { data: steps },
+    { data: endedAccounts },
+    { data: statuses },
+    { data: subscriptions },
+    { data: hoursLog },
+  ] = await Promise.all([
     supabase.from("leads").select("*").order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id, role, client_account_id").in("role", ["client_owner", "client_admin"]),
+    supabase.from("profiles").select("id, role, client_account_id, name, first_name, last_name").in("role", ["client_owner", "client_admin"]),
     supabase.from("setup_initiation").select("client_id, engagement_type"),
     supabase.from("payments").select("client_id, kind, step_id"),
-    supabase.from("setup_steps").select("id, title"),
+    supabase.from("setup_steps").select("id, title, path, is_published"),
+    supabase
+      .from("client_accounts")
+      .select("*")
+      .in("status", ["completed", "churned"])
+      .order("created_at", { ascending: false }),
+    supabase.from("client_step_status").select("client_id, step_id, status, updated_at"),
+    supabase
+      .from("subscriptions")
+      .select("client_account_id, status, cancel_at_period_end, current_period_end, cancel_reason")
+      .order("created_at", { ascending: false }),
+    supabase.from("hours_log").select("client_id, hours"),
   ]);
 
   // A lead counts as won once marked won or once its linked account is on a
@@ -42,6 +64,59 @@ export default async function LeadsTabPage() {
     const who = owner ?? p;
     engagementByAccountId.set(p.client_account_id, engagementByClientId.get(who.id) ?? "free");
   }
+  // Clients who finished their setup (won) or unsubscribed (lost).
+  const approved = new Set(
+    (statuses ?? []).filter((st) => st.status === "approved").map((st) => `${st.client_id}:${st.step_id}`),
+  );
+  const hoursByClient = new Map<string, number>();
+  for (const h of hoursLog ?? []) {
+    hoursByClient.set(h.client_id, (hoursByClient.get(h.client_id) ?? 0) + Number(h.hours));
+  }
+  const endedRows = (endedAccounts ?? []).map((account) => {
+    const members = (profiles ?? []).filter((p) => p.client_account_id === account.id);
+    const owner = members.find((m) => m.role === "client_owner") ?? members[0];
+    const pathSteps = (steps ?? []).filter(
+      (st) => st.path === (account.setup_path ?? "custom") && st.is_published,
+    );
+    const done = owner ? pathSteps.filter((st) => approved.has(`${owner.id}:${st.id}`)).length : 0;
+    const engagement = owner ? (engagementByClientId.get(owner.id) ?? "free") : "free";
+    const used = members.reduce((sum, m) => sum + (hoursByClient.get(m.id) ?? 0), 0);
+    const subscription = (subscriptions ?? []).find((sub) => sub.client_account_id === account.id) ?? null;
+    let days: number | null = null;
+    if (owner && pathSteps.length > 0 && done === pathSteps.length) {
+      const last = (statuses ?? [])
+        .filter((st) => st.client_id === owner.id && st.status === "approved")
+        .map((st) => st.updated_at)
+        .sort()
+        .pop();
+      if (last) {
+        days = Math.max(
+          1,
+          Math.round((new Date(last).getTime() - new Date(account.created_at).getTime()) / 86400000),
+        );
+      }
+    }
+    return {
+      id: account.id,
+      name: account.name,
+      status: account.status,
+      comped: account.comped,
+      contactName: owner
+        ? owner.name?.trim() || [owner.first_name, owner.last_name].filter(Boolean).join(" ").trim()
+        : "",
+      progress:
+        engagement === "custom" || Number(account.hours_purchased) > 0
+          ? `${used.toFixed(1)} used / ${Math.max(0, Number(account.hours_purchased) - used).toFixed(1)} left`
+          : `${done} / ${pathSteps.length} lessons`,
+      subscription,
+      why:
+        subscription?.cancel_reason ??
+        (days !== null ? `Completed in ${days} day${days === 1 ? "" : "s"}` : account.outcome || "\u2014"),
+    };
+  });
+  const wonClients = endedRows.filter((r) => r.status === "completed");
+  const lostClients = endedRows.filter((r) => r.status === "churned");
+
   const accountByProfileId = new Map((profiles ?? []).map((p) => [p.id, p.client_account_id]));
   const stepTitleById = new Map((steps ?? []).map((s) => [s.id, s.title]));
   const purchasesByAccount = new Map<string, string[]>();
@@ -152,6 +227,12 @@ export default async function LeadsTabPage() {
             </div>
           )}
         </td>
+        <td className="px-5 py-3.5 text-xs text-ink-faint">
+          {new Date(lead.created_at).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          })}
+        </td>
         <td className="px-5 py-3.5">
           <LeadStatusSelect
             leadId={lead.id}
@@ -163,12 +244,6 @@ export default async function LeadsTabPage() {
               Purchased: {purchasedFor(lead)}
             </div>
           )}
-        </td>
-        <td className="px-5 py-3.5 text-xs text-ink-faint">
-          {new Date(lead.created_at).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          })}
         </td>
         {leadActions(lead)}
       </tr>
@@ -278,8 +353,8 @@ export default async function LeadsTabPage() {
         <th className="px-5 py-3">Name</th>
         <th className="px-5 py-3">Contact</th>
         <th className="px-5 py-3">Source</th>
-        <th className="px-5 py-3">Status</th>
         <th className="px-5 py-3">Added</th>
+        <th className="px-5 py-3">Status</th>
         <th className="px-5 py-3" />
       </tr>
     </thead>
@@ -289,24 +364,12 @@ export default async function LeadsTabPage() {
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
       <ContactsTabs active="leads" newLeads={newLeadCount} />
-      <section className="relative">
-        <details>
-          <summary className="cursor-pointer pr-14">
-            <h2 className="inline font-display text-lg font-bold text-ink">
-              Leads ({openLeads.length})
-            </h2>
-            {newLeadCount > 0 && (
-              <span className="ml-2 rounded-full bg-danger px-2 py-0.5 align-middle font-caption text-xs font-bold text-white">
-                {newLeadCount} new
-              </span>
-            )}
-            <p className="mt-1 text-sm text-ink-soft">
-              Everyone who&rsquo;s requested info or been added as a prospect,
-              before they become a client.
-            </p>
-          </summary>
+      <section className="mt-4">
+        <div className="flex justify-end">
+          <AddLeadDialog />
+        </div>
 
-          <div className="mt-4 flex flex-col gap-4">
+          <div className="mt-3 flex flex-col gap-4">
             <div className="min-w-0 overflow-x-auto rounded-xl border border-border bg-surface">
               <table className="w-full min-w-[640px] text-left text-sm">
                 {leadTableHead}
@@ -367,11 +430,60 @@ export default async function LeadsTabPage() {
                 </table>
               </div>
             </details>
+
+            {[
+              { label: "Won clients", rows: wonClients, empty: "No clients have completed their setup yet.", reason: "Outcome" },
+              { label: "Lost clients", rows: lostClients, empty: "No clients have unsubscribed.", reason: "Reason" },
+            ].map((g) => (
+              <details key={g.label} className="rounded-xl border border-border bg-surface">
+                <summary className="cursor-pointer px-5 py-3.5 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
+                  {g.label} ({g.rows.length})
+                </summary>
+                <div className="overflow-x-auto border-t border-border-soft">
+                  <table className="w-full min-w-[640px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                        <th className="px-5 py-3">Name</th>
+                        <th className="px-5 py-3">Progress</th>
+                        <th className="px-5 py-3">{g.reason}</th>
+                        <th className="px-5 py-3">Subscription</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.rows.map((row) => (
+                        <tr key={row.id} className="border-b border-border-soft align-top last:border-0">
+                          <td className="p-0">
+                            <Link href={`/dashboard/clients/${row.id}`} className="block px-5 py-3.5 hover:text-accent">
+                              <span className="font-semibold text-ink">{row.contactName || row.name}</span>
+                              {row.contactName && <span className="block text-xs text-ink-faint">{row.name}</span>}
+                            </Link>
+                          </td>
+                          <td className="px-5 py-3.5 text-ink-soft">{row.progress}</td>
+                          <td className="px-5 py-3.5 text-ink-soft">{row.why}</td>
+                          <td className="px-5 py-3.5">
+                            <SubscriptionStatus
+                              accountId={row.id}
+                              accountName={row.name}
+                              subscription={row.subscription}
+                              freeUntil={null}
+                              comped={row.comped}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                      {g.rows.length === 0 && (
+                        <tr>
+                          <td className="px-5 py-6 text-sm text-ink-soft" colSpan={4}>
+                            {g.empty}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ))}
           </div>
-        </details>
-        <div className="absolute right-0 top-0">
-          <AddLeadDialog />
-        </div>
       </section>
 
     </main>
