@@ -88,9 +88,6 @@ export function AuditsTable({
                   <span className="text-xs text-ink-faint">Requested: </span>
                   {r.requested}
                 </div>
-                <div className={`text-xs font-semibold ${r.paid ? "text-success" : "text-danger"}`}>
-                  {r.paid ? "Paid" : "Not paid"}
-                </div>
                 <div className="mt-1.5">
                   <span className="text-xs text-ink-faint">Delivered: </span>
                   {r.delivered ?? "—"}
@@ -98,10 +95,7 @@ export function AuditsTable({
               </td>
               <td className="px-5 py-3.5" onClick={stop}>
                 {r.audit_date ? (
-                  <div className="whitespace-nowrap text-ink-soft">
-                    <span className="text-xs text-ink-faint">Audit Date: </span>
-                    {formatYmd(r.audit_date)}
-                  </div>
+                  <div className="whitespace-nowrap text-xs text-ink-faint">Audit Date: {formatYmd(r.audit_date)}</div>
                 ) : (
                   <input
                     type="date"
