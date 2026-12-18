@@ -32,7 +32,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       .order("created_at", { ascending: false }),
     supabase
       .from("profiles")
-      .select("id, role, client_account_id, name, first_name, last_name")
+      .select("id, role, client_account_id, name, first_name, last_name, email")
       .in("role", ["client_owner", "client_admin"]),
     supabase
       .from("setup_steps")
@@ -86,6 +86,17 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const STAGE_LABEL: Record<string, string> = {
     "Getting Started": "Not Started",
   };
+
+  // Founding group applications, newest first.
+  const { data: foundingApps } = await supabase
+    .from("founding_applications")
+    .select("id, created_at, first_name, last_name, email, phone, business_name, company_structure, states_serviced, priority_state, tms, answers, status")
+    .not("status", "in", "(won,lost)")
+    .order("created_at", { ascending: false });
+
+  // An account whose owner still has an open application is a new OTC Setup
+  // (listed there), not an existing one, until the application is won.
+  const pendingFounderEmails = new Set((foundingApps ?? []).map((a) => a.email.trim().toLowerCase()));
 
   const clientRows = (accounts ?? []).map((account) => {
     const members = (profiles ?? []).filter(
@@ -162,6 +173,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       name: account.name,
       contactName,
       comped: account.comped,
+      ownerEmail: owner?.email?.trim().toLowerCase() ?? "",
       lessonsDone,
       lessonsTotal,
       engagementType,
@@ -183,7 +195,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   });
 
   const activeRows = clientRows.filter(
-    (r) => r.status !== "completed" && r.status !== "churned",
+    (r) =>
+      r.status !== "completed" &&
+      r.status !== "churned" &&
+      !pendingFounderEmails.has(r.ownerEmail),
   );
   // Won: finished their setup. Lost: unsubscribed.
   const wonRows = clientRows.filter((r) => r.status === "completed");
@@ -288,13 +303,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     ["Upsold", String(auditCount("upsold"))],
     ["Revenue", auditRevenue.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })],
   ];
-
-  // Founding group applications, newest first.
-  const { data: foundingApps } = await supabase
-    .from("founding_applications")
-    .select("id, created_at, first_name, last_name, email, phone, business_name, company_structure, states_serviced, priority_state, tms, answers, status")
-    .not("status", "in", "(won,lost)")
-    .order("created_at", { ascending: false });
 
   type ClientRow = (typeof clientRows)[number];
   function clientNameCell(row: ClientRow) {
