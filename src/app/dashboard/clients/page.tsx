@@ -10,8 +10,8 @@ import { SubscriptionStatus } from "@/components/SubscriptionStatus";
 import { startSandbox } from "../sandbox-actions";
 import type { SandboxTier } from "@/lib/devSandbox";
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ audits?: string; clients?: string }> }) {
-  const { audits: auditsOpen, clients: clientsOpen } = await searchParams;
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ audits?: string; clients?: string; setups?: string }> }) {
+  const { audits: auditsOpen, clients: clientsOpen, setups: setupsOpen } = await searchParams;
   const supabase = await createClient();
 
   const [
@@ -569,7 +569,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section className="mt-9">
-        <details open={(foundingApps?.length ?? 0) > 0}>
+        <UrlDetails param="setups" open={setupsOpen === "open"}>
           <summary className="cursor-pointer">
             <h2 className="inline font-display text-lg font-bold text-ink">
               New OTC Setups ({foundingApps?.length ?? 0})
@@ -583,7 +583,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           <FoundingMembers
             apps={(foundingApps ?? []).map((a) => ({ ...a, answers: (a.answers ?? {}) as Record<string, string> }))}
           />
-        </details>
+        </UrlDetails>
       </section>
     </main>
   );
