@@ -14,6 +14,7 @@ export async function addLead(formData: FormData) {
     source: "manual",
   });
 
+  revalidatePath("/dashboard/contacts/leads");
   revalidatePath("/dashboard/clients");
 }
 
@@ -35,6 +36,7 @@ export async function updateLeadStatus(formData: FormData) {
     )
     .eq("id", leadId);
 
+  revalidatePath("/dashboard/contacts/leads");
   revalidatePath("/dashboard/clients");
   revalidatePath("/dashboard");
 }
@@ -49,6 +51,7 @@ export async function updateLeadNotes(formData: FormData) {
     .update({ notes: notes || null, updated_at: new Date().toISOString() })
     .eq("id", leadId);
 
+  revalidatePath("/dashboard/contacts/leads");
   revalidatePath("/dashboard/clients");
 }
 
@@ -58,6 +61,7 @@ export async function deleteLead(formData: FormData) {
 
   await supabase.from("leads").delete().eq("id", leadId);
 
+  revalidatePath("/dashboard/contacts/leads");
   revalidatePath("/dashboard/clients");
   revalidatePath("/dashboard");
 }
@@ -75,6 +79,7 @@ export async function setLeadArchived(formData: FormData) {
     })
     .eq("id", leadId);
 
+  revalidatePath("/dashboard/contacts/leads");
   revalidatePath("/dashboard/clients");
   revalidatePath("/dashboard");
 }
