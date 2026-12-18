@@ -48,8 +48,7 @@ export async function submitSetupInitiation(formData: FormData) {
         );
       }
     }
-    const tested = formData.get("engagement_type") === "diy" ? "diy" : "setup";
-    redirect(`/setup?tested=${tested}`);
+    redirect("/setup?tested=setup");
   }
 
   await saveInitiationAndContinue(supabase, user, accountUserId, formData, "/setup");

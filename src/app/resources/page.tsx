@@ -62,7 +62,7 @@ export default async function ResourcesPage({
         <div className="px-4 py-9 sm:px-6 lg:px-12">
           <p className="text-sm text-ink-soft">
             Edit Resource Center content from the Resources tab, or enter a
-            Free/DIY/Setup sandbox from the Clients tab to see it as a client.
+            Free/Setup sandbox from the Clients tab to see it as a client.
           </p>
         </div>
       </main>
@@ -138,7 +138,7 @@ export default async function ResourcesPage({
       <div className="flex flex-col gap-4 px-4 pb-10 pt-6 sm:px-6 lg:px-12 lg:pb-12">
         {isLocked && (
           <div className="rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent">
-            Sign up for Setup or DIY to unlock training videos and replays.
+            Sign up for Setup to unlock training videos and replays.
           </div>
         )}
 

@@ -1,7 +1,6 @@
-// Plan prices in cents. Every plan includes the monthly access fee (a
-// Stripe subscription that starts at checkout): DIY is the monthly fee
-// alone; Setup is a one-time setup, with a block of staff hours, plus the
-// monthly fee.
+// Plan prices in cents. The one plan is the Setup: a one-time setup, with a
+// block of staff hours, plus the monthly access fee (a Stripe subscription
+// that starts at checkout).
 export const MONTHLY_FEE_CENTS = 11100;
 
 // Special pricing staff can give an account (client_accounts.price_offer):
@@ -20,7 +19,6 @@ export const isPriceOffer = (v: unknown): v is PriceOffer => v === "founding" ||
 export const PLAN_PRICES = {
   // `cents` is the one-time part.
   setup: { cents: 111100, label: "Setup", hours: 10 },
-  diy: { cents: 0, label: "DIY", hours: 0 },
 } as const;
 
 export type PlanKind = keyof typeof PLAN_PRICES;
@@ -41,7 +39,7 @@ export function formatDollars(cents: number) {
 
 export const MONTHLY_FEE_LABEL = `${formatDollars(MONTHLY_FEE_CENTS)}/mo`;
 
-// "$111/mo" for DIY, "$1,111 + $111/mo" for Setup.
+// "$1,111 + $111/mo" for the Setup.
 export function planPriceLabel(plan: PlanKind) {
   const once = PLAN_PRICES[plan].cents;
   return once > 0 ? `${formatDollars(once)} + ${MONTHLY_FEE_LABEL}` : MONTHLY_FEE_LABEL;
@@ -50,7 +48,8 @@ export function planPriceLabel(plan: PlanKind) {
 // The engagement types' names with their prices.
 export const ENGAGEMENT_LABELS: Record<string, string> = {
   free: "Free",
-  diy: `DIY (${planPriceLabel("diy")})`,
+  // The old monthly-only plan (no longer sold); accounts still on it keep it.
+  diy: `Monthly access (${MONTHLY_FEE_LABEL})`,
   custom: `Setup (${planPriceLabel("setup")})`,
 };
 

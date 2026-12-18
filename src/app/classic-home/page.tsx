@@ -60,25 +60,8 @@ const PLANS = [
       "Track your progress step by step",
       "FAQs in the Resource Center",
     ],
-    note: "Video lessons and resources unlock with DIY or Setup.",
+    note: "Video lessons and resources unlock with the Setup.",
     cta: { label: "Create a free account", href: "/signup" },
-    featured: false,
-  },
-  {
-    name: "DIY",
-    price: "$111",
-    priceNote: "/month",
-    tagline: "Do it yourself, with a guide",
-    features: [
-      "Step-by-step setup checklist",
-      "Video lessons for every step",
-      "Templates and downloadable resources",
-      "Training videos and call replays",
-      "Upgrade to Setup anytime",
-      "Renews monthly until you cancel",
-    ],
-    note: null,
-    cta: { label: "Start with DIY", href: "/signup" },
     featured: false,
   },
   {
@@ -171,14 +154,13 @@ export default async function ClassicHomePage() {
 
       <section id="plans" className="mx-auto scroll-mt-4 w-full max-w-6xl px-4 py-14 sm:px-6 lg:px-12">
         <h2 className="text-center font-display text-2xl font-bold text-ink sm:text-3xl">
-          Choose how you want to get set up
+          Get set up
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-center text-ink-soft">
-          Start free, build it yourself with our guide, or let our team do
-          the heavy lifting.
+          Start free, then let our team do the heavy lifting.
         </p>
 
-        <div className="mt-9 grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="mt-9 grid grid-cols-1 gap-5 md:grid-cols-2 md:mx-auto md:max-w-3xl">
           {PLANS.map((plan) => (
             <div
               key={plan.name}
@@ -277,7 +259,7 @@ export default async function ClassicHomePage() {
         <h2 className="text-center font-display text-2xl font-bold text-ink sm:text-3xl">
           How it works
         </h2>
-        <div className="mt-9 grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="mt-9 grid grid-cols-1 gap-5 md:grid-cols-2 md:mx-auto md:max-w-3xl">
           {STEPS.map((step, i) => (
             <div key={step.title} className="flex flex-col items-center text-center">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-navy font-display text-lg font-bold text-gold">

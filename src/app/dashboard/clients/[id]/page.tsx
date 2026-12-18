@@ -36,7 +36,7 @@ import {
 const ENGAGEMENT_LABEL: Record<string, string> = {
   free: "Free",
   custom: "Setup ($1,111 + $111/mo)",
-  diy: "DIY ($111/mo)",
+  diy: "Monthly access ($111/mo)",
 };
 
 const STEP_STATUS_LABEL: Record<string, string> = {

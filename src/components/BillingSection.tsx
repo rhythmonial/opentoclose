@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   cancelComplimentaryPlan,
   cancelSubscription,
@@ -5,7 +6,6 @@ import {
   resumeSubscription,
 } from "@/app/profile/billing-actions";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
-import { startPlanCheckout } from "@/app/checkout/actions";
 import {
   ENGAGEMENT_LABELS,
   formatDollars,
@@ -21,7 +21,7 @@ type Payment = Pick<
 
 const PAYMENT_LABELS: Record<string, string> = {
   setup: "Setup",
-  diy: "DIY",
+  diy: "Monthly access",
   step: "Done-for-you step",
   monthly: "Monthly access",
   hours: "Setup hours",
@@ -72,16 +72,9 @@ export function BillingSection({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-bold text-ink">Billing</h2>
         {isOwner && !live && !complimentary && !demo && (
-          <form action={startPlanCheckout}>
-            <input type="hidden" name="plan" value="diy" />
-            <input type="hidden" name="return_to" value="/profile" />
-            <button
-              type="submit"
-              className="rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
-            >
-              Subscribe
-            </button>
-          </form>
+          <Link href="/setup" className="rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90">
+                Add a Setup
+              </Link>
         )}
       </div>
 
@@ -122,7 +115,7 @@ export function BillingSection({
             </span>
           ) : freeMonth.endedOn ? (
             <span className="font-semibold text-warning">
-              Your free month ended {day(freeMonth.endedOn)}. Subscribe to keep your DIY access.
+              Your free month ended {day(freeMonth.endedOn)}. Add a Setup to keep your access.
             </span>
           ) : complimentary ? (
             <span>Included at no charge</span>
@@ -150,7 +143,7 @@ export function BillingSection({
               <ConfirmSubmitButton
                 confirmMessage={
                   plan === "diy"
-                    ? "Cancel your DIY plan? Your account goes back to Free right away."
+                    ? "Cancel your plan? Your account goes back to Free right away."
                     : "Cancel your plan?"
                 }
                 className={`${button} hover:!border-danger hover:!text-danger`}
@@ -188,7 +181,7 @@ export function BillingSection({
       )}
       {freeMonth.activeUntil && isOwner && !demo && (
         <p className="mt-2 text-xs text-ink-faint">
-          Subscribe any time to keep DIY after your free month. Billing starts when it ends.
+          Add a Setup any time to keep access after your free month.
         </p>
       )}
 

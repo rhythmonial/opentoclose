@@ -200,14 +200,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       rows: activeRows.filter((r) => r.engagementType === "custom" || r.hoursPurchased > 0),
     },
     {
-      label: "DIY ($111/mo)",
-      tier: "diy",
-      rows: activeRows.filter((r) => r.engagementType === "diy"),
-    },
-    {
       label: "Free",
       tier: "free",
-      rows: activeRows.filter((r) => r.engagementType === "free" && r.hoursPurchased <= 0),
+      // (Accounts left on the old monthly-only plan show here too.)
+      rows: activeRows.filter((r) => r.engagementType !== "custom" && r.hoursPurchased <= 0),
     },
   ];
   // Free only shows while someone's still on it.

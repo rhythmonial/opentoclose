@@ -23,7 +23,7 @@ export type InviteFormState = {
   group?: boolean;
 } | null;
 
-// Creates an invite link: a free stretch of DIY (30 days by default).
+// Creates an invite link: a free stretch of access (30 days by default).
 // A one-time link is for one person; a group link (for a mass email) works
 // for anyone who has it, once per account, optionally capped in uses or by
 // a last day. The note says who it's for.

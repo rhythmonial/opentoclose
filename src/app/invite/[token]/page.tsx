@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { freeDaysLabel, inviteStatus } from "@/lib/coupons";
 import { startInvite } from "../actions";
 
-// An invite link: a free stretch of DIY (a month by default) with no card.
+// An invite link: a free stretch of access (a month by default) with no card.
 // Each link works once.
 export default async function InvitePage({
   params,
@@ -40,8 +40,8 @@ export default async function InvitePage({
             <h1 className="font-display text-2xl font-bold text-ink">You&rsquo;re invited!</h1>
             <p className="mt-2 text-sm text-ink-soft">
               Enjoy <span className="font-semibold text-ink">{freeDaysLabel(invite.freeDays)} free</span>{" "}
-              of OTC Setup DIY: our step-by-step checklist, videos and resources for setting up
-              Open to Close yourself. No card needed.
+              of OTC Setup: our step-by-step checklist, videos and resources for setting up
+              Open to Close. No card needed.
             </p>
 
             {isStaff ? (

@@ -98,15 +98,12 @@ async function openCheckout(
   redirect(url);
 }
 
-// Starts paying for a plan. Every plan includes the monthly access fee, a
-// subscription that starts now (so access is paid for however long the
-// setup takes): DIY is the monthly fee alone; Setup is the one-time setup
-// plus the monthly fee. An account already paying monthly only pays the
+// Starts paying for the Setup: the one-time setup plus the monthly access
+// fee, a subscription that starts now (so access is paid for however long
+// the setup takes). An account already paying monthly only pays the
 // one-time setup.
 export async function startPlanCheckout(formData: FormData) {
-  const plan = (String(formData.get("plan") ?? "") === "diy"
-    ? "diy"
-    : "setup") as PlanKind;
+  const plan: PlanKind = "setup";
   const returnTo = String(formData.get("return_to") ?? "/home");
 
   const { supabase, user, ownerId } = await requireClient(returnTo);
@@ -120,18 +117,10 @@ export async function startPlanCheckout(formData: FormData) {
     ? await accountSubscription(createAdminClient(), accountId)
     : { live: null, customerId: null };
 
-  if (plan === "diy" && live) {
-    redirect(
-      `${returnTo}?error=${encodeURIComponent("You already have the monthly plan.")}`,
-    );
-  }
-
   // Subscribing during a coupon's free month: billing starts when it ends
   // (Stripe needs a trial to end at least two days out).
   const freeUntil =
-    plan === "diy" && accountId && !live
-      ? (await freeMonthStatus(accountId)).activeUntil
-      : null;
+    accountId && !live ? (await freeMonthStatus(accountId)).activeUntil : null;
   const trialEnd =
     freeUntil && new Date(freeUntil).getTime() - Date.now() > 2 * 86400000
       ? Math.floor(new Date(freeUntil).getTime() / 1000)
@@ -147,7 +136,7 @@ export async function startPlanCheckout(formData: FormData) {
     : { data: null };
   const offer = isPriceOffer(account?.price_offer) ? account.price_offer : null;
   const monthlyCents = MONTHLY_FEE_CENTS;
-  const setupCents = offer === "founding" && plan === "setup" ? FOUNDING_SETUP_CENTS : price.cents;
+  const setupCents = offer === "founding" ? FOUNDING_SETUP_CENTS : price.cents;
   const firstMonthOff =
     offer === "first_month" && !live && !trialEnd ? await firstMonthCoupon() : null;
   const setupItem: Stripe.Checkout.SessionCreateParams.LineItem = {
@@ -171,7 +160,7 @@ export async function startPlanCheckout(formData: FormData) {
       : {
           mode: "subscription" as const,
           line_items:
-            plan === "setup" ? [setupItem, monthlyLineItem(monthlyCents)] : [monthlyLineItem(monthlyCents)],
+            [setupItem, monthlyLineItem(monthlyCents)],
           ...(firstMonthOff ? { discounts: [{ coupon: firstMonthOff }] } : {}),
           subscription_data: {
             metadata: { client_id: ownerId, client_account_id: accountId ?? "" },

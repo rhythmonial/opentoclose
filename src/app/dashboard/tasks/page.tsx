@@ -167,7 +167,6 @@ export default async function TasksPage({
                 {(
                   [
                     { value: "free", label: "View as Free" },
-                    { value: "diy", label: "View as DIY" },
                     { value: "custom", label: "View as Setup" },
                   ] as const
                 ).map((opt) => (

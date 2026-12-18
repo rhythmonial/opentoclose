@@ -94,13 +94,11 @@ export default async function DashboardHome() {
   ];
 
   // --- Business numbers ---
-  const clientsByEngagement = { custom: 0, diy: 0 };
+  const clientsByEngagement = { custom: 0 };
   for (const i of initiations ?? []) {
-    if (i.engagement_type === "custom" || i.engagement_type === "diy") {
-      clientsByEngagement[i.engagement_type] += 1;
-    }
+    if (i.engagement_type === "custom") clientsByEngagement.custom += 1;
   }
-  const payingClients = clientsByEngagement.custom + clientsByEngagement.diy;
+  const payingClients = clientsByEngagement.custom;
   const freeClients = Math.max(0, totalClients - payingClients);
 
   const hoursUsedTotal = (hoursLog ?? []).reduce(
@@ -214,10 +212,6 @@ export default async function DashboardHome() {
             <div className="mt-3 flex justify-between gap-2 text-sm">
               <span className="text-ink-soft">Setup ($1,111 + $111/mo)</span>
               <span className="font-bold text-ink">{clientsByEngagement.custom}</span>
-            </div>
-            <div className="mt-1.5 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">DIY ($111/mo)</span>
-              <span className="font-bold text-ink">{clientsByEngagement.diy}</span>
             </div>
             <div className="mt-1.5 flex justify-between gap-2 text-sm">
               <span className="text-ink-soft">Free</span>
@@ -410,7 +404,7 @@ export default async function DashboardHome() {
       <section className="mt-9">
         <h2 className="font-display text-lg font-bold text-ink">Invites</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          Links for a free month of DIY (no card). A one-person link works once, so sharing it
+          Links for a free month of access (no card). A one-person link works once, so sharing it
           doesn&rsquo;t pass it on. A group link is for a mass email: anyone with it can sign up
           and claim it once per account, up to an optional limit or last day. When the free time
           ends they&rsquo;re back on Free and asked to subscribe.

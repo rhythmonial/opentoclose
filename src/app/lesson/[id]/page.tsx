@@ -338,7 +338,7 @@ export default async function LessonPage({
 
         {isStaff && !isSandboxing && (
           <div className="mt-4 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent">
-            Previewing this lesson the way a DIY client sees it &mdash;
+            Previewing this lesson the way a client sees it &mdash;
             payments and actions are off here.
           </div>
         )}
@@ -372,14 +372,14 @@ export default async function LessonPage({
         {!canViewContent && (
           <div className="mt-4 flex flex-col gap-2 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-3 text-sm text-accent sm:flex-row sm:items-center sm:justify-between">
             <span className="font-semibold">
-              Choose a plan (DIY or Setup) to open this lesson.
+              Add a Setup to open this lesson.
             </span>
             {!isStaff && (
               <Link
                 href="/setup"
                 className="shrink-0 self-start rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
               >
-                Choose a plan &rarr;
+                Add a Setup &rarr;
               </Link>
             )}
           </div>
@@ -629,10 +629,7 @@ export default async function LessonPage({
                 </p>
                 {hasInitiation ? (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {(clientPlan === "diy"
-                      ? (["setup"] as const)
-                      : (["setup", "diy"] as const)
-                    ).map((plan) => (
+                    {(["setup"] as const).map((plan) => (
                       <form key={plan} action={startPlanCheckout}>
                         <input type="hidden" name="plan" value={plan} />
                         <input
@@ -643,11 +640,7 @@ export default async function LessonPage({
                         <button
                           type="submit"
                           disabled={previewing}
-                          className={`rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${
-                            plan === "setup"
-                              ? "bg-navy text-white"
-                              : "border border-navy text-navy"
-                          }`}
+                          className="rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                         >
                           Pay for {PLAN_PRICES[plan].label} (
                           {planPriceLabel(plan)})

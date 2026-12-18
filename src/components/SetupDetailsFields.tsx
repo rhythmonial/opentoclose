@@ -16,14 +16,12 @@ const INPUT =
 //   decision maker) plus `afterOwner` (the password).
 // - initiate (Initiate Your Setup): every detail (filled in with what they
 //   gave at sign-up), their team's setup staff (`team`), then Your OTC
-//   Setup: staying on the monthly membership (DIY) or adding a Setup (which
-//   asks for their Open to Close login).
+//   Setup (which asks for their Open to Close login).
 export function SetupDetailsFields({
   mode,
   existing,
   accountName,
   email,
-  defaultEngagementType = "diy",
   afterOwner,
   setupPrice,
   team,
@@ -32,7 +30,6 @@ export function SetupDetailsFields({
   existing: Tables<"setup_initiation"> | null;
   accountName: string;
   email: string;
-  defaultEngagementType?: "diy" | "custom";
   afterOwner?: React.ReactNode;
   setupPrice?: string;
   // Initiate Your Setup's "Your Team's Setup Staff" section.
@@ -119,7 +116,6 @@ export function SetupDetailsFields({
       <hr className="my-2 border-border sm:col-span-2" />
       <h2 className="text-center text-[15px] font-bold text-ink sm:col-span-2">Your OTC Setup</h2>
       <PlanChoice
-        defaultPlan={defaultEngagementType}
         setupPrice={setupPrice}
         defaultOtcUsername={existing?.otc_username ?? ""}
         otcPasswordSaved={existing?.otc_password_set ?? false}

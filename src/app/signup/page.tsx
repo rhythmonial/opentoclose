@@ -8,8 +8,7 @@ import { SetupDetailsFields } from "@/components/SetupDetailsFields";
 import { MissingFieldsNotice } from "@/components/MissingFieldsNotice";
 
 // Sign-up: the founders-form basics (business, states, current software,
-// decision maker) plus a password, then checkout for the monthly
-// membership.
+// decision maker) plus a password, then on to Initiate Your Setup.
 export default async function SignUpPage({
   searchParams,
 }: {
@@ -25,7 +24,7 @@ export default async function SignUpPage({
       <div className="w-full max-w-2xl">
         <h1 className="font-display text-2xl font-bold text-ink">Create your account</h1>
         <p className="mt-1.5 text-sm text-ink-soft">
-          Tell us about your business, then start your monthly membership ($111/mo).
+          Tell us about your business, then set up your account.
         </p>
 
         {error && (
@@ -53,7 +52,7 @@ export default async function SignUpPage({
               type="submit"
               className="mt-2 justify-self-center rounded-lg bg-accent px-8 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2"
             >
-              Continue to Payment
+              Continue
             </button>
           </fieldset>
         </form>

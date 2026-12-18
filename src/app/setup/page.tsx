@@ -16,7 +16,7 @@ export default async function SetupInitiationPage({
 }: {
   searchParams: Promise<{ error?: string; plan?: string; tested?: string; invited?: string }>;
 }) {
-  const { error, plan, tested, invited } = await searchParams;
+  const { error, tested, invited } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -118,11 +118,6 @@ export default async function SetupInitiationPage({
     </div>
   );
 
-  // Initiate Your Setup: stay on the monthly membership (DIY) or add a
-  // Setup. A Setup they already have stays picked.
-  const paidPlan = existing?.engagement_type ?? "free";
-  const defaultEngagementType: "diy" | "custom" =
-    paidPlan === "custom" || plan === "setup" || plan === "custom" ? "custom" : "diy";
   const setupPrice = formatDollars(
     account?.price_offer === "founding" ? FOUNDING_SETUP_CENTS : PLAN_PRICES.setup.cents,
   );
@@ -152,7 +147,7 @@ export default async function SetupInitiationPage({
         {isStaff && tested && (
           <div className="mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success">
             Test submission received. A real client would now go to checkout
-            for {tested === "diy" ? "DIY ($111/mo)" : "Setup ($1,111 + $111/mo)"}
+            for the Setup ($1,111 + $111/mo)
             {sandboxTier ? ", and this step is marked complete in your sandbox." : "."}
           </div>
         )}
@@ -182,7 +177,6 @@ export default async function SetupInitiationPage({
             existing={existing}
             accountName={account?.name ?? ""}
             email={user.email ?? ""}
-            defaultEngagementType={defaultEngagementType}
             setupPrice={setupPrice}
             team={team}
           />

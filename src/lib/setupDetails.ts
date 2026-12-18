@@ -63,10 +63,8 @@ export async function saveSignupDetails(supabase: Supabase, userId: string, form
 }
 
 // Initiate Your Setup: saves their answers, then
-// - DIY (staying on the monthly membership): the lesson is done and they
-//   go on to the next one (or to checkout if they never paid at sign-up);
-// - Setup: checkout for the setup; the lesson completes once it's paid
-//   (see the Stripe webhook), or now if they already have a Setup.
+// Checkout for the Setup; the lesson completes once it's paid (see the
+// Stripe webhook), or now if they already have a Setup.
 export async function saveInitiationAndContinue(
   supabase: Supabase,
   user: { id: string },
@@ -74,8 +72,6 @@ export async function saveInitiationAndContinue(
   formData: FormData,
   errorPath: string,
 ) {
-  const chosen = formData.get("engagement_type") === "custom" ? "custom" : "diy";
-
   const { error } = await supabase
     .from("setup_initiation")
     .update({ ...detailsFrom(formData), updated_at: new Date().toISOString() } as never)
@@ -84,7 +80,7 @@ export async function saveInitiationAndContinue(
 
   // Not trimmed: spaces can be part of a password.
   const otcPassword = String(formData.get("otc_password") ?? "");
-  if (chosen === "custom" && otcPassword) {
+  if (otcPassword) {
     const { error: passwordError } = await supabase.rpc("save_otc_password", {
       p_password: otcPassword,
     });
@@ -98,16 +94,14 @@ export async function saveInitiationAndContinue(
     .single();
   const currentPlan = current?.engagement_type ?? "free";
 
-  if (chosen === "diy" || currentPlan === "custom") {
+  if (currentPlan === "custom") {
     await completeInitiation(supabase, user.id, accountUserId);
   }
 
   // The plan only changes once Stripe confirms payment.
-  const needsCheckout =
-    currentPlan === "free" || (currentPlan === "diy" && chosen === "custom");
-  if (needsCheckout) {
+  if (currentPlan !== "custom") {
     const checkout = new FormData();
-    checkout.set("plan", chosen === "custom" ? "setup" : "diy");
+    checkout.set("plan", "setup");
     checkout.set("return_to", errorPath);
     await startPlanCheckout(checkout);
   }

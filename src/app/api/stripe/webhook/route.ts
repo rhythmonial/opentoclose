@@ -83,7 +83,8 @@ async function logRenewal(invoice: Stripe.Invoice): Promise<string | null> {
   return null;
 }
 
-// When the monthly plan ends, DIY access ends with it (back to Free).
+// When the monthly plan ends, access on the old monthly-only plan (no
+// longer sold) ends with it (back to Free).
 // Setup accounts keep their plan, since the team may be mid-build; staff
 // see the canceled subscription on the client's page.
 async function endAccess(sub: Stripe.Subscription) {
@@ -106,7 +107,9 @@ async function fulfill(session: Stripe.Checkout.Session): Promise<string | null>
   const boughtHours =
     kind === "step" || kind === "hours"
       ? Number(session.metadata?.hours ?? 0)
-      : PLAN_PRICES[kind].hours;
+      : kind === "setup"
+        ? PLAN_PRICES.setup.hours
+        : 0; // "diy": the old monthly-only plan, from checkouts already open
 
   const admin = createAdminClient();
   const stepId = session.metadata?.step_id || null;

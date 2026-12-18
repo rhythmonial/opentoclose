@@ -3,7 +3,6 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { TopNav } from "@/components/TopNav";
 import { freeMonthDay, freeMonthStatus } from "@/lib/coupons";
-import { startPlanCheckout } from "@/app/checkout/actions";
 import { stepClientHref } from "@/lib/stepHref";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSandboxTier, SANDBOX_LABEL } from "@/lib/devSandbox";
@@ -185,31 +184,24 @@ export default async function HomePage({
 {freeMonth.endedOn && (
           <div className="mb-6 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning sm:flex-row sm:items-center sm:justify-between">
             <span className="font-semibold">
-              Your free month ended {freeMonthDay(freeMonth.endedOn)}. Subscribe to keep your DIY
+              Your free month ended {freeMonthDay(freeMonth.endedOn)}. Add a Setup to keep your
               access.
             </span>
             {isOwner ? (
-              <form action={startPlanCheckout}>
-              <input type="hidden" name="plan" value="diy" />
-              <input type="hidden" name="return_to" value="/home" />
-              <button
-                type="submit"
-                className="rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
-              >
-                Subscribe
-              </button>
-            </form>
+              <Link href="/setup" className="rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90">
+                Add a Setup
+              </Link>
             ) : (
-              <span className="text-xs">Ask your account owner to subscribe.</span>
+              <span className="text-xs">Ask your account owner to add a Setup.</span>
             )}
           </div>
         )}
         {freeMonth.activeUntil && (
           <div className="mb-6 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm text-accent">
-            <span className="font-semibold">Free month</span> of DIY until{" "}
+            <span className="font-semibold">Free month</span> of access until{" "}
             {freeMonthDay(freeMonth.activeUntil)}.{" "}
-            <Link href="/profile#billing" className="font-semibold underline">
-              Subscribe
+            <Link href="/setup" className="font-semibold underline">
+              Add a Setup
             </Link>{" "}
             any time to keep access after.
           </div>
@@ -221,7 +213,7 @@ export default async function HomePage({
         )}
         {paid && (
           <div className="mb-6 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success">
-            Payment received, welcome to {paid === "diy" ? "DIY" : "Setup"}!
+            Payment received, welcome to the Setup!
             Your plan updates within a minute; refresh if it hasn&rsquo;t
             yet.
           </div>

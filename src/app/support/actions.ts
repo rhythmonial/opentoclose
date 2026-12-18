@@ -224,7 +224,7 @@ export async function requestStepSetup(formData: FormData) {
       : Promise.resolve({ data: [] as { hours: number }[] }),
   ]);
   if (!isDelegable(step.completed_by, initiation?.engagement_type)) {
-    fail("Set up requests come with the DIY and Setup plans.");
+    fail("Set up requests come with the Setup.");
     return;
   }
   const used = (log ?? []).reduce((sum, h) => sum + Number(h.hours), 0);
