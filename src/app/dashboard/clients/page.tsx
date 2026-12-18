@@ -10,8 +10,8 @@ import { SubscriptionStatus } from "@/components/SubscriptionStatus";
 import { startSandbox } from "../sandbox-actions";
 import type { SandboxTier } from "@/lib/devSandbox";
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ audits?: string }> }) {
-  const { audits: auditsOpen } = await searchParams;
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ audits?: string; clients?: string }> }) {
+  const { audits: auditsOpen, clients: clientsOpen } = await searchParams;
   const supabase = await createClient();
 
   const [
@@ -490,7 +490,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <details open={(foundingApps?.length ?? 0) > 0}>
           <summary className="cursor-pointer">
             <h2 className="inline font-display text-lg font-bold text-ink">
-              Founding members ({foundingApps?.length ?? 0})
+              New OTC Setups ({foundingApps?.length ?? 0})
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
               Applications from the founding group form. Click one to see their answers. Won
@@ -505,13 +505,13 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section id="clients" className="mt-9">
-        <details open>
+        <UrlDetails param="clients" open={clientsOpen === "open"}>
           <summary className="cursor-pointer">
             <h2 className="inline font-display text-lg font-bold text-ink">
-              Clients ({activeRows.length})
+              Existing Setup Clients ({activeRows.length})
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
-              Active and paused clients by plan. Won and Lost below.
+              Clients who signed up from the audit. Active and paused by plan. Won and Lost below.
             </p>
           </summary>
           <div className="mt-4 flex flex-col gap-6">
@@ -640,7 +640,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               </details>
             ))}
           </div>
-        </details>
+        </UrlDetails>
       </section>
     </main>
   );
