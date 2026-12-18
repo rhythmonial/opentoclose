@@ -21,7 +21,7 @@ import { getHourlyRate } from "@/lib/hourlyRate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { RequestSetupButton } from "@/components/RequestSetupButton";
 import { stepClientHref } from "@/lib/stepHref";
-import { PLAN_PRICES, formatDollars, planPriceLabel, stepPriceCents } from "@/lib/pricing";
+import { PLAN_PRICES, formatDollars, stepPriceCents } from "@/lib/pricing";
 import { progressOwnerId } from "@/lib/accountOwner";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -642,8 +642,7 @@ export default async function LessonPage({
                           disabled={previewing}
                           className="rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                         >
-                          Pay for {PLAN_PRICES[plan].label} (
-                          {planPriceLabel(plan)})
+                          Pay for the {PLAN_PRICES[plan].label}
                         </button>
                       </form>
                     ))}

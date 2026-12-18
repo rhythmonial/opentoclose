@@ -7,14 +7,10 @@ import { getStripe } from "@/lib/stripe";
 import { getHourlyRate } from "@/lib/hourlyRate";
 import { siteOrigin } from "@/lib/site-origin";
 import {
-  HOUR_BUNDLE,
   MAX_HOURLY_PURCHASE,
-  FIRST_MONTH_CENTS,
   FOUNDING_SETUP_CENTS,
   formatDollars,
-  isPriceOffer,
   MONTHLY_FEE_CENTS,
-  MONTHLY_FEE_LABEL,
   PLAN_PRICES,
   stepPriceCents,
   type PlanKind,
@@ -54,30 +50,6 @@ async function requireClient(returnTo: string) {
   // the owner, so the account gets them whoever pays.
   const ownerId = await progressOwnerId(supabase, user.id);
   return { supabase, user, ownerId };
-}
-
-// The Stripe coupon for a past client's or referral's first month: the
-// monthly price down to $55, once. Made the first time it's needed.
-async function firstMonthCoupon(): Promise<string | null> {
-  const id = `first-month-${FIRST_MONTH_CENTS}-of-${MONTHLY_FEE_CENTS}`;
-  const stripe = getStripe();
-  try {
-    await stripe.coupons.retrieve(id);
-    return id;
-  } catch {
-    try {
-      await stripe.coupons.create({
-        id,
-        amount_off: MONTHLY_FEE_CENTS - FIRST_MONTH_CENTS,
-        currency: "usd",
-        duration: "once",
-        name: "Past client / referral: first month",
-      });
-      return id;
-    } catch {
-      return null;
-    }
-  }
 }
 
 async function openCheckout(
@@ -128,17 +100,18 @@ export async function startPlanCheckout(formData: FormData) {
 
   const price = PLAN_PRICES[plan];
   const origin = await siteOrigin();
-  // Special pricing staff gave the account: founding members pay less for
-  // the setup; past clients and referrals get their first month for less
-  // (a one-time Stripe discount).
+  // The Setup is for founding members only (staff mark an account's
+  // pricing on its client page).
   const { data: account } = accountId
     ? await supabase.from("client_accounts").select("price_offer").eq("id", accountId).maybeSingle()
     : { data: null };
-  const offer = isPriceOffer(account?.price_offer) ? account.price_offer : null;
+  if (account?.price_offer !== "founding") {
+    redirect(
+      `${returnTo}?error=${encodeURIComponent("The Setup is open to founding members for now. We'll be in touch.")}`,
+    );
+  }
   const monthlyCents = MONTHLY_FEE_CENTS;
-  const setupCents = offer === "founding" ? FOUNDING_SETUP_CENTS : price.cents;
-  const firstMonthOff =
-    offer === "first_month" && !live && !trialEnd ? await firstMonthCoupon() : null;
+  const setupCents = FOUNDING_SETUP_CENTS;
   const setupItem: Stripe.Checkout.SessionCreateParams.LineItem = {
     quantity: 1,
     price_data: {
@@ -161,7 +134,6 @@ export async function startPlanCheckout(formData: FormData) {
           mode: "subscription" as const,
           line_items:
             [setupItem, monthlyLineItem(monthlyCents)],
-          ...(firstMonthOff ? { discounts: [{ coupon: firstMonthOff }] } : {}),
           subscription_data: {
             metadata: { client_id: ownerId, client_account_id: accountId ?? "" },
             ...(trialEnd ? { trial_end: trialEnd } : {}),
@@ -175,9 +147,7 @@ export async function startPlanCheckout(formData: FormData) {
       : {
           custom_text: {
             submit: {
-              message: firstMonthOff
-                ? `Your first month is ${formatDollars(FIRST_MONTH_CENTS)}; then your ${MONTHLY_FEE_LABEL} monthly access renews automatically each month until you cancel it from your profile.`
-                : `Your ${formatDollars(monthlyCents)}/mo monthly access renews automatically each month until you cancel it from your profile.`,
+              message: `Your ${formatDollars(monthlyCents)}/mo monthly access renews automatically each month until you cancel it from your profile.`,
             },
           },
         }),
@@ -187,19 +157,16 @@ export async function startPlanCheckout(formData: FormData) {
   });
 }
 
-// Buys more setup hours: the 10-hour bundle, or some number of hours at the
-// hourly rate. They're added to the account's hours when paid.
+// Buys more setup hours at the hourly rate. They're added to the account's hours when paid.
 export async function startHoursCheckout(formData: FormData) {
   // Back to the profile, or the lesson they bought hours from.
   const asked = String(formData.get("return_to") ?? "");
   const returnTo =
     /^\/lesson\/[0-9a-f-]{36}$/i.test(asked) || asked === "/portal" ? asked : "/profile";
   const anchor = returnTo === "/profile" ? "#hours" : "";
-  const option = String(formData.get("option") ?? "") === "bundle" ? "bundle" : "hourly";
   const { supabase, user, ownerId } = await requireClient(returnTo);
 
-  const hours =
-    option === "bundle" ? HOUR_BUNDLE.hours : Math.trunc(Number(formData.get("hours")));
+  const hours = Math.trunc(Number(formData.get("hours")));
   if (!Number.isFinite(hours) || hours < 1 || hours > MAX_HOURLY_PURCHASE) {
     redirect(
       `${returnTo}?hours_error=${encodeURIComponent(`Choose between 1 and ${MAX_HOURLY_PURCHASE} hours.`)}${anchor}`,
@@ -222,29 +189,17 @@ export async function startHoursCheckout(formData: FormData) {
     ...(customerId ? { customer: customerId } : { customer_email: user.email }),
     client_reference_id: user.id,
     line_items: [
-      option === "bundle"
-        ? {
-            quantity: 1,
-            price_data: {
-              currency: "usd",
-              unit_amount: HOUR_BUNDLE.cents,
-              product_data: {
-                name: `${HOUR_BUNDLE.hours}-hour setup bundle`,
-                description: "Setup hours with Josie's team.",
-              },
-            },
-          }
-        : {
-            quantity: hours,
-            price_data: {
-              currency: "usd",
-              unit_amount: Math.round(rate * 100),
-              product_data: {
-                name: "Setup hours",
-                description: `Setup hours with Josie's team at $${rate}/hr.`,
-              },
-            },
+      {
+        quantity: hours,
+        price_data: {
+          currency: "usd",
+          unit_amount: Math.round(rate * 100),
+          product_data: {
+            name: "Setup hours",
+            description: `Setup hours with Josie's team at $${rate}/hr.`,
           },
+        },
+      },
     ],
     metadata: { kind: "hours", client_id: ownerId, hours: String(hours) },
     success_url: `${origin}${returnTo}?hours=purchased${anchor}`,

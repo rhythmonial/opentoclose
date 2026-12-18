@@ -195,7 +195,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     rows: typeof clientRows;
   }[] = [
     {
-      label: "Setup ($1,111 + $111/mo)",
+      label: "Setup",
       tier: "custom",
       rows: activeRows.filter((r) => r.engagementType === "custom" || r.hoursPurchased > 0),
     },

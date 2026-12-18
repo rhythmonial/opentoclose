@@ -4,8 +4,8 @@ import { formatPhone } from "@/lib/phone";
 type Initiation = Tables<"setup_initiation">;
 
 const PLAN_LABEL: Record<string, string> = {
-  custom: "Setup ($1,111 + $111/mo)",
-  diy: "Monthly access ($111/mo)",
+  custom: "Setup",
+  diy: "Monthly access",
   free: "Free (not paid yet)",
 };
 

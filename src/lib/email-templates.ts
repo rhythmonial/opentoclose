@@ -24,7 +24,7 @@ Here's what setup looks like:
 5. Kickoff call, then you're live.
 
 Pricing:
-- Setup — $1,111 + $111/month (renews until you cancel), up to 10 hours of setup support from our team
+- Founding member setup — $555 + $111/month (renews until you cancel), up to 10 hours of setup support from our team
 
 Reply to this email any time with questions — happy to walk you
 through it.`,

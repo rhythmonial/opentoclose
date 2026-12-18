@@ -13,14 +13,14 @@ export default async function PricingPage({
     <main className="flex flex-1 items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm">
         <h1 className="font-display text-2xl font-bold text-ink">
-          Get pricing &amp; setup details
+          Join the launch list
         </h1>
         <p className="mt-1.5 text-sm text-ink-soft">
           We haven&rsquo;t launched yet. Right now we&rsquo;re choosing our{" "}
           <Link href="/" className="font-semibold text-accent">
             founding members
           </Link>
-          . Fill this out to join the launch list, and we&rsquo;ll send you pricing and an overview
+          . Fill this out to join the launch list, and we&rsquo;ll send you an overview
           of how setup works when we launch.
         </p>
 

@@ -35,8 +35,8 @@ import {
 
 const ENGAGEMENT_LABEL: Record<string, string> = {
   free: "Free",
-  custom: "Setup ($1,111 + $111/mo)",
-  diy: "Monthly access ($111/mo)",
+  custom: "Setup",
+  diy: "Monthly access",
 };
 
 const STEP_STATUS_LABEL: Record<string, string> = {
@@ -432,7 +432,7 @@ export default async function ClientDetailPage({
           defaultValue={account.comped ? "comped" : (account.price_offer ?? "")}
           className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
         >
-          <option value="">Regular ($111/mo, $1,111 setup)</option>
+          <option value="">Not offered the Setup</option>
           {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
               {label}

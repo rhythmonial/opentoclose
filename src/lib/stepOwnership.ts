@@ -1,6 +1,6 @@
 // "free" -> signed up but hasn't paid for either plan yet (full checklist
-// browsing/tracking, but lesson content is locked). "custom" -> Setup
-// ($1,111 + $111/mo). "diy" -> DIY ($111/mo).
+// browsing/tracking, but lesson content is locked). "custom" -> Setup.
+// "diy" -> the old monthly-only plan (no longer sold).
 export type EngagementType = "free" | "custom" | "diy";
 
 // The two real, paid plans. A "free" account is resolved to "diy" before

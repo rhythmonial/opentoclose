@@ -8,7 +8,7 @@ const inputClass =
 export function PlanChoice({
   defaultOtcUsername,
   otcPasswordSaved,
-  setupPrice = "$1,111",
+  setupPrice,
 }: {
   defaultOtcUsername: string;
   otcPasswordSaved: boolean;
@@ -19,7 +19,11 @@ export function PlanChoice({
     <div className="flex flex-col gap-1.5 sm:col-span-2">
       <div className="mx-auto w-full max-w-md rounded-lg border border-accent bg-accent-soft px-4 py-3 text-center">
         <div className="text-sm font-semibold text-ink">OTC Setup</div>
-        <div className="mt-0.5 text-xs font-semibold text-accent">{setupPrice} one-time</div>
+        {setupPrice && (
+          <div className="mt-0.5 text-xs font-semibold text-accent">
+            {setupPrice} one-time &middot; founding member pricing
+          </div>
+        )}
       </div>
       <p className="mt-1 text-center text-sm text-ink-soft">
         The Setup is a 10-hour bundle which covers both your 1-on-1 Zoom sessions and behind-the-scenes implementation work. Unlike flat-fee services, our approach is transparent and flexible — you’re only billed for actual hours worked. We believe this is the fairest way to deliver a setup that’s truly customized to your business, without overcharging for unused hours or vague deliverables.

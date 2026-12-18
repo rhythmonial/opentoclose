@@ -1,5 +1,5 @@
 import { startHoursCheckout } from "@/app/checkout/actions";
-import { formatDollars, HOUR_BUNDLE, MAX_HOURLY_PURCHASE } from "@/lib/pricing";
+import { formatDollars, MAX_HOURLY_PURCHASE } from "@/lib/pricing";
 
 type Purchase = {
   id: string;
@@ -18,7 +18,8 @@ function purchaseLabel(p: Purchase) {
   const h = Number(p.hours ?? 0);
   if (p.kind === "setup") return `Setup plan (${h}-hour bundle)`;
   if (p.kind === "step") return `Done-for-you step (${hrs(h)})`;
-  if (h === HOUR_BUNDLE.hours && p.amount_cents === HOUR_BUNDLE.cents) return `${h}-hour bundle`;
+  // (The 10-hour bundle is no longer sold; past purchases keep their name.)
+  if (h === 10 && p.amount_cents === 111100) return `${h}-hour bundle`;
   return `${hrs(h)} by the hour`;
 }
 
@@ -128,7 +129,7 @@ export function HourStats({ purchased, used }: { purchased: number; used: number
   );
 }
 
-// The 10-hour bundle and by-the-hour purchase boxes; after paying, Stripe
+// The by-the-hour purchase box; after paying, Stripe
 // sends them back to `returnTo`.
 export function BuyHoursOptions({
   hourlyRate,
@@ -137,28 +138,9 @@ export function BuyHoursOptions({
   hourlyRate: number;
   returnTo: string;
 }) {
-  const bundlePerHour = formatDollars(Math.round(HOUR_BUNDLE.cents / HOUR_BUNDLE.hours));
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <div className="mt-4 grid gap-3">
       <form action={startHoursCheckout} className="flex flex-col gap-2 rounded-lg border border-border p-3.5">
-        <input type="hidden" name="option" value="bundle" />
-        <input type="hidden" name="return_to" value={returnTo} />
-        {/* Title with its price on one line, the button below. */}
-        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <span className="text-sm font-semibold text-ink">{HOUR_BUNDLE.hours}-hour bundle</span>
-          <span className="text-xs text-ink-soft">
-            {formatDollars(HOUR_BUNDLE.cents)} &middot; {bundlePerHour}/hr
-          </span>
-        </span>
-        <button
-          type="submit"
-          className="mt-auto self-start rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
-        >
-          Buy bundle
-        </button>
-      </form>
-      <form action={startHoursCheckout} className="flex flex-col gap-2 rounded-lg border border-border p-3.5">
-        <input type="hidden" name="option" value="hourly" />
         <input type="hidden" name="return_to" value={returnTo} />
         <span className="flex flex-wrap items-baseline justify-between gap-x-2">
           <span className="text-sm font-semibold text-ink">By the hour</span>

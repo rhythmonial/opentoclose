@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { LessonVideoButton } from "@/components/LessonVideoButton";
-import { FOUNDING_SETUP_CENTS, PLAN_PRICES, formatDollars } from "@/lib/pricing";
+import { FOUNDING_SETUP_CENTS, formatDollars } from "@/lib/pricing";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { MissingFieldsNotice } from "@/components/MissingFieldsNotice";
@@ -118,9 +118,9 @@ export default async function SetupInitiationPage({
     </div>
   );
 
-  const setupPrice = formatDollars(
-    account?.price_offer === "founding" ? FOUNDING_SETUP_CENTS : PLAN_PRICES.setup.cents,
-  );
+  // The Setup is for founding members.
+  const setupPrice =
+    account?.price_offer === "founding" ? formatDollars(FOUNDING_SETUP_CENTS) : undefined;
 
   return (
     <main className="flex flex-1 items-center justify-center bg-bg px-4 py-12">
@@ -147,7 +147,7 @@ export default async function SetupInitiationPage({
         {isStaff && tested && (
           <div className="mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success">
             Test submission received. A real client would now go to checkout
-            for the Setup ($1,111 + $111/mo)
+            for the Setup ($555 + $111/mo founding pricing)
             {sandboxTier ? ", and this step is marked complete in your sandbox." : "."}
           </div>
         )}
