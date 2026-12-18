@@ -158,7 +158,6 @@ export default async function LeadsTabPage() {
   const shownLeads = (leads ?? []).filter((l) => l.source !== "signup");
   const activeLeads = shownLeads.filter((l) => !l.archived_at);
   const openLeads = activeLeads.filter((l) => !isWon(l));
-  const wonLeads = activeLeads.filter(isWon);
   const archivedLeads = shownLeads.filter((l) => l.archived_at);
   const newLeadCount = openLeads.filter((l) => l.status === "new").length;
 
@@ -386,51 +385,6 @@ export default async function LeadsTabPage() {
               </table>
             </div>
 
-            <details className="rounded-xl border border-border bg-surface">
-              <summary className="cursor-pointer px-5 py-3.5 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
-                Won ({wonLeads.length})
-              </summary>
-              <div className="overflow-x-auto border-t border-border-soft">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  {leadTableHead}
-                  <tbody>
-                    {wonLeads.map(leadRow)}
-                    {wonLeads.length === 0 && (
-                      <tr>
-                        <td className="px-5 py-4 text-sm text-ink-soft" colSpan={6}>
-                          No won leads yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-
-            <details className="rounded-xl border border-border bg-surface">
-              <summary className="cursor-pointer px-5 py-3.5 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
-                Archived ({archivedLeads.length})
-              </summary>
-              <div className="overflow-x-auto border-t border-border-soft">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  {archivedTableHead}
-                  <tbody>
-                    {archivedLeads.map(archivedRow)}
-                    {archivedLeads.length === 0 && (
-                      <tr>
-                        <td
-                          className="px-5 py-4 text-sm text-ink-soft"
-                          colSpan={7}
-                        >
-                          No archived leads.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-
             {[
               { label: "Won clients", rows: wonClients, empty: "No clients have completed their setup yet.", reason: "Outcome" },
               { label: "Lost clients", rows: lostClients, empty: "No clients have unsubscribed.", reason: "Reason" },
@@ -483,6 +437,30 @@ export default async function LeadsTabPage() {
                 </div>
               </details>
             ))}
+
+            <details className="rounded-xl border border-border bg-surface">
+              <summary className="cursor-pointer px-5 py-3.5 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
+                Archived ({archivedLeads.length})
+              </summary>
+              <div className="overflow-x-auto border-t border-border-soft">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  {archivedTableHead}
+                  <tbody>
+                    {archivedLeads.map(archivedRow)}
+                    {archivedLeads.length === 0 && (
+                      <tr>
+                        <td
+                          className="px-5 py-4 text-sm text-ink-soft"
+                          colSpan={7}
+                        >
+                          No archived leads.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </div>
       </section>
 
