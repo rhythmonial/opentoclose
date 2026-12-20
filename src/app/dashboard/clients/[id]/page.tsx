@@ -22,7 +22,9 @@ import {
   updateSetupPath,
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount } from "./actions";
-import { applyLibraryDoc, promoteToLibrary, updateAccountDetails } from "@/app/dashboard/documents/actions";
+import { matchDocs } from "@/lib/docMatch";
+import type { ContractBlank } from "@/lib/contractBlanks";
+import { applyLibraryDoc, promoteToLibrary, startFromLibraryDoc, updateAccountDetails } from "@/app/dashboard/documents/actions";
 import { LIBRARY_CATEGORIES } from "@/lib/documentLibrary";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { InitiationSummary } from "@/components/InitiationSummary";
@@ -218,7 +220,7 @@ export default async function ClientDetailPage({
   // forms and its brokerage's forms.
   const brokerageKey = (account.brokerage ?? "").trim().toLowerCase();
   const { data: libraryAll } = canDelete
-    ? await supabase.from("document_library").select("id, scope, state, brokerage, name, version, page_count, blank_count, file_hash").order("name")
+    ? await supabase.from("document_library").select("id, scope, state, brokerage, name, version, page_count, blank_count, file_hash, blanks").order("name")
     : { data: [] };
   const libraryForAccount = (libraryAll ?? []).filter((l) =>
     l.scope === "state"
@@ -727,26 +729,44 @@ export default async function ClientDetailPage({
                   {canDelete && !doc.is_scanned && (
                     <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft pt-2">
                       {libraryForAccount
-                        .filter((l) => l.page_count === doc.page_count)
-                        .sort(
-                          (a, b) =>
-                            Math.abs(a.blank_count - doc.blank_count) - Math.abs(b.blank_count - doc.blank_count),
-                        )
-                        .slice(0, 3)
-                        .map((l) => (
-                          <form key={l.id} action={applyLibraryDoc} className="flex items-center gap-2">
+                        .map((l) => ({
+                          l,
+                          m: matchDocs(
+                            { blanks: (doc.blanks ?? []) as ContractBlank[], page_count: doc.page_count, file_hash: doc.file_hash },
+                            { blanks: (l.blanks ?? []) as ContractBlank[], page_count: l.page_count, file_hash: l.file_hash },
+                          ),
+                        }))
+                        .filter((x) => x.m)
+                        .sort((p, q) => q.m!.score - p.m!.score)
+                        .slice(0, 2)
+                        .map(({ l, m }) => (
+                          <form
+                            key={l.id}
+                            action={m!.kind === "same" ? applyLibraryDoc : startFromLibraryDoc}
+                            className="flex flex-wrap items-center gap-2"
+                          >
                             <input type="hidden" name="document_id" value={doc.id} />
                             <input type="hidden" name="library_id" value={l.id} />
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                m!.kind === "same" ? "bg-success-soft text-success" : "bg-warning-soft text-warning"
+                              }`}
+                            >
+                              {m!.kind === "same"
+                                ? `Matches saved form: ${l.name}${l.version ? ` (${l.version})` : ""}`
+                                : `Close to ${l.name}${l.version ? ` (${l.version})` : ""}, ${Math.round(m!.score * 100)}% of fields match`}
+                            </span>
+                            {m!.kind === "close" && m!.changedPages.length > 0 && (
+                              <span className="text-xs text-ink-faint">
+                                Differs on page{m!.changedPages.length === 1 ? "" : "s"} {m!.changedPages.join(", ")}
+                              </span>
+                            )}
                             <button
                               type="submit"
                               className="rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent"
                             >
-                              Use saved layout: {l.name}
-                              {l.version ? ` (${l.version})` : ""}
+                              {m!.kind === "same" ? "Use saved layout" : "Use as a starting point"}
                             </button>
-                            <span className="text-xs text-ink-faint">
-                              {l.blank_count} fields, {l.scope === "state" ? l.state : l.brokerage}
-                            </span>
                           </form>
                         ))}
                       <details>

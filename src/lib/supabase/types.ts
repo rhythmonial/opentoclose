@@ -1275,6 +1275,7 @@ export type Database = {
           created_at: string
           file_name: string
           file_size: number | null
+          file_hash: string | null
           id: string
           is_scanned: boolean
           page_count: number | null
@@ -1297,6 +1298,7 @@ export type Database = {
           created_at?: string
           file_name: string
           file_size?: number | null
+          file_hash?: string | null
           id?: string
           is_scanned?: boolean
           page_count?: number | null
@@ -1319,6 +1321,7 @@ export type Database = {
           created_at?: string
           file_name?: string
           file_size?: number | null
+          file_hash?: string | null
           id?: string
           is_scanned?: boolean
           page_count?: number | null

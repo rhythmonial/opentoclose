@@ -4,6 +4,8 @@ import { createHash, randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { cleanState, LIBRARY_CATEGORIES } from "@/lib/documentLibrary";
+import { carryDecisions } from "@/lib/docMatch";
+import type { ContractBlank } from "@/lib/contractBlanks";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -113,6 +115,32 @@ export async function applyLibraryDoc(formData: FormData) {
       workflow_fields_updated_at: now,
       reviewed_at: now,
     })
+    .eq("id", docId);
+  refresh(doc.client_account_id);
+}
+
+// For a version that differs from the saved form: carries the saved form's
+// decisions onto the fields that match, and leaves the document unreviewed so
+// only what changed gets answered in the builder.
+export async function startFromLibraryDoc(formData: FormData) {
+  const ctx = await dev();
+  const docId = text(formData, "document_id");
+  const libId = text(formData, "library_id");
+  if (!ctx || !UUID.test(docId) || !UUID.test(libId)) return;
+  const { supabase } = ctx;
+
+  const { data: lib } = await supabase.from("document_library").select("blanks").eq("id", libId).single();
+  const { data: doc } = await supabase
+    .from("contract_documents")
+    .select("client_account_id, blanks")
+    .eq("id", docId)
+    .single();
+  if (!lib || !doc) return;
+
+  const blanks = carryDecisions((doc.blanks ?? []) as ContractBlank[], (lib.blanks ?? []) as ContractBlank[]);
+  await supabase
+    .from("contract_documents")
+    .update({ blanks, blank_count: blanks.length })
     .eq("id", docId);
   refresh(doc.client_account_id);
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { createHash } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { fieldsNeedingType, tidyGroups, type ContractBlank } from "@/lib/contractBlanks";
 import { isBoxFieldType, withBoxTypes } from "@/lib/fieldTypes";
@@ -48,7 +49,17 @@ export async function saveContractDocument(input: {
     return { ok: false, error: "This upload doesn't belong to your account." };
   }
 
+  // A fingerprint of the file, so staff can spot a form already in the library.
+  let fileHash: string | null = null;
+  try {
+    const { data: file } = await supabase.storage.from("contract-docs").download(input.storagePath);
+    if (file) fileHash = createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex");
+  } catch {
+    fileHash = null;
+  }
+
   const { error } = await supabase.from("contract_documents").insert({
+    file_hash: fileHash,
     client_account_id: accountId,
     uploaded_by: user.id,
     storage_path: input.storagePath,
