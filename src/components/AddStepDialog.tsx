@@ -29,7 +29,7 @@ export function AddStepDialog({
   trigger,
 }: {
   mode: Mode;
-  path?: "custom" | "express";
+  path?: "custom" | "express" | "existing";
   phase?: string;
   section?: string;
   where?: string;

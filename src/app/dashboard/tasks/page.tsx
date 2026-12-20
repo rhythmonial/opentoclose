@@ -111,8 +111,12 @@ export default async function TasksPage({
         </div>
       )}
 
-      {(() => {
-        const path = "custom";
+      {(
+        [
+          { path: "custom", title: "New Setups", blurb: "This is the checklist new setups see in their portal." },
+          { path: "existing", title: "Existing Setups", blurb: "This is the checklist for existing setups (clients who signed up from the audit)." },
+        ] as const
+      ).map(({ path, title, blurb }) => {
         const pathSteps = (steps ?? []).filter((s) => s.path === path);
         const phases = Array.from(
           new Set(pathSteps.map((s) => s.phase ?? "General")),
@@ -152,22 +156,23 @@ export default async function TasksPage({
         return (
           <section key={path} className="mt-6">
             <h2 className="font-display text-lg font-bold text-ink">
-              OTC Setups{" "}
+              {title}{" "}
               <span className="text-sm font-normal text-ink-faint">
                 ({pathSteps.length} steps)
               </span>
             </h2>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-soft">
-                This is the checklist clients see in their portal. Edit it here
+                {blurb} Edit it here
                 &mdash; changes show up immediately, no code or redeploy needed.
               </p>
               <div className="flex items-center gap-2">
-                {(
-                  [
-                    { value: "free", label: "View as Free" },
-                    { value: "custom", label: "View as Setup" },
-                  ] as const
+                {(path === "custom"
+                  ? ([
+                      { value: "free", label: "View as Free" },
+                      { value: "custom", label: "View as Setup" },
+                    ] as const)
+                  : []
                 ).map((opt) => (
                   <form key={opt.value} action={startSandbox}>
                     <input type="hidden" name="tier" value={opt.value} />
@@ -382,7 +387,7 @@ export default async function TasksPage({
             </div>
           </section>
         );
-      })()}
+      })}
 
       <details className="mt-8 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">

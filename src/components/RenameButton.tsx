@@ -22,7 +22,7 @@ export function RenameButton({
   siblingNames = [],
 }: {
   kind: "pillar" | "section" | "lesson";
-  path?: "custom" | "express";
+  path?: "custom" | "express" | "existing";
   phase?: string;
   section?: string;
   stepId?: string;

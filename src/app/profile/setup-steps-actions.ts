@@ -91,7 +91,7 @@ export async function reorderSteps(stepIds: string[]) {
 
 export async function deletePillar(formData: FormData) {
   const supabase = await createClient();
-  const path = String(formData.get("path")) as "custom" | "express";
+  const path = String(formData.get("path")) as "custom" | "express" | "existing";
   const phase = String(formData.get("phase") ?? "");
 
   const query = supabase.from("setup_steps").delete().eq("path", path);
@@ -102,7 +102,7 @@ export async function deletePillar(formData: FormData) {
 
 export async function deleteSection(formData: FormData) {
   const supabase = await createClient();
-  const path = String(formData.get("path")) as "custom" | "express";
+  const path = String(formData.get("path")) as "custom" | "express" | "existing";
   const phase = String(formData.get("phase") ?? "");
   const section = String(formData.get("section"));
 
@@ -146,7 +146,7 @@ export async function updateHourlyRate(formData: FormData) {
 
 export async function moveSection(formData: FormData) {
   const supabase = await createClient();
-  const path = String(formData.get("path")) as "custom" | "express";
+  const path = String(formData.get("path")) as "custom" | "express" | "existing";
   const fromPhase = String(formData.get("from_phase") ?? "");
   const toPhase = String(formData.get("to_phase") ?? "");
   const section = String(formData.get("section"));
@@ -204,7 +204,7 @@ export async function moveSection(formData: FormData) {
 
 export async function movePillar(formData: FormData) {
   const supabase = await createClient();
-  const path = String(formData.get("path")) as "custom" | "express";
+  const path = String(formData.get("path")) as "custom" | "express" | "existing";
   const phase = String(formData.get("phase") ?? "");
   const direction = formData.get("direction") === "up" ? -1 : 1;
 
@@ -254,7 +254,7 @@ export async function movePillar(formData: FormData) {
 
 export async function moveSectionOrder(formData: FormData) {
   const supabase = await createClient();
-  const path = String(formData.get("path")) as "custom" | "express";
+  const path = String(formData.get("path")) as "custom" | "express" | "existing";
   const phase = String(formData.get("phase") ?? "");
   const section = String(formData.get("section"));
   const direction = formData.get("direction") === "up" ? -1 : 1;
@@ -383,7 +383,7 @@ export async function updateStepIsPublished(stepId: string, value: boolean) {
 }
 
 export async function renamePillar(
-  path: "custom" | "express",
+  path: "custom" | "express" | "existing",
   phase: string,
   newName: string,
 ) {
@@ -401,7 +401,7 @@ export async function renamePillar(
 }
 
 export async function renameSection(
-  path: "custom" | "express",
+  path: "custom" | "express" | "existing",
   phase: string,
   section: string,
   newName: string,
@@ -429,7 +429,7 @@ export async function addStepAt(formData: FormData): Promise<AddStepResult> {
   const supabase = await createClient();
   const text = (key: string) => String(formData.get(key) ?? "").trim();
   const mode = text("mode") as "lesson" | "section" | "pillar";
-  const path = (text("path") || "custom") as "custom" | "express";
+  const path = (text("path") || "custom") as "custom" | "express" | "existing";
   const phase = text("phase");
   const section = text("section");
   const title = text("title");

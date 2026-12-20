@@ -2251,7 +2251,7 @@ export type Database = {
         | "proposal_sent"
         | "won"
         | "lost"
-      setup_path: "custom" | "express"
+      setup_path: "custom" | "express" | "existing"
       step_status:
         | "locked"
         | "not_started"
@@ -2412,7 +2412,7 @@ export const Constants = {
         "won",
         "lost",
       ],
-      setup_path: ["custom", "express"],
+      setup_path: ["custom", "express", "existing"],
       step_status: [
         "locked",
         "not_started",
