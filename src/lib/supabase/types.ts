@@ -101,6 +101,7 @@ export type Database = {
           setup_path: Database["public"]["Enums"]["setup_path"] | null
           unlock_all: boolean
           state: string | null
+          brokerage: string | null
           status: Database["public"]["Enums"]["client_account_status"]
         }
         Insert: {
@@ -114,6 +115,7 @@ export type Database = {
           setup_path?: Database["public"]["Enums"]["setup_path"] | null
           unlock_all?: boolean
           state?: string | null
+          brokerage?: string | null
           status?: Database["public"]["Enums"]["client_account_status"]
         }
         Update: {
@@ -127,6 +129,7 @@ export type Database = {
           setup_path?: Database["public"]["Enums"]["setup_path"] | null
           unlock_all?: boolean
           state?: string | null
+          brokerage?: string | null
           status?: Database["public"]["Enums"]["client_account_status"]
         }
         Relationships: []
@@ -679,6 +682,78 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      document_library: {
+        Row: {
+          id: string
+          scope: string
+          state: string | null
+          brokerage: string | null
+          category: string | null
+          name: string
+          form_code: string | null
+          version: string | null
+          storage_path: string
+          file_name: string
+          file_size: number | null
+          file_hash: string | null
+          page_count: number | null
+          blanks: Json
+          blank_count: number
+          confirmed_pages: number[]
+          workflow_field_ids: string[]
+          workflow_fields: Json
+          source_document_id: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          scope: string
+          state?: string | null
+          brokerage?: string | null
+          category?: string | null
+          name: string
+          form_code?: string | null
+          version?: string | null
+          storage_path: string
+          file_name: string
+          file_size?: number | null
+          file_hash?: string | null
+          page_count?: number | null
+          blanks?: Json
+          blank_count?: number
+          confirmed_pages?: number[]
+          workflow_field_ids?: string[]
+          workflow_fields?: Json
+          source_document_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          scope?: string
+          state?: string | null
+          brokerage?: string | null
+          category?: string | null
+          name?: string
+          form_code?: string | null
+          version?: string | null
+          storage_path?: string
+          file_name?: string
+          file_size?: number | null
+          file_hash?: string | null
+          page_count?: number | null
+          blanks?: Json
+          blank_count?: number
+          confirmed_pages?: number[]
+          workflow_field_ids?: string[]
+          workflow_fields?: Json
+          source_document_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
       }
       social_snippets: {
         Row: {

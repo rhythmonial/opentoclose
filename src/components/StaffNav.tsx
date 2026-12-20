@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 const CONTENT_LINKS = [
   { href: "/dashboard/tasks", label: "Setups" },
   { href: "/dashboard/resources", label: "Resources" },
+  { href: "/dashboard/documents", label: "Documents" },
   { href: "/dashboard/socials", label: "Socials" },
 ];
 

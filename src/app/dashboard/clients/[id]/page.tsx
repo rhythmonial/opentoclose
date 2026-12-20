@@ -22,6 +22,8 @@ import {
   updateSetupPath,
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount } from "./actions";
+import { applyLibraryDoc, promoteToLibrary, updateAccountDetails } from "@/app/dashboard/documents/actions";
+import { LIBRARY_CATEGORIES } from "@/lib/documentLibrary";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { InitiationSummary } from "@/components/InitiationSummary";
 import { inUploadOrder } from "@/lib/docOrder";
@@ -210,6 +212,18 @@ export default async function ClientDetailPage({
       : { data: [] };
   const contractUrlByPath = new Map(
     (contractUrls ?? []).map((u) => [u.path, u.signedUrl] as const),
+  );
+
+  // Library forms that could apply to this account: its state's association
+  // forms and its brokerage's forms.
+  const brokerageKey = (account.brokerage ?? "").trim().toLowerCase();
+  const { data: libraryAll } = canDelete
+    ? await supabase.from("document_library").select("id, scope, state, brokerage, name, version, page_count, blank_count, file_hash").order("name")
+    : { data: [] };
+  const libraryForAccount = (libraryAll ?? []).filter((l) =>
+    l.scope === "state"
+      ? !!account.state && l.state === account.state.toUpperCase()
+      : !!brokerageKey && (l.brokerage ?? "").trim().toLowerCase() === brokerageKey,
   );
 
   const purchasedStepIds = new Set(
@@ -496,6 +510,40 @@ export default async function ClientDetailPage({
         </span>
       </form>
 
+      {canDelete && (
+        <form
+          action={updateAccountDetails}
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm"
+        >
+          <input type="hidden" name="account_id" value={account.id} />
+          <label htmlFor="acct_state" className="font-semibold text-ink">
+            State
+          </label>
+          <input
+            id="acct_state"
+            name="state"
+            defaultValue={account.state ?? ""}
+            maxLength={2}
+            placeholder="TX"
+            className="w-14 rounded-md border border-border bg-bg px-2 py-1 text-sm uppercase text-ink"
+          />
+          <label htmlFor="acct_brokerage" className="font-semibold text-ink">
+            Brokerage
+          </label>
+          <input
+            id="acct_brokerage"
+            name="brokerage"
+            defaultValue={account.brokerage ?? ""}
+            placeholder="e.g. Keller Williams"
+            className="w-56 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+          />
+          <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+            Save
+          </button>
+          <span className="text-xs text-ink-faint">Picks which saved documents apply to their contracts.</span>
+        </form>
+      )}
+
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-surface p-5">
           <div className="text-sm text-ink-soft">Hours</div>
@@ -676,6 +724,62 @@ export default async function ClientDetailPage({
                       Review &rsaquo;
                     </Link>
                   </span>
+                  {canDelete && !doc.is_scanned && (
+                    <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft pt-2">
+                      {libraryForAccount
+                        .filter((l) => l.page_count === doc.page_count)
+                        .sort(
+                          (a, b) =>
+                            Math.abs(a.blank_count - doc.blank_count) - Math.abs(b.blank_count - doc.blank_count),
+                        )
+                        .slice(0, 3)
+                        .map((l) => (
+                          <form key={l.id} action={applyLibraryDoc} className="flex items-center gap-2">
+                            <input type="hidden" name="document_id" value={doc.id} />
+                            <input type="hidden" name="library_id" value={l.id} />
+                            <button
+                              type="submit"
+                              className="rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent"
+                            >
+                              Use saved layout: {l.name}
+                              {l.version ? ` (${l.version})` : ""}
+                            </button>
+                            <span className="text-xs text-ink-faint">
+                              {l.blank_count} fields, {l.scope === "state" ? l.state : l.brokerage}
+                            </span>
+                          </form>
+                        ))}
+                      <details>
+                        <summary className="cursor-pointer text-xs font-semibold text-accent">Save to library</summary>
+                        <form action={promoteToLibrary} className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                          <input type="hidden" name="document_id" value={doc.id} />
+                          <select name="scope" defaultValue="state" className="rounded-md border border-border bg-bg px-2 py-1 text-ink">
+                            <option value="state">State association form</option>
+                            <option value="brokerage">Brokerage form</option>
+                          </select>
+                          <input name="state" defaultValue={account.state ?? ""} maxLength={2} placeholder="State" className="w-14 rounded-md border border-border bg-bg px-2 py-1 uppercase text-ink" />
+                          <input name="brokerage" defaultValue={account.brokerage ?? ""} placeholder="Brokerage" className="w-40 rounded-md border border-border bg-bg px-2 py-1 text-ink" />
+                          <input name="name" defaultValue={doc.file_name.replace(/\.pdf$/i, "")} placeholder="Form name" className="w-48 rounded-md border border-border bg-bg px-2 py-1 text-ink" />
+                          <input name="form_code" placeholder="Code" className="w-20 rounded-md border border-border bg-bg px-2 py-1 text-ink" />
+                          <input name="version" placeholder="Version / year" className="w-28 rounded-md border border-border bg-bg px-2 py-1 text-ink" />
+                          <select name="category" defaultValue="" className="rounded-md border border-border bg-bg px-2 py-1 text-ink">
+                            <option value="">Category</option>
+                            {LIBRARY_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <button type="submit" className="rounded-md bg-accent px-3 py-1 font-semibold text-white">
+                            Save
+                          </button>
+                          <span className="basis-full text-ink-faint">
+                            Only save a blank form with nothing filled in. Brokerage forms need the brokerage; state forms need the state.
+                          </span>
+                        </form>
+                      </details>
+                    </div>
+                  )}
                 </div>
               );
             })}
