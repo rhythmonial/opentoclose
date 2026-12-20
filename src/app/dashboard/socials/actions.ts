@@ -140,3 +140,102 @@ export async function deleteGroupDay(formData: FormData) {
   await supabase.from("social_group_log").delete().eq("id", id);
   refresh();
 }
+
+// Saved captions and hashtag sets.
+export async function addSnippet(formData: FormData) {
+  const supabase = await dev();
+  const kind = text(formData, "kind") === "hashtags" ? "hashtags" : "caption";
+  const title = text(formData, "title");
+  const body = text(formData, "body");
+  if (!supabase || !title || !body) return;
+  await supabase.from("social_snippets").insert({ kind, title, body });
+  refresh();
+}
+
+export async function deleteSnippet(formData: FormData) {
+  const supabase = await dev();
+  const id = text(formData, "id");
+  if (!supabase || !id) return;
+  await supabase.from("social_snippets").delete().eq("id", id);
+  refresh();
+}
+
+// Facebook group members to follow up with.
+export async function addMember(formData: FormData) {
+  const supabase = await dev();
+  const name = text(formData, "name");
+  if (!supabase || !name) return;
+  await supabase.from("social_group_members").insert({
+    name,
+    profile_url: orNull(text(formData, "profile_url")),
+    note: orNull(text(formData, "note")),
+  });
+  refresh();
+}
+
+export async function setMemberStatus(formData: FormData) {
+  const supabase = await dev();
+  const id = text(formData, "id");
+  const status = text(formData, "status") === "followed_up" ? "followed_up" : "to_follow_up";
+  if (!supabase || !id) return;
+  await supabase.from("social_group_members").update({ status }).eq("id", id);
+  refresh();
+}
+
+export async function deleteMember(formData: FormData) {
+  const supabase = await dev();
+  const id = text(formData, "id");
+  if (!supabase || !id) return;
+  await supabase.from("social_group_members").delete().eq("id", id);
+  refresh();
+}
+
+// A group member who's worth a conversation becomes a lead (an email is
+// needed to make one).
+export async function makeLeadFromMember(formData: FormData) {
+  const supabase = await dev();
+  const id = text(formData, "id");
+  const email = text(formData, "email").toLowerCase();
+  if (!supabase || !id || !email) return;
+  const { data: member } = await supabase.from("social_group_members").select("*").eq("id", id).single();
+  if (!member || member.lead_id) return;
+  const { data: lead } = await supabase
+    .from("leads")
+    .insert({
+      name: member.name,
+      email,
+      phone: orNull(text(formData, "phone")),
+      source: "facebook_group",
+      heard_about: "Facebook group",
+      notes: member.note,
+    })
+    .select("id")
+    .single();
+  if (lead) await supabase.from("social_group_members").update({ status: "lead", lead_id: lead.id }).eq("id", id);
+  refresh();
+  revalidatePath("/dashboard/contacts/leads");
+}
+
+// A lead that came from one of the posts.
+export async function addLeadFromPost(formData: FormData) {
+  const supabase = await dev();
+  const postId = text(formData, "post_id");
+  const name = text(formData, "name");
+  const email = text(formData, "email").toLowerCase();
+  if (!supabase || !postId || !name || !email) return;
+  const { data: post } = await supabase.from("social_posts").select("platform, video_id").eq("id", postId).single();
+  if (!post) return;
+  const { data: video } = await supabase.from("social_videos").select("title").eq("id", post.video_id).single();
+  const platform = post.platform === "youtube" ? "YouTube" : post.platform === "instagram" ? "Instagram" : "Facebook";
+  await supabase.from("leads").insert({
+    name,
+    email,
+    phone: orNull(text(formData, "phone")),
+    source: "social",
+    heard_about: platform,
+    heard_about_detail: video?.title ?? null,
+    social_post_id: postId,
+  });
+  refresh();
+  revalidatePath("/dashboard/contacts/leads");
+}

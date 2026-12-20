@@ -642,6 +642,68 @@ export type Database = {
         }
         Relationships: []
       }
+      social_group_members: {
+        Row: {
+          id: string
+          name: string
+          profile_url: string | null
+          note: string | null
+          status: string
+          lead_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          profile_url?: string | null
+          note?: string | null
+          status?: string
+          lead_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          profile_url?: string | null
+          note?: string | null
+          status?: string
+          lead_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_group_members_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_snippets: {
+        Row: {
+          id: string
+          kind: string
+          title: string
+          body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          kind: string
+          title: string
+          body: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          title?: string
+          body?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       social_group_log: {
         Row: {
           id: string
@@ -1637,6 +1699,7 @@ export type Database = {
           heard_about_detail: string | null
           id: string
           lost_at: string | null
+          social_post_id: string | null
           lost_reason: string | null
           name: string
           notes: string | null
@@ -1655,6 +1718,7 @@ export type Database = {
           heard_about_detail?: string | null
           id?: string
           lost_at?: string | null
+          social_post_id?: string | null
           lost_reason?: string | null
           name: string
           notes?: string | null
@@ -1673,6 +1737,7 @@ export type Database = {
           heard_about_detail?: string | null
           id?: string
           lost_at?: string | null
+          social_post_id?: string | null
           lost_reason?: string | null
           name?: string
           notes?: string | null

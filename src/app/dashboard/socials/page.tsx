@@ -5,16 +5,24 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { UrlDetails } from "@/components/UrlDetails";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
+import { CopyButton } from "@/components/CopyButton";
 import { easternYmd } from "@/lib/audits";
 import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platform, type VideoStatus } from "@/lib/socials";
 import {
+  addLeadFromPost,
+  addMember,
+  addSnippet,
   addVideo,
   deleteGroupDay,
+  deleteMember,
   deletePost,
+  deleteSnippet,
   deleteVideo,
+  makeLeadFromMember,
   saveGroupDay,
   savePost,
   saveVideo,
+  setMemberStatus,
   setVideoStatus,
 } from "./actions";
 
@@ -23,6 +31,8 @@ export const metadata: Metadata = { title: "Socials | OTC Setup with Josie" };
 type Video = Tables<"social_videos">;
 type Post = Tables<"social_posts">;
 type GroupDay = Tables<"social_group_log">;
+type Snippet = Tables<"social_snippets">;
+type Member = Tables<"social_group_members">;
 
 const inputClass =
   "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
@@ -42,10 +52,10 @@ const num = (n: number) => n.toLocaleString("en-US");
 export default async function SocialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; video?: string; posted?: string }>;
+  searchParams: Promise<{ tab?: string; video?: string; posted?: string; month?: string }>;
 }) {
-  const { tab: tabParam, video: openVideo, posted: postedOpen } = await searchParams;
-  const tab = tabParam === "group" ? "group" : "videos";
+  const { tab: tabParam, video: openVideo, posted: postedOpen, month: monthParam } = await searchParams;
+  const tab = tabParam === "group" || tabParam === "calendar" || tabParam === "library" ? tabParam : "videos";
   const supabase = await createClient();
   const {
     data: { user },
@@ -57,11 +67,20 @@ export default async function SocialsPage({
   const today = easternYmd(new Date().toISOString());
   const weekStart = addDays(today, -6);
 
-  const [{ data: videoRows }, { data: postRows }, { data: logRows }] = await Promise.all([
+  const [{ data: videoRows }, { data: postRows }, { data: logRows }, { data: snippetRows }, { data: memberRows }, { data: socialLeads }] = await Promise.all([
     supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
     supabase.from("social_posts").select("*"),
     supabase.from("social_group_log").select("*").order("log_date", { ascending: false }).limit(120),
+    supabase.from("social_snippets").select("*").order("created_at", { ascending: false }),
+    supabase.from("social_group_members").select("*").order("created_at", { ascending: false }),
+    supabase.from("leads").select("id, social_post_id").not("social_post_id", "is", null),
   ]);
+  const snippets: Snippet[] = snippetRows ?? [];
+  const members: Member[] = memberRows ?? [];
+  const leadsByPost = new Map<string, number>();
+  for (const l of socialLeads ?? []) {
+    if (l.social_post_id) leadsByPost.set(l.social_post_id, (leadsByPost.get(l.social_post_id) ?? 0) + 1);
+  }
   const videos: Video[] = videoRows ?? [];
   const posts: Post[] = postRows ?? [];
   const log: GroupDay[] = logRows ?? [];
@@ -164,6 +183,17 @@ export default async function SocialsPage({
           <label className={`${labelClass} sm:col-span-2`}>
             Caption and hashtags
             <textarea name="caption" rows={3} defaultValue={v.caption ?? ""} className={inputClass} />
+            {snippets.length > 0 && (
+              <span className="mt-1 flex flex-wrap items-center gap-1.5 font-normal">
+                <span className="text-ink-faint">Saved:</span>
+                {snippets.map((sn) => (
+                  <span key={sn.id} className="flex items-center gap-1">
+                    <span className="text-ink-soft">{sn.title}</span>
+                    <CopyButton text={sn.body} />
+                  </span>
+                ))}
+              </span>
+            )}
           </label>
           <label className={`${labelClass} sm:col-span-2`}>
             Video file or folder link
@@ -238,6 +268,31 @@ export default async function SocialsPage({
                   </div>
                 </form>
                 {p && (
+                  <div className="border-t border-border-soft px-4 py-3">
+                    <div className="text-xs font-semibold text-ink-soft">
+                      Leads from this post: {leadsByPost.get(p.id) ?? 0}
+                    </div>
+                    <form action={addLeadFromPost} className="mt-2 flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="post_id" value={p.id} />
+                      <label className={labelClass}>
+                        Name
+                        <input name="name" required className={inputClass} />
+                      </label>
+                      <label className={labelClass}>
+                        Email
+                        <input name="email" type="email" required className={inputClass} />
+                      </label>
+                      <label className={labelClass}>
+                        Phone
+                        <input name="phone" className={inputClass} />
+                      </label>
+                      <button type="submit" className={buttonClass}>
+                        Add lead
+                      </button>
+                    </form>
+                  </div>
+                )}
+                {p && (
                   <form action={deletePost} className="px-4 pb-3">
                     <input type="hidden" name="id" value={p.id} />
                     <button type="submit" className="text-xs font-semibold text-danger">
@@ -303,6 +358,141 @@ export default async function SocialsPage({
     replies: groupWeek.reduce((s, l) => s + l.replies, 0),
   };
 
+
+  // --- Calendar: planned and posted dates for the month ---
+  const month = /^\d{4}-\d{2}$/.test(monthParam ?? "") ? (monthParam as string) : today.slice(0, 7);
+  const monthStart = `${month}-01`;
+  const firstDow = new Date(`${monthStart}T12:00:00Z`).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const shiftMonth = (delta: number) => {
+    const d = new Date(`${monthStart}T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + delta);
+    return d.toISOString().slice(0, 7);
+  };
+  const itemsByDay = new Map<string, { id: string; video: string; platform: Platform; posted: boolean }[]>();
+  for (const p of posts) {
+    const date = p.posted_date ?? p.planned_date;
+    if (!date || !date.startsWith(month)) continue;
+    itemsByDay.set(date, [
+      ...(itemsByDay.get(date) ?? []),
+      { id: p.video_id, video: titleById.get(p.video_id) ?? "Video", platform: p.platform as Platform, posted: Boolean(p.posted_date) },
+    ]);
+  }
+  const calendar = (
+    <div className="mt-6">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-lg font-bold text-ink">
+          {new Date(`${monthStart}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}
+        </h2>
+        <div className="flex gap-2">
+          <Link href={`/dashboard/socials?tab=calendar&month=${shiftMonth(-1)}`} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+            &larr;
+          </Link>
+          <Link href="/dashboard/socials?tab=calendar" className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+            Today
+          </Link>
+          <Link href={`/dashboard/socials?tab=calendar&month=${shiftMonth(1)}`} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+            &rarr;
+          </Link>
+        </div>
+      </div>
+      <p className="mt-1 text-xs text-ink-faint">Solid is posted, outlined is planned. Click one to open the video.</p>
+      <div className="mt-3 overflow-x-auto">
+        <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+            <div key={d} className="bg-bg px-2 py-1.5 text-xs font-bold uppercase text-ink-faint">
+              {d}
+            </div>
+          ))}
+          {Array.from({ length: firstDow }, (_, i) => (
+            <div key={`b${i}`} className="min-h-[88px] bg-bg" />
+          ))}
+          {Array.from({ length: daysInMonth }, (_, i) => {
+            const date = `${month}-${String(i + 1).padStart(2, "0")}`;
+            const items = itemsByDay.get(date) ?? [];
+            return (
+              <div key={date} className={`min-h-[88px] bg-surface p-1.5 ${date === today ? "ring-2 ring-inset ring-accent" : ""}`}>
+                <div className="text-xs font-semibold text-ink-soft">{i + 1}</div>
+                <div className="mt-1 flex flex-col gap-1">
+                  {items.map((it, n) => (
+                    <Link
+                      key={n}
+                      href={`/dashboard/socials?tab=videos&video=${it.id}#v-${it.id}`}
+                      className={`truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                        it.posted ? "bg-accent text-white" : "border border-accent text-accent"
+                      }`}
+                      title={`${PLATFORM_LABELS[it.platform]}: ${it.video}`}
+                    >
+                      {PLATFORM_LABELS[it.platform].slice(0, 2)} {it.video}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  // --- Captions and hashtags ---
+  const library = (
+    <div className="mt-6 flex flex-col gap-6">
+      <form action={addSnippet} className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-4">
+        <label className={labelClass}>
+          Type
+          <select name="kind" className={inputClass}>
+            <option value="caption">Caption</option>
+            <option value="hashtags">Hashtags</option>
+          </select>
+        </label>
+        <label className={`${labelClass} sm:col-span-3`}>
+          Name
+          <input name="title" required placeholder="e.g. Audit offer, TC tips set" className={inputClass} />
+        </label>
+        <label className={`${labelClass} sm:col-span-4`}>
+          Text
+          <textarea name="body" required rows={3} className={inputClass} />
+        </label>
+        <div className="sm:col-span-4">
+          <button type="submit" className={buttonClass}>
+            Save
+          </button>
+        </div>
+      </form>
+      {(["caption", "hashtags"] as const).map((kind) => {
+        const list = snippets.filter((sn) => sn.kind === kind);
+        return (
+          <section key={kind}>
+            <h2 className="font-display text-lg font-bold text-ink">
+              {kind === "caption" ? "Captions" : "Hashtag sets"} <span className="text-sm font-normal text-ink-faint">({list.length})</span>
+            </h2>
+            <ul className="mt-2 overflow-hidden rounded-xl border border-border bg-surface">
+              {list.map((sn) => (
+                <li key={sn.id} className="flex items-start justify-between gap-3 border-b border-border-soft px-5 py-3 last:border-0">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink">{sn.title}</div>
+                    <div className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink-soft">{sn.body}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <CopyButton text={sn.body} />
+                    <form action={deleteSnippet}>
+                      <input type="hidden" name="id" value={sn.id} />
+                      <button type="submit" className="text-xs font-semibold text-danger">
+                        Delete
+                      </button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+              {list.length === 0 && <li className="px-5 py-6 text-sm text-ink-soft">None saved yet.</li>}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Socials</h1>
@@ -316,10 +506,16 @@ export default async function SocialsPage({
 
       <nav className="mt-6 flex gap-6 border-b border-border">
         {tabLink("videos", "Videos")}
+        {tabLink("calendar", "Calendar")}
         {tabLink("group", "Facebook group")}
+        {tabLink("library", "Captions & hashtags")}
       </nav>
 
-      {tab === "videos" ? (
+      {tab === "calendar" ? (
+        calendar
+      ) : tab === "library" ? (
+        library
+      ) : tab === "videos" ? (
         <div className="mt-6 flex flex-col gap-6">
           <form action={addVideo} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
             <label className={`${labelClass} min-w-[220px] flex-1`}>
@@ -455,6 +651,84 @@ export default async function SocialsPage({
                 </tbody>
               </table>
             </div>
+          </section>
+
+          <section>
+            <h2 className="font-display text-lg font-bold text-ink">
+              Follow up <span className="text-sm font-normal text-ink-faint">({members.filter((m) => m.status === "to_follow_up").length})</span>
+            </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Group members worth a conversation. Make one a lead once you have their email.
+            </p>
+            <form action={addMember} className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
+              <label className={`${labelClass} min-w-[160px] flex-1`}>
+                Name
+                <input name="name" required className={inputClass} />
+              </label>
+              <label className={`${labelClass} min-w-[200px] flex-1`}>
+                Profile link
+                <input name="profile_url" type="url" placeholder="https://" className={inputClass} />
+              </label>
+              <label className={`${labelClass} min-w-[200px] flex-1`}>
+                Note
+                <input name="note" className={inputClass} />
+              </label>
+              <button type="submit" className={buttonClass}>
+                Add
+              </button>
+            </form>
+            <ul className="mt-3 overflow-hidden rounded-xl border border-border bg-surface">
+              {members.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-3 last:border-0">
+                  <div className="min-w-0">
+                    <span className="font-semibold text-ink">
+                      {m.profile_url ? (
+                        <a href={m.profile_url} target="_blank" rel="noreferrer" className="hover:text-accent">
+                          {m.name}
+                        </a>
+                      ) : (
+                        m.name
+                      )}
+                    </span>
+                    <span
+                      className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        m.status === "lead" ? "bg-success-soft text-success" : m.status === "followed_up" ? "bg-border-soft text-ink-soft" : "bg-accent-soft text-accent"
+                      }`}
+                    >
+                      {m.status === "lead" ? "Lead" : m.status === "followed_up" ? "Followed up" : "To follow up"}
+                    </span>
+                    {m.note && <div className="text-xs text-ink-faint">{m.note}</div>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {m.status !== "lead" && (
+                      <form action={makeLeadFromMember} className="flex items-center gap-1.5">
+                        <input type="hidden" name="id" value={m.id} />
+                        <input name="email" type="email" required placeholder="Email" aria-label="Email" className="w-44 rounded-lg border border-border bg-bg px-2 py-1.5 text-xs text-ink" />
+                        <button type="submit" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
+                          Make lead
+                        </button>
+                      </form>
+                    )}
+                    {m.status !== "lead" && (
+                      <form action={setMemberStatus}>
+                        <input type="hidden" name="id" value={m.id} />
+                        <input type="hidden" name="status" value={m.status === "followed_up" ? "to_follow_up" : "followed_up"} />
+                        <button type="submit" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
+                          {m.status === "followed_up" ? "Reopen" : "Followed up"}
+                        </button>
+                      </form>
+                    )}
+                    <form action={deleteMember}>
+                      <input type="hidden" name="id" value={m.id} />
+                      <button type="submit" className="text-xs font-semibold text-danger">
+                        Remove
+                      </button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+              {members.length === 0 && <li className="px-5 py-6 text-sm text-ink-soft">No one yet.</li>}
+            </ul>
           </section>
         </div>
       )}
