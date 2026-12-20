@@ -642,6 +642,131 @@ export type Database = {
         }
         Relationships: []
       }
+      social_group_log: {
+        Row: {
+          id: string
+          log_date: string
+          posts_made: number
+          replies: number
+          new_members: number
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          log_date: string
+          posts_made?: number
+          replies?: number
+          new_members?: number
+          notes?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          log_date?: string
+          posts_made?: number
+          replies?: number
+          new_members?: number
+          notes?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      social_posts: {
+        Row: {
+          id: string
+          video_id: string
+          platform: string
+          post_url: string | null
+          planned_date: string | null
+          posted_date: string | null
+          views: number
+          likes: number
+          comments: number
+          shares: number
+          clicks: number
+          stats_updated_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          video_id: string
+          platform: string
+          post_url?: string | null
+          planned_date?: string | null
+          posted_date?: string | null
+          views?: number
+          likes?: number
+          comments?: number
+          shares?: number
+          clicks?: number
+          stats_updated_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          video_id?: string
+          platform?: string
+          post_url?: string | null
+          planned_date?: string | null
+          posted_date?: string | null
+          views?: number
+          likes?: number
+          comments?: number
+          shares?: number
+          clicks?: number
+          stats_updated_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_posts_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "social_videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_videos: {
+        Row: {
+          id: string
+          title: string
+          status: string
+          topic: string | null
+          hook: string | null
+          caption: string | null
+          notes: string | null
+          source_url: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          status?: string
+          topic?: string | null
+          hook?: string | null
+          caption?: string | null
+          notes?: string | null
+          source_url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          status?: string
+          topic?: string | null
+          hook?: string | null
+          caption?: string | null
+          notes?: string | null
+          source_url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_emails: {
         Row: {
           id: string
