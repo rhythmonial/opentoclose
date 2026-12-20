@@ -74,7 +74,8 @@ async function applyFoundingApplication(userId: string, email: string) {
   const accountId = profile?.client_account_id;
   if (!accountId) return;
 
-  await admin.from("client_accounts").update({ price_offer: "founding" }).eq("id", accountId);
+  // Founding members are the new setups: the New Setups lessons.
+  await admin.from("client_accounts").update({ price_offer: "founding", setup_path: "custom" }).eq("id", accountId);
   if (app.status === "won") {
     // Already a won lead: the sign-up linked it by email.
     return;
