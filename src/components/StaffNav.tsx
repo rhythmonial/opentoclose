@@ -6,23 +6,24 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-// The CRM dropdown: Clients, Contacts and Stripe (the last two are dev-only).
+// The CRM dropdown: Contacts (its tabs include Clients) and Stripe. Staff who
+// can't see Contacts get a plain Clients link instead.
 const CONTENT_LINKS = [
+  { href: "/dashboard/socials", label: "Socials" },
   { href: "/dashboard/tasks", label: "Setups" },
   { href: "/dashboard/resources", label: "Resources" },
   { href: "/dashboard/documents", label: "Documents" },
-  { href: "/dashboard/socials", label: "Socials" },
 ];
 
 const CRM_LINKS = [
-  { href: "/dashboard/clients", label: "Clients", dev: false },
-  { href: "/dashboard/contacts", label: "Contacts", dev: true },
-  { href: "/dashboard/stripe", label: "Stripe", dev: true },
+  { href: "/dashboard/clients", label: "Clients", dev: false, devHidden: true },
+  { href: "/dashboard/contacts", label: "Contacts", dev: true, devHidden: false },
+  { href: "/dashboard/stripe", label: "Stripe", dev: true, devHidden: false },
 ];
 
 export function StaffNav({ isDev = false }: { isDev?: boolean }) {
   const pathname = usePathname();
-  const crmLinks = CRM_LINKS.filter((l) => isDev || !l.dev);
+  const crmLinks = CRM_LINKS.filter((l) => (isDev ? !l.devHidden : !l.dev));
   const [newLeadCount, setNewLeadCount] = useState(0);
   // Clients with a question waiting on our team.
   const [askingCount, setAskingCount] = useState(0);
@@ -115,7 +116,8 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
           pathname={pathname}
           items={crmLinks.map((l) => ({
             ...l,
-            badge: l.href === "/dashboard/clients" ? clientsBubble : 0,
+            badge: l.href === "/dashboard/clients" || (isDev && l.href === "/dashboard/contacts") ? clientsBubble : 0,
+            also: l.href === "/dashboard/contacts" ? ["/dashboard/clients"] : [],
           }))}
           badge={clientsBubble}
           badgeTitle={clientsBubbleTitle}
@@ -161,14 +163,16 @@ function NavMenu({
   badgeTitle,
 }: {
   label: string;
-  items: { href: string; label: string; badge: number }[];
+  items: { href: string; label: string; badge: number; also?: string[] }[];
   pathname: string;
   badge?: number;
   badgeTitle?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const active = items.some((l) => pathname.startsWith(l.href));
+  const isHere = (l: { href: string; also?: string[] }) =>
+    [l.href, ...(l.also ?? [])].some((h) => pathname.startsWith(h));
+  const active = items.some(isHere);
 
   // Close on a click or Escape outside it (or on picking a page).
   useEffect(() => {
@@ -224,7 +228,7 @@ function NavMenu({
               role="menuitem"
               onClick={() => setOpen(false)}
               className={`flex items-center justify-between gap-3 px-3.5 py-2 text-sm hover:bg-bg ${
-                pathname.startsWith(link.href) ? "font-semibold text-ink" : "font-medium text-ink-soft"
+                isHere(link) ? "font-semibold text-ink" : "font-medium text-ink-soft"
               }`}
             >
               {link.label}

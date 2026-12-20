@@ -378,6 +378,9 @@ export default async function SocialsPage({
       { id: p.video_id, video: titleById.get(p.video_id) ?? "Video", platform: p.platform as Platform, posted: Boolean(p.posted_date) },
     ]);
   }
+  const monthList = [...itemsByDay.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .flatMap(([date, items]) => items.map((it) => ({ date, ...it })));
   const calendar = (
     <div className="mt-6">
       <div className="flex items-center justify-between">
@@ -432,6 +435,56 @@ export default async function SocialsPage({
           })}
         </div>
       </div>
+
+      <h3 className="mt-8 font-display text-base font-bold text-ink">This month as a list</h3>
+      {monthList.length === 0 ? (
+        <p className="mt-2 text-sm text-ink-soft">Nothing planned or posted this month.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+          <table className="w-full min-w-[480px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase tracking-wide text-ink-faint">
+                <th className="px-4 py-2.5">Date</th>
+                <th className="px-4 py-2.5">Platform</th>
+                <th className="px-4 py-2.5">Video</th>
+                <th className="px-4 py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {monthList.map((it, n) => (
+                <tr key={n} className="border-b border-border-soft last:border-0">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-ink-soft">
+                    {new Date(`${it.date}T12:00:00Z`).toLocaleDateString("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      timeZone: "UTC",
+                    })}
+                  </td>
+                  <td className="px-4 py-2.5 text-ink-soft">{PLATFORM_LABELS[it.platform]}</td>
+                  <td className="px-4 py-2.5">
+                    <Link
+                      href={`/dashboard/socials?tab=videos&video=${it.id}#v-${it.id}`}
+                      className="font-semibold text-ink hover:text-accent"
+                    >
+                      {it.video}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        it.posted ? "bg-success-soft text-success" : "bg-accent-soft text-accent"
+                      }`}
+                    >
+                      {it.posted ? "Posted" : "Planned"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 

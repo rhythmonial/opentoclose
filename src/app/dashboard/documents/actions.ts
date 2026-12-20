@@ -2,10 +2,13 @@
 
 import { createHash, randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { PDFCheckBox, PDFDocument, PDFDropdown, PDFRadioGroup, PDFTextField } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
 import { cleanState, LIBRARY_CATEGORIES } from "@/lib/documentLibrary";
 import { carryDecisions } from "@/lib/docMatch";
 import type { ContractBlank } from "@/lib/contractBlanks";
+import { fieldsLeft } from "@/app/configurator/upload_your_contract_docs/load";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -26,6 +29,30 @@ function refresh(accountId?: string) {
   if (accountId) revalidatePath(`/dashboard/clients/${accountId}`);
 }
 
+// How many of a PDF's fillable fields already have an answer in them. A form
+// with none (or one that isn't fillable) reads as blank.
+async function filledFieldCount(bytes: Uint8Array): Promise<number> {
+  try {
+    const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    let n = 0;
+    for (const f of pdf.getForm().getFields()) {
+      if (f instanceof PDFTextField) {
+        if ((f.getText() ?? "").trim() !== "") n++;
+      } else if (f instanceof PDFCheckBox) {
+        if (f.isChecked()) n++;
+      } else if (f instanceof PDFDropdown || f instanceof PDFRadioGroup) {
+        if (f.getSelected() && String(f.getSelected()).length > 0) n++;
+      }
+    }
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
+const back = (accountId: string, kind: "libmsg" | "libok", message: string) =>
+  redirect(`/dashboard/clients/${accountId}?${kind}=${encodeURIComponent(message)}`);
+
 // Saves a reviewed client contract to the library as a blank form: a copy of
 // the PDF and its field layout, kept once per state or per brokerage.
 export async function promoteToLibrary(formData: FormData) {
@@ -43,10 +70,30 @@ export async function promoteToLibrary(formData: FormData) {
 
   const { data: doc } = await supabase.from("contract_documents").select("*").eq("id", docId).single();
   if (!doc) return;
+  const acct = doc.client_account_id;
+
+  // Only a finished review is worth reusing.
+  if (doc.is_scanned) back(acct, "libmsg", "A scanned copy can't be saved: it has no fields to reuse.");
+  if (!doc.reviewed_at || fieldsLeft(doc) > 0) {
+    back(acct, "libmsg", "Finish reviewing this contract first. Every field needs a type before it can be saved.");
+  }
+  if (text(formData, "is_blank") !== "on") {
+    back(acct, "libmsg", "Confirm this is a blank form with nothing filled in.");
+  }
 
   const { data: file } = await supabase.storage.from("contract-docs").download(doc.storage_path);
   if (!file) return;
   const bytes = Buffer.from(await file.arrayBuffer());
+
+  // Client details must not end up in a shared library.
+  const filled = await filledFieldCount(bytes);
+  if (filled > 0) {
+    back(
+      acct,
+      "libmsg",
+      `This PDF has ${filled} filled-in field${filled === 1 ? "" : "s"}. Upload a blank copy of the form instead.`,
+    );
+  }
   const hash = createHash("sha256").update(bytes).digest("hex");
 
   const path = `library/${randomUUID()}.pdf`;
@@ -78,9 +125,10 @@ export async function promoteToLibrary(formData: FormData) {
   });
   if (error) {
     await supabase.storage.from("contract-docs").remove([path]);
-    return;
+    back(acct, "libmsg", "Couldn't save it to the library. Try again.");
   }
-  refresh(doc.client_account_id);
+  refresh(acct);
+  back(acct, "libok", "Saved to the library.");
 }
 
 // Copies a library form's reviewed layout and field mapping onto a client's

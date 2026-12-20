@@ -63,10 +63,10 @@ export default async function ClientDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ticket?: string }>;
+  searchParams: Promise<{ error?: string; ticket?: string; libmsg?: string; libok?: string }>;
 }) {
   const { id } = await params;
-  const { error, ticket: openedTicket } = await searchParams;
+  const { error, ticket: openedTicket, libmsg, libok } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -665,7 +665,7 @@ export default async function ClientDetailPage({
         otcPassword={otcCredentials?.password ?? null}
       />
 
-      <details className="mt-4 rounded-xl border border-border bg-surface">
+      <details open={Boolean(libmsg || libok) || undefined} className="mt-4 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">
             Contract Documents ({contractDocs?.length ?? 0})
@@ -676,6 +676,15 @@ export default async function ClientDetailPage({
               : "None uploaded yet"}
           </span>
         </summary>
+        {(libmsg || libok) && (
+          <div
+            className={`border-t border-border-soft px-5 py-3 text-sm font-semibold ${
+              libmsg ? "bg-danger/10 text-danger" : "bg-success-soft text-success"
+            }`}
+          >
+            {libmsg ?? libok}
+          </div>
+        )}
         {contractDocs && contractDocs.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-border-soft px-5 py-4">
             {/* Each opens on its page in Upload Your Contracts (/doc1, /doc2…). */}
@@ -821,11 +830,15 @@ export default async function ClientDetailPage({
                               </option>
                             ))}
                           </select>
+                          <label className="flex basis-full items-center gap-2 font-semibold text-ink">
+                            <input type="checkbox" name="is_blank" required />
+                            This is a blank form with nothing filled in
+                          </label>
                           <button type="submit" className="rounded-md bg-accent px-3 py-1 font-semibold text-white">
                             Save
                           </button>
                           <span className="basis-full text-ink-faint">
-                            Only save a blank form with nothing filled in. Brokerage forms need the brokerage; state forms need the state.
+                            The contract must be fully reviewed first. Brokerage forms need the brokerage; state forms need the state.
                           </span>
                         </form>
                       </details>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-// Contacts | Leads | Campaigns, at the top of each.
-type Key = "contacts" | "leads" | "campaigns";
+// Contacts | Leads | Clients | Campaigns, at the top of each.
+type Key = "contacts" | "leads" | "clients" | "campaigns";
 
 export function ContactsTabs({ active, newLeads = 0 }: { active: Key; newLeads?: number }) {
   const tab = (key: Key, href: string, label: string, badge = 0) => (
@@ -21,6 +21,7 @@ export function ContactsTabs({ active, newLeads = 0 }: { active: Key; newLeads?:
     <nav className="mt-4 flex gap-6 border-b border-border">
       {tab("contacts", "/dashboard/contacts", "Contacts")}
       {tab("leads", "/dashboard/contacts/leads", "Leads", newLeads)}
+      {tab("clients", "/dashboard/clients", "Clients")}
       {tab("campaigns", "/dashboard/contacts/campaigns", "Campaigns")}
     </nav>
   );
