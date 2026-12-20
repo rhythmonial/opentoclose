@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 const CATEGORIES = ["training", "replay", "faq"];
 
 function revalidate() {
-  revalidatePath("/dashboard/tasks");
+  revalidatePath("/dashboard/resources");
   revalidatePath("/resources");
 }
 

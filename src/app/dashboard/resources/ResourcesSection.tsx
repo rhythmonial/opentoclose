@@ -37,7 +37,7 @@ const inputClass =
   "rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
 
 // The Resource Center editor (training videos, replays, FAQs), shown on the
-// Content page below OTC Setups. The category is in the address (?tab=).
+// Resources page. The category is in the address (?tab=).
 export async function ResourcesSection({ tab }: { tab?: string }) {
   const category: ResourceCategory =
     RESOURCE_CATEGORIES.find((c) => c.value === tab)?.value ?? "training";
@@ -50,8 +50,7 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
     .order("sort_order");
 
   return (
-    <section id="resources" className="mt-10 scroll-mt-4">
-      <h2 className="font-display text-lg font-bold text-ink">Resources</h2>
+    <section id="resources" className="scroll-mt-4">
       <p className="mt-1 text-sm text-ink-soft">
         What clients see in their Resource Center. Changes show up right away.
       </p>
@@ -60,7 +59,7 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
         {RESOURCE_CATEGORIES.map((c) => (
           <Link
             key={c.value}
-            href={`/dashboard/tasks?tab=${c.value}#resources`}
+            href={`/dashboard/resources?tab=${c.value}`}
             className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
               category === c.value
                 ? "bg-accent text-white"

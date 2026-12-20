@@ -27,7 +27,6 @@ import {
 } from "@/app/profile/setup-steps-actions";
 import type { Tables } from "@/lib/supabase/types";
 import { stepClientHref } from "@/lib/stepHref";
-import { ResourcesSection } from "./ResourcesSection";
 
 type SetupStep = Tables<"setup_steps">;
 type StepResource = Tables<"setup_step_resources">;
@@ -35,9 +34,9 @@ type StepResource = Tables<"setup_step_resources">;
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; tab?: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
-  const { error, tab } = await searchParams;
+  const { error } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -89,7 +88,7 @@ export default async function TasksPage({
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-          Content
+          Setups
         </h1>
         <div className="flex flex-wrap items-center gap-2">
         <a
@@ -436,8 +435,6 @@ export default async function TasksPage({
           </ul>
         )}
       </details>
-
-      <ResourcesSection tab={tab} />
     </main>
   );
 }

@@ -7,6 +7,12 @@ import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 // The CRM dropdown: Clients, Contacts and Stripe (the last two are dev-only).
+const CONTENT_LINKS = [
+  { href: "/dashboard/tasks", label: "Setups" },
+  { href: "/dashboard/resources", label: "Resources" },
+  { href: "/dashboard/socials", label: "Socials" },
+];
+
 const CRM_LINKS = [
   { href: "/dashboard/clients", label: "Clients", dev: false },
   { href: "/dashboard/contacts", label: "Contacts", dev: true },
@@ -16,28 +22,6 @@ const CRM_LINKS = [
 export function StaffNav({ isDev = false }: { isDev?: boolean }) {
   const pathname = usePathname();
   const crmLinks = CRM_LINKS.filter((l) => isDev || !l.dev);
-  const crmActive = crmLinks.some((l) => pathname.startsWith(l.href));
-  const [crmOpen, setCrmOpen] = useState(false);
-  const crmRef = useRef<HTMLDivElement>(null);
-  const linkClass = (active: boolean) =>
-    `flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm ${
-      active ? "font-semibold text-ink" : "font-medium text-ink-soft"
-    }`;
-
-  // Close the menu on a click or Escape outside it (or on picking a page).
-  useEffect(() => {
-    if (!crmOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!crmRef.current?.contains(e.target as Node)) setCrmOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setCrmOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [crmOpen]);
   const [newLeadCount, setNewLeadCount] = useState(0);
   // Clients with a question waiting on our team.
   const [askingCount, setAskingCount] = useState(0);
@@ -107,66 +91,27 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
       </div>
 
       <div className="flex min-w-0 flex-1 items-center gap-4 px-1 sm:flex-none sm:justify-center sm:gap-6 sm:px-0">
-        <Link href="/dashboard" className={linkClass(pathname === "/dashboard")}>
+        <Link
+          href="/dashboard"
+          className={`flex shrink-0 items-center whitespace-nowrap text-xs sm:text-sm ${
+            pathname === "/dashboard" ? "font-semibold text-ink" : "font-medium text-ink-soft"
+          }`}
+        >
           Dashboard
         </Link>
 
-        <div ref={crmRef} className="relative shrink-0">
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={crmOpen}
-            onClick={() => setCrmOpen((o) => !o)}
-            className={linkClass(crmActive)}
-          >
-            CRM
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-            {clientsBubble > 0 && (
-              <span
-                title={clientsBubbleTitle}
-                className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 font-caption text-[10px] font-bold text-white"
-              >
-                {clientsBubble}
-              </span>
-            )}
-          </button>
-          {crmOpen && (
-            <div
-              role="menu"
-              className="absolute left-0 top-full z-50 mt-2 min-w-[150px] overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
-            >
-              {crmLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  role="menuitem"
-                  onClick={() => setCrmOpen(false)}
-                  className={`flex items-center justify-between gap-3 px-3.5 py-2 text-sm hover:bg-bg ${
-                    pathname.startsWith(link.href) ? "font-semibold text-ink" : "font-medium text-ink-soft"
-                  }`}
-                >
-                  {link.label}
-                  {link.href === "/dashboard/clients" && clientsBubble > 0 && (
-                    <span
-                      title={clientsBubbleTitle}
-                      className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 font-caption text-[10px] font-bold text-white"
-                    >
-                      {clientsBubble}
-                    </span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+        <NavMenu
+          label="CRM"
+          pathname={pathname}
+          items={crmLinks.map((l) => ({
+            ...l,
+            badge: l.href === "/dashboard/clients" ? clientsBubble : 0,
+          }))}
+          badge={clientsBubble}
+          badgeTitle={clientsBubbleTitle}
+        />
 
-        {isDev && (
-          <Link href="/dashboard/tasks" className={linkClass(pathname.startsWith("/dashboard/tasks"))}>
-            Content
-          </Link>
-        )}
+        {isDev && <NavMenu label="Content" pathname={pathname} items={CONTENT_LINKS.map((l) => ({ ...l, badge: 0 }))} />}
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
@@ -191,6 +136,93 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
           </svg>
         </Link>
       </div>
+    </div>
+  );
+}
+
+// A header item that opens a small menu of pages. Active when the current
+// page is one of them; `badge` is a red count shown beside the label (and
+// each item can carry its own).
+function NavMenu({
+  label,
+  items,
+  pathname,
+  badge = 0,
+  badgeTitle,
+}: {
+  label: string;
+  items: { href: string; label: string; badge: number }[];
+  pathname: string;
+  badge?: number;
+  badgeTitle?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = items.some((l) => pathname.startsWith(l.href));
+
+  // Close on a click or Escape outside it (or on picking a page).
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const bubble = (n: number, title?: string) =>
+    n > 0 && (
+      <span
+        title={title}
+        className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 font-caption text-[10px] font-bold text-white"
+      >
+        {n}
+      </span>
+    );
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm ${
+          active ? "font-semibold text-ink" : "font-medium text-ink-soft"
+        }`}
+      >
+        {label}
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+        {bubble(badge, badgeTitle)}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute left-0 top-full z-50 mt-2 min-w-[150px] overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+        >
+          {items.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={`flex items-center justify-between gap-3 px-3.5 py-2 text-sm hover:bg-bg ${
+                pathname.startsWith(link.href) ? "font-semibold text-ink" : "font-medium text-ink-soft"
+              }`}
+            >
+              {link.label}
+              {bubble(link.badge, badgeTitle)}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
