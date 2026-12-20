@@ -207,3 +207,23 @@ export async function setFoundingStatus(
   revalidatePath("/dashboard/clients");
   return { ok: true };
 }
+
+// Staff: which lesson checklist an account follows (New Setups or Existing
+// Setups) and, for an existing setup, the audit it came from.
+export async function updateSetupPath(formData: FormData) {
+  const accountId = String(formData.get("account_id") ?? "");
+  const path = String(formData.get("setup_path") ?? "");
+  const auditId = String(formData.get("audit_id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) return;
+  if (path !== "custom" && path !== "existing") return;
+  const supabase = await createClient();
+  await supabase.from("client_accounts").update({ setup_path: path }).eq("id", accountId);
+  // One audit per account: unlink the old one, link the picked one.
+  await supabase.from("audit_requests").update({ client_account_id: null }).eq("client_account_id", accountId);
+  if (path === "existing" && /^[0-9a-f-]{36}$/i.test(auditId)) {
+    await supabase.from("audit_requests").update({ client_account_id: accountId }).eq("id", auditId);
+  }
+  revalidatePath(`/dashboard/clients/${accountId}`);
+  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/projects");
+}

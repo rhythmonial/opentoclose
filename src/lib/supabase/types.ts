@@ -843,6 +843,7 @@ export type Database = {
           upsell_service: string | null
           stripe_session_id: string | null
           owner_contact_id: string | null
+          client_account_id: string | null
           updated_at: string
         }
         Insert: {
@@ -873,6 +874,7 @@ export type Database = {
           upsell_service?: string | null
           stripe_session_id?: string | null
           owner_contact_id?: string | null
+          client_account_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -903,6 +905,7 @@ export type Database = {
           upsell_service?: string | null
           stripe_session_id?: string | null
           owner_contact_id?: string | null
+          client_account_id?: string | null
           updated_at?: string
         }
         Relationships: []

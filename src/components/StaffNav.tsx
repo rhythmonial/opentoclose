@@ -100,6 +100,15 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
           Dashboard
         </Link>
 
+        <Link
+          href="/dashboard/projects"
+          className={`flex shrink-0 items-center whitespace-nowrap text-xs sm:text-sm ${
+            pathname.startsWith("/dashboard/projects") ? "font-semibold text-ink" : "font-medium text-ink-soft"
+          }`}
+        >
+          Projects
+        </Link>
+
         <NavMenu
           label="CRM"
           pathname={pathname}

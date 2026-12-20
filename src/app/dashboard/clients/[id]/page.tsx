@@ -19,6 +19,7 @@ import {
   markStaffStepComplete,
   markUpgraded,
   updatePriceOffer,
+  updateSetupPath,
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount } from "./actions";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
@@ -81,7 +82,7 @@ export default async function ClientDetailPage({
     notFound();
   }
 
-  const [{ data: members }, { data: steps }] = await Promise.all([
+  const [{ data: members }, { data: steps }, { data: auditChoices }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, role, email, name, first_name, last_name, phone, first_login_at")
@@ -92,7 +93,14 @@ export default async function ClientDetailPage({
       .select("*")
       .eq("path", account.setup_path ?? "custom")
       .order("sort_order"),
+    // Audits this account could be the result of.
+    supabase
+      .from("audit_requests")
+      .select("id, name, team_name, client_account_id, created_at")
+      .or(`client_account_id.is.null,client_account_id.eq.${id}`)
+      .order("created_at", { ascending: false }),
   ]);
+  const linkedAudit = (auditChoices ?? []).find((a) => a.client_account_id === id) ?? null;
 
   const owner = (members ?? []).find((m) => m.role === "client_owner") ?? members?.[0];
   const memberIds = (members ?? []).map((m) => m.id);
@@ -444,6 +452,48 @@ export default async function ClientDetailPage({
           Save
         </button>
         <span className="text-xs text-ink-faint">Used at their next checkout.</span>
+      </form>
+
+      {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
+      <form
+        action={updateSetupPath}
+        className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm"
+      >
+        <input type="hidden" name="account_id" value={account.id} />
+        <label htmlFor="setup_path" className="font-semibold text-ink">
+          Setup type
+        </label>
+        <select
+          id="setup_path"
+          name="setup_path"
+          defaultValue={account.setup_path === "existing" ? "existing" : "custom"}
+          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="custom">New Setup (founding member)</option>
+          <option value="existing">Existing Setup (from an audit)</option>
+        </select>
+        <label htmlFor="audit_id" className="font-semibold text-ink">
+          Audit
+        </label>
+        <select
+          id="audit_id"
+          name="audit_id"
+          defaultValue={linkedAudit?.id ?? ""}
+          className="max-w-[260px] rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="">None</option>
+          {(auditChoices ?? []).map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.team_name || a.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Save
+        </button>
+        <span className="text-xs text-ink-faint">
+          Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
+        </span>
       </form>
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
