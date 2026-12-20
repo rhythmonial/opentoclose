@@ -22,7 +22,7 @@ import {
   updateSetupPath,
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount } from "./actions";
-import { matchDocs } from "@/lib/docMatch";
+import { diffBlanks, matchDocs } from "@/lib/docMatch";
 import type { ContractBlank } from "@/lib/contractBlanks";
 import { applyLibraryDoc, promoteToLibrary, startFromLibraryDoc, updateAccountDetails } from "@/app/dashboard/documents/actions";
 import { LIBRARY_CATEGORIES } from "@/lib/documentLibrary";
@@ -760,6 +760,37 @@ export default async function ClientDetailPage({
                               <span className="text-xs text-ink-faint">
                                 Differs on page{m!.changedPages.length === 1 ? "" : "s"} {m!.changedPages.join(", ")}
                               </span>
+                            )}
+                            {m!.kind === "close" && (
+                              <details className="basis-full">
+                                <summary className="cursor-pointer text-xs font-semibold text-accent">What changed</summary>
+                                {(() => {
+                                  const d = diffBlanks(
+                                    (doc.blanks ?? []) as ContractBlank[],
+                                    (l.blanks ?? []) as ContractBlank[],
+                                  );
+                                  const list = (items: { page: number; name: string }[]) =>
+                                    items.map((it, k) => (
+                                      <li key={k}>
+                                        Page {it.page}: {it.name}
+                                      </li>
+                                    ));
+                                  return (
+                                    <div className="mt-2 grid gap-3 text-xs text-ink-soft sm:grid-cols-2">
+                                      <div>
+                                        <div className="font-semibold text-ink">New in this upload ({d.added.length})</div>
+                                        <ul className="mt-1 list-disc pl-4">{list(d.added)}</ul>
+                                      </div>
+                                      <div>
+                                        <div className="font-semibold text-ink">
+                                          In the saved form, not found here ({d.removed.length})
+                                        </div>
+                                        <ul className="mt-1 list-disc pl-4">{list(d.removed)}</ul>
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+                              </details>
                             )}
                             <button
                               type="submit"

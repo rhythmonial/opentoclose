@@ -93,3 +93,16 @@ export function carryDecisions(doc: ContractBlank[], lib: ContractBlank[]): Cont
   }
   return out;
 }
+
+// What differs between an uploaded version and a saved form: fields only in
+// the upload (new) and fields only in the saved form (gone), by page.
+export function diffBlanks(doc: ContractBlank[], lib: ContractBlank[]) {
+  const pairs = pair(doc, lib);
+  const inDoc = new Set(pairs.map((p) => p[0]));
+  const inLib = new Set(pairs.map((p) => p[1]));
+  const name = (b: ContractBlank) => b.label.trim() || b.after.trim() || (b.type === "checkbox" ? "Checkbox" : "Blank");
+  return {
+    added: doc.flatMap((b, i) => (inDoc.has(i) ? [] : [{ page: b.page, name: name(b) }])),
+    removed: lib.flatMap((b, i) => (inLib.has(i) ? [] : [{ page: b.page, name: name(b) }])),
+  };
+}
