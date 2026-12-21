@@ -14,15 +14,20 @@ const SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
 ];
 
+// Trimmed: a space or line break pasted into Vercel with a key makes
+// Google answer "OAuth client was not found".
+const clientId = () => (process.env.YOUTUBE_CLIENT_ID ?? "").trim();
+const clientSecret = () => (process.env.YOUTUBE_CLIENT_SECRET ?? "").trim();
+
 export function youtubeConfigured() {
-  return Boolean(process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET);
+  return Boolean(clientId() && clientSecret());
 }
 
 export const youtubeRedirectUri = (origin: string) => `${origin}/api/youtube/callback`;
 
 export function youtubeAuthUrl(origin: string, state: string) {
   const params = new URLSearchParams({
-    client_id: process.env.YOUTUBE_CLIENT_ID ?? "",
+    client_id: clientId(),
     redirect_uri: youtubeRedirectUri(origin),
     response_type: "code",
     scope: SCOPES.join(" "),
@@ -40,8 +45,8 @@ async function tokenRequest(body: Record<string, string>) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: process.env.YOUTUBE_CLIENT_ID ?? "",
-      client_secret: process.env.YOUTUBE_CLIENT_SECRET ?? "",
+      client_id: clientId(),
+      client_secret: clientSecret(),
       ...body,
     }),
     cache: "no-store",
