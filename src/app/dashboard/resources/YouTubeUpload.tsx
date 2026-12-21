@@ -1,0 +1,248 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { disconnectYouTubeAction, recordYouTubePost, youtubeUploadToken } from "./youtube-actions";
+
+// Sends a Production video straight from the browser to YouTube: the site
+// hands over an hour-long token, the browser fetches the file and uploads
+// it (with progress), then the YouTube entry under Posted gets the link.
+// YouTube doesn't allow < or > in a title or description.
+const clean = (s: string, max: number) => s.replace(/[<>]/g, "").slice(0, max);
+
+function tagList(hashtags: string[]) {
+  const out: string[] = [];
+  let total = 0;
+  for (const t of hashtags.map((h) => h.replace(/^#/, "")).filter(Boolean)) {
+    if (total + t.length + 1 > 450) break;
+    out.push(t);
+    total += t.length + 1;
+  }
+  return out;
+}
+
+export function YouTubeUpload({
+  videoId,
+  configured,
+  channel,
+  connectHref,
+  file,
+  defaultTitle,
+  defaultDescription,
+  hashtags,
+  defaultSchedule,
+  postedUrl,
+}: {
+  videoId: string;
+  configured: boolean;
+  channel: string | null;
+  connectHref: string;
+  file: { url: string; name: string } | null;
+  defaultTitle: string;
+  defaultDescription: string;
+  hashtags: string[];
+  defaultSchedule: string; // "YYYY-MM-DDTHH:mm" or ""
+  postedUrl: string | null;
+}) {
+  const router = useRouter();
+  const [title, setTitle] = useState(clean(defaultTitle, 100));
+  const [description, setDescription] = useState(clean(defaultDescription, 5000));
+  const [privacy, setPrivacy] = useState<"public" | "unlisted" | "private">("public");
+  const [schedule, setSchedule] = useState(defaultSchedule);
+  const [step, setStep] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  // Leaving the page mid-upload would stop it.
+  useEffect(() => {
+    if (!step) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [step]);
+
+  async function upload() {
+    if (!file) return;
+    setError(null);
+    setDone(null);
+    try {
+      setStep("Getting ready...");
+      const t = await youtubeUploadToken();
+      if (!t.ok) throw new Error(t.error);
+
+      setStep("Getting the video...");
+      const fileRes = await fetch(file.url);
+      if (!fileRes.ok) throw new Error(`Couldn't get the video file (${fileRes.status}).`);
+      const blob = await fileRes.blob();
+      const type = blob.type.startsWith("video/") ? blob.type : "video/mp4";
+
+      const publishAt = schedule ? new Date(schedule) : null;
+      if (publishAt && publishAt.getTime() < Date.now()) throw new Error("The scheduled time has already passed.");
+      const status = publishAt
+        ? { privacyStatus: "private", publishAt: publishAt.toISOString(), selfDeclaredMadeForKids: false }
+        : { privacyStatus: privacy, selfDeclaredMadeForKids: false };
+
+      setStep("Starting the upload...");
+      const init = await fetch(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${t.token}`,
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": String(blob.size),
+            "X-Upload-Content-Type": type,
+          },
+          body: JSON.stringify({
+            snippet: {
+              title: clean(title, 100) || "Untitled",
+              description: clean(description, 5000),
+              tags: tagList(hashtags),
+              categoryId: "27", // Education
+            },
+            status,
+          }),
+        },
+      );
+      const location = init.headers.get("Location");
+      if (!init.ok || !location) {
+        const body = (await init.json().catch(() => ({}))) as { error?: { message?: string } };
+        throw new Error(body.error?.message ?? `YouTube answered ${init.status}.`);
+      }
+
+      const youtubeId = await new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", location);
+        xhr.setRequestHeader("Content-Type", type);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) setStep(`Uploading to YouTube... ${Math.round((e.loaded / e.total) * 100)}%`);
+        };
+        xhr.onload = () => {
+          try {
+            const body = JSON.parse(xhr.responseText) as { id?: string; error?: { message?: string } };
+            if (xhr.status >= 200 && xhr.status < 300 && body.id) resolve(body.id);
+            else reject(new Error(body.error?.message ?? `YouTube answered ${xhr.status}.`));
+          } catch {
+            reject(new Error(`YouTube answered ${xhr.status}.`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("The upload was cut off. Try again."));
+        xhr.send(blob);
+      });
+
+      setStep("Saving...");
+      await recordYouTubePost(videoId, youtubeId, schedule ? schedule.slice(0, 10) : null);
+      setDone(`https://www.youtube.com/watch?v=${youtubeId}`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The upload didn't work.");
+    } finally {
+      setStep(null);
+    }
+  }
+
+  const inputClass =
+    "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
+  const labelClass = "flex flex-col gap-1 text-xs font-semibold text-ink-soft";
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-ink">Post to YouTube</h4>
+        {channel && (
+          <span className="text-xs text-ink-faint">
+            {channel}
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm(`Disconnect ${channel}? You can connect it again any time.`)) return;
+                await disconnectYouTubeAction();
+                router.refresh();
+              }}
+              className="ml-2 font-semibold text-ink-soft hover:text-danger"
+            >
+              Disconnect
+            </button>
+          </span>
+        )}
+      </div>
+
+      {!configured ? (
+        <p className="text-xs text-ink-faint">YouTube isn&rsquo;t set up yet: its Google keys need to be added in Vercel.</p>
+      ) : !channel ? (
+        <div>
+          <p className="mb-2 text-xs text-ink-faint">Connect your channel once, then upload from here.</p>
+          <a href={connectHref} className="inline-block rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90">
+            Connect YouTube
+          </a>
+        </div>
+      ) : !file ? (
+        <p className="text-xs text-ink-faint">Upload the video file in Prepping first.</p>
+      ) : (
+        <>
+          {postedUrl && (
+            <p className="text-xs text-ink-faint">
+              Already on YouTube:{" "}
+              <a href={postedUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent">
+                open it
+              </a>
+              . Uploading again makes a second copy.
+            </p>
+          )}
+          <label className={labelClass}>
+            Title ({title.length}/100)
+            <input value={title} onChange={(e) => setTitle(clean(e.target.value, 100))} className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Description
+            <textarea value={description} onChange={(e) => setDescription(clean(e.target.value, 5000))} rows={6} className={inputClass} />
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className={labelClass}>
+              Who can see it
+              <select
+                value={schedule ? "scheduled" : privacy}
+                onChange={(e) => {
+                  if (e.target.value === "scheduled") return;
+                  setSchedule("");
+                  setPrivacy(e.target.value as typeof privacy);
+                }}
+                className={inputClass}
+              >
+                {schedule && <option value="scheduled">Private until the scheduled time</option>}
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted (anyone with the link)</option>
+                <option value="private">Private</option>
+              </select>
+            </label>
+            <label className={labelClass}>
+              Schedule (optional)
+              <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} className={inputClass} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={upload}
+              disabled={Boolean(step)}
+              className="rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {schedule ? "Upload and schedule" : "Upload to YouTube"}
+            </button>
+            {step && <span className="text-xs font-semibold text-ink-soft">{step} Keep this page open.</span>}
+          </div>
+          {error && <p className="text-xs font-semibold text-danger">{error}</p>}
+          {done && (
+            <p className="text-xs font-semibold text-success">
+              Uploaded.{" "}
+              <a href={done} target="_blank" rel="noopener noreferrer" className="text-accent">
+                Open it on YouTube
+              </a>{" "}
+              (YouTube may still be processing it).
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      integrations: {
+        Row: {
+          provider: string
+          account_name: string | null
+          refresh_token: string
+          connected_at: string
+        }
+        Insert: {
+          provider: string
+          account_name?: string | null
+          refresh_token: string
+          connected_at?: string
+        }
+        Update: {
+          provider?: string
+          account_name?: string | null
+          refresh_token?: string
+          connected_at?: string
+        }
+        Relationships: []
+      }
       idea_source_entries: {
         Row: {
           source_id: string

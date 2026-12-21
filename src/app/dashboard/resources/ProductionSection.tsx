@@ -7,7 +7,12 @@ import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platfor
 import { RESOURCE_CATEGORIES } from "@/lib/resourceCategories";
 import { PickList } from "@/app/dashboard/socials/PickList";
 import { FileUpload } from "./FileUpload";
-import { isS3Key, viewUrl } from "@/lib/s3";
+import { downloadUrl, isS3Key, viewUrl } from "@/lib/s3";
+import { youtubeConfigured, youtubeConnection } from "@/lib/youtube";
+import { isFacebook } from "@/lib/ideaSources";
+import { composePost } from "@/lib/postText";
+import { PostKit } from "./PostKit";
+import { YouTubeUpload } from "./YouTubeUpload";
 import { siteOrigin } from "@/lib/site-origin";
 import {
   addLeadFromPost,
@@ -36,7 +41,15 @@ const KIND_LABELS: Record<string, string> = { video: "Video", document: "Documen
 // Resources > Production: videos, documents and links from idea to posted,
 // with where each one went (and its numbers), its captions and hashtags, and
 // whether it's published in the Resource Center.
-export async function ProductionSection({ openVideo, postedOpen }: { openVideo?: string; postedOpen?: string }) {
+export async function ProductionSection({
+  openVideo,
+  postedOpen,
+  youtubeNotice,
+}: {
+  openVideo?: string;
+  postedOpen?: string;
+  youtubeNotice?: string;
+}) {
   const supabase = await createClient();
   const [{ data: videoRows }, { data: postRows }, { data: snippetRows }, { data: socialLeads }, { data: resourceRows }, { data: accounts }] =
     await Promise.all([
@@ -56,6 +69,28 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
         .map(async (v) => [v.id, await viewUrl(v.file_path!)] as const),
     ),
   );
+  // The uploaded file of each item, to download (post kit) and to send to
+  // YouTube. Older uploads in the public bucket use their public link.
+  const fileName = (path: string) => decodeURIComponent(path.split("/").pop() ?? "file");
+  const files = new Map(
+    await Promise.all(
+      videos
+        .filter((v) => v.file_path)
+        .map(async (v) => {
+          const name = fileName(v.file_path!);
+          if (isS3Key(v.file_path!)) {
+            return [v.id, { url: fileLinks.get(v.id)!, download: await downloadUrl(v.file_path!, name), name }] as const;
+          }
+          const url = v.source_url ?? "";
+          return [v.id, { url, download: url ? `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(name)}` : "", name }] as const;
+        }),
+    ),
+  );
+  const [ytConnection, { data: fbSources }] = await Promise.all([
+    youtubeConfigured() ? youtubeConnection() : Promise.resolve(null),
+    supabase.from("idea_sources").select("url").order("created_at"),
+  ]);
+  const groupUrl = (fbSources ?? []).find((s) => isFacebook(s.url))?.url ?? null;
   const posts: Post[] = postRows ?? [];
   const snippets: Snippet[] = snippetRows ?? [];
   const resourceById = new Map((resourceRows ?? []).map((r) => [r.id, r]));
@@ -284,6 +319,29 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
         <p className="text-xs text-ink-faint">
           One entry per platform. Add a posted date when it&rsquo;s live, then update the numbers whenever you check.
         </p>
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {v.kind === "video" && (
+            <YouTubeUpload
+              videoId={v.id}
+              configured={youtubeConfigured()}
+              channel={ytConnection ? (ytConnection.account_name ?? "Your channel") : null}
+              connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/resources?view=production&video=${v.id}`)}`}
+              file={files.get(v.id)?.url ? { url: files.get(v.id)!.url, name: files.get(v.id)!.name } : null}
+              defaultTitle={v.title}
+              defaultDescription={composePost(v.captions?.[0] ?? "", v.cta, v.hashtags ?? [])}
+              hashtags={v.hashtags ?? []}
+              defaultSchedule={v.posting_date && v.posting_date > new Date().toISOString().slice(0, 10) ? `${v.posting_date}T09:00` : ""}
+              postedUrl={mine.find((p) => p.platform === "youtube")?.post_url ?? null}
+            />
+          )}
+          <PostKit
+            captions={v.captions ?? []}
+            cta={v.cta}
+            hashtags={v.hashtags ?? []}
+            download={files.get(v.id)?.download ? { href: files.get(v.id)!.download, name: files.get(v.id)!.name } : null}
+            groupUrl={groupUrl}
+          />
+        </div>
         <div className="mt-3 flex flex-col gap-3">
           {PLATFORMS.map((platform) => {
             const p = mine.find((m) => m.platform === platform);
@@ -437,8 +495,26 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
 
   const postedVideos = videos.filter((v) => v.status === "posted");
 
+  const notice =
+    youtubeNotice === "connected"
+      ? `YouTube is connected${ytConnection?.account_name ? ` (${ytConnection.account_name})` : ""}.`
+      : youtubeNotice === "error"
+        ? "Connecting YouTube didn't work. Try again, and check the Google keys and redirect link if it keeps failing."
+        : youtubeNotice === "cancelled"
+          ? "YouTube wasn't connected."
+          : null;
+
   return (
     <div className="mt-6 flex flex-col gap-6">
+      {notice && (
+        <p
+          className={`rounded-lg border px-4 py-2.5 text-sm font-semibold ${
+            youtubeNotice === "connected" ? "border-success/40 bg-success-soft text-success" : "border-border bg-surface text-ink-soft"
+          }`}
+        >
+          {notice}
+        </p>
+      )}
       <form action={addVideo} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
         <label className={`${labelClass} min-w-[220px] flex-1`}>
           New idea

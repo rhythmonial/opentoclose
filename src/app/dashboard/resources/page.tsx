@@ -75,7 +75,7 @@ export default async function ResourcesEditorPage({
         {tabLink("sources", "Sources", newIdeas ?? 0)}
       </nav>
       {view === "production" ? (
-        <ProductionSection openVideo={video} postedOpen={posted} />
+        <ProductionSection openVideo={video} postedOpen={posted} youtubeNotice={params.youtube} />
       ) : view === "sources" ? (
         <SourcesSection openSources={Object.keys(params).filter((k) => (k.startsWith("source-") || k.startsWith("edit-")) && params[k] === "open")} />
       ) : (

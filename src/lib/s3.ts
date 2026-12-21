@@ -51,3 +51,17 @@ export async function deleteFile(key: string) {
     console.error(`Couldn't delete ${key} from S3:`, err);
   }
 }
+
+// A link that saves the file (for the post kit) instead of playing it.
+export function downloadUrl(key: string, fileName: string, seconds = 60 * 60) {
+  const safe = fileName.replace(/["\\\r\n]/g, "");
+  return getSignedUrl(
+    s3(),
+    new GetObjectCommand({
+      Bucket: bucket(),
+      Key: key,
+      ResponseContentDisposition: `attachment; filename="${safe}"`,
+    }),
+    { expiresIn: seconds },
+  );
+}
