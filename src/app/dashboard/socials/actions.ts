@@ -113,11 +113,14 @@ export async function savePost(formData: FormData) {
 export async function planPost(formData: FormData) {
   const supabase = await dev();
   const videoId = text(formData, "video_id");
-  const platform = text(formData, "platform");
+  const platforms = formData
+    .getAll("platform")
+    .map(String)
+    .filter((p) => (PLATFORMS as readonly string[]).includes(p));
   const plannedDate = ymd(formData, "planned_date");
-  if (!supabase || !videoId || !plannedDate || !(PLATFORMS as readonly string[]).includes(platform)) return;
+  if (!supabase || !videoId || !plannedDate || platforms.length === 0) return;
   await supabase.from("social_posts").upsert(
-    { video_id: videoId, platform, planned_date: plannedDate },
+    platforms.map((platform) => ({ video_id: videoId, platform, planned_date: plannedDate })),
     { onConflict: "video_id,platform" },
   );
   refresh();

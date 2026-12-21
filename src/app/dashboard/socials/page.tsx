@@ -328,6 +328,7 @@ export default async function SocialsPage({
             {v.topic && <span className="ml-2 text-xs text-ink-faint">{v.topic}</span>}
             <div className="mt-1">{platformChips(v)}</div>
           </div>
+          <div className="flex items-center gap-2">
           <form action={setVideoStatus} className="flex items-center gap-2">
             <input type="hidden" name="id" value={v.id} />
             <select name="status" defaultValue={v.status} aria-label="Status" className="rounded-lg border border-border bg-bg px-2 py-1.5 text-xs font-semibold text-ink">
@@ -341,6 +342,23 @@ export default async function SocialsPage({
               Move
             </button>
           </form>
+          <form action={deleteVideo}>
+            <input type="hidden" name="id" value={v.id} />
+            <ConfirmSubmitButton
+              confirmMessage={`Delete "${v.title}" and its posts? This cannot be undone.`}
+              title="Delete video"
+              className="flex h-[30px] w-[30px] items-center justify-center rounded-lg border border-border text-ink-faint hover:border-danger hover:text-danger"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+              <span className="sr-only">Delete video</span>
+            </ConfirmSubmitButton>
+          </form>
+          </div>
         </div>
         {open && videoEditor(v)}
       </li>
@@ -418,16 +436,17 @@ export default async function SocialsPage({
             ))}
           </select>
         </label>
-        <label className={labelClass}>
-          Platform
-          <select name="platform" className={inputClass}>
+        <fieldset className={labelClass}>
+          <legend className="mb-1">Platforms</legend>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-bg px-3 py-2">
             {PLATFORMS.map((pl) => (
-              <option key={pl} value={pl}>
+              <label key={pl} className="flex items-center gap-1.5 text-sm font-normal text-ink">
+                <input type="checkbox" name="platform" value={pl} defaultChecked={pl !== "instagram"} className="h-3.5 w-3.5" />
                 {PLATFORM_LABELS[pl]}
-              </option>
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
         <label className={labelClass}>
           Date
           <input name="planned_date" type="date" required defaultValue={month === today.slice(0, 7) ? today : monthStart} className={inputClass} />
