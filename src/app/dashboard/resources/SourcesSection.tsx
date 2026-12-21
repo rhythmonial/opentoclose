@@ -14,6 +14,7 @@ import {
   saveSource,
 } from "./source-actions";
 import { MarkSourcesSeen } from "./MarkSourcesSeen";
+import { SourceHeader } from "./SourceHeader";
 import { isFacebook } from "@/lib/ideaSources";
 
 type Source = Tables<"idea_sources">;
@@ -263,25 +264,53 @@ export async function SourcesSection({ openSources }: { openSources: string[] })
                   <span className="sr-only">Open {s.name}</span>
                 </a>
               </summary>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-t border-border px-4 py-3">
-                <div className="min-w-0">
-                  {s.notes && <p className="text-xs text-ink-soft">{s.notes}</p>}
-                  <p className="mt-0.5 text-xs text-ink-faint">
-                    {isFacebook(s.url) ? "Quick add only" : s.watch ? "Watching" : "Not watching"}
-                    {s.last_checked_at && ` \u00b7 checked ${when(s.last_checked_at)}`}
-                    {` \u00b7 ${list.length} entries, ${added} in Production`}
-                  </p>
-                  {s.last_error && <p className="mt-0.5 text-xs font-semibold text-red-600">{s.last_error}</p>}
-                </div>
-                {!isFacebook(s.url) && (
-                  <form action={checkSourceNow}>
-                    <input type="hidden" name="id" value={s.id} />
-                    <button type="submit" className={smallButton}>
-                      Check now
-                    </button>
-                  </form>
-                )}
-              </div>
+              <SourceHeader
+                param={`edit-${s.id.slice(0, 8)}`}
+                initialOpen={openSources.includes(`edit-${s.id.slice(0, 8)}`)}
+                info={
+                  <>
+                    {s.notes && <p className="text-xs text-ink-soft">{s.notes}</p>}
+                    <p className="mt-0.5 text-xs text-ink-faint">
+                      {isFacebook(s.url) ? "Quick add only" : s.watch ? "Watching" : "Not watching"}
+                      {s.last_checked_at && ` \u00b7 checked ${when(s.last_checked_at)}`}
+                      {` \u00b7 ${list.length} entries, ${added} in Production`}
+                    </p>
+                    {s.last_error && <p className="mt-0.5 text-xs font-semibold text-red-600">{s.last_error}</p>}
+                  </>
+                }
+                checkNow={
+                  !isFacebook(s.url) && (
+                    <form action={checkSourceNow}>
+                      <input type="hidden" name="id" value={s.id} />
+                      <button type="submit" className={smallButton}>
+                        Check now
+                      </button>
+                    </form>
+                  )
+                }
+                edit={
+                  <>
+                    <form action={saveSource} className="flex flex-col gap-3">
+                      <input type="hidden" name="id" value={s.id} />
+                      {sourceFields(s)}
+                      <div>
+                        <button type="submit" className={buttonClass}>
+                          Save
+                        </button>
+                      </div>
+                    </form>
+                    <form action={deleteSource}>
+                      <input type="hidden" name="id" value={s.id} />
+                      <ConfirmSubmitButton
+                        confirmMessage={`Remove ${s.name}? Ideas already added stay in Production.`}
+                        className="text-xs font-semibold text-red-600"
+                      >
+                        Remove source
+                      </ConfirmSubmitButton>
+                    </form>
+                  </>
+                }
+              />
 
               {list.length > 0 && (
                 <ul className="border-t border-border">
@@ -302,30 +331,6 @@ export async function SourcesSection({ openSources }: { openSources: string[] })
                   </ul>
                 </details>
               )}
-
-              <details className="border-t border-border">
-                <summary className="cursor-pointer px-4 py-2.5 text-xs font-semibold text-ink-soft">Edit</summary>
-                <div className="flex flex-col gap-3 border-t border-border-soft px-4 py-4">
-                  <form action={saveSource} className="flex flex-col gap-3">
-                    <input type="hidden" name="id" value={s.id} />
-                    {sourceFields(s)}
-                    <div>
-                      <button type="submit" className={buttonClass}>
-                        Save
-                      </button>
-                    </div>
-                  </form>
-                  <form action={deleteSource}>
-                    <input type="hidden" name="id" value={s.id} />
-                    <ConfirmSubmitButton
-                      confirmMessage={`Remove ${s.name}? Ideas already added stay in Production.`}
-                      className="text-xs font-semibold text-red-600"
-                    >
-                      Remove source
-                    </ConfirmSubmitButton>
-                  </form>
-                </div>
-              </details>
             </UrlDetails>
           );
         })}

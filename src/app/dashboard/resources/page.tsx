@@ -77,7 +77,7 @@ export default async function ResourcesEditorPage({
       {view === "production" ? (
         <ProductionSection openVideo={video} postedOpen={posted} />
       ) : view === "sources" ? (
-        <SourcesSection openSources={Object.keys(params).filter((k) => k.startsWith("source-") && params[k] === "open")} />
+        <SourcesSection openSources={Object.keys(params).filter((k) => (k.startsWith("source-") || k.startsWith("edit-")) && params[k] === "open")} />
       ) : (
         <div className="mt-6">
           <ResourcesSection tab={tab} />
