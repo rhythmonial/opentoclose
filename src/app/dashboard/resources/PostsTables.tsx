@@ -19,11 +19,14 @@ export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: 
   const [{ data: posts }, { data: items }, { data: leads }] = await Promise.all([
     supabase.from("social_posts").select("*"),
     supabase.from("social_videos").select("id, title"),
-    supabase.from("leads").select("social_post_id").not("social_post_id", "is", null),
+    supabase.from("leads").select("id, name, social_post_id").not("social_post_id", "is", null).order("created_at"),
   ]);
   const titleById = new Map((items ?? []).map((i) => [i.id, i.title]));
-  const leadCount = new Map<string, number>();
-  for (const l of leads ?? []) if (l.social_post_id) leadCount.set(l.social_post_id, (leadCount.get(l.social_post_id) ?? 0) + 1);
+  const leadsByPost = new Map<string, { id: string; name: string }[]>();
+  for (const l of leads ?? []) {
+    if (!l.social_post_id) continue;
+    leadsByPost.set(l.social_post_id, [...(leadsByPost.get(l.social_post_id) ?? []), { id: l.id, name: l.name }]);
+  }
   const sorted = (posts ?? []).sort((a, b) =>
     (b.posted_date ?? b.planned_date ?? "").localeCompare(a.posted_date ?? a.planned_date ?? ""),
   );
@@ -94,7 +97,7 @@ export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: 
                               <td className="px-2 py-2">
                                 <details className="relative">
                                   <summary className="cursor-pointer whitespace-nowrap font-semibold text-ink-soft">
-                                    {leadCount.get(p.id) ?? 0} <span className="text-accent">+</span>
+                                    {(leadsByPost.get(p.id) ?? []).length} <span className="text-accent">+</span>
                                   </summary>
                                   <form
                                     action={addLeadFromPost}
@@ -108,6 +111,17 @@ export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: 
                                     <button type="submit" className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-white">
                                       Add lead
                                     </button>
+                                    {(leadsByPost.get(p.id) ?? []).length > 0 && (
+                                      <ul className="mt-1 flex flex-col gap-1 border-t border-border-soft pt-2">
+                                        {(leadsByPost.get(p.id) ?? []).map((l) => (
+                                          <li key={l.id}>
+                                            <Link href={`/dashboard/contacts/leads#lead-${l.id}`} className="text-xs font-semibold text-accent hover:underline">
+                                              {l.name}
+                                            </Link>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
                                   </form>
                                 </details>
                               </td>

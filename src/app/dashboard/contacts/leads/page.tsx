@@ -163,7 +163,7 @@ export default async function LeadsTabPage() {
 
   function leadRow(lead: Lead) {
     return (
-      <tr key={lead.id} className="border-b border-border-soft last:border-0">
+      <tr key={lead.id} id={`lead-${lead.id}`} className="scroll-mt-4 border-b border-border-soft last:border-0 target:bg-accent-soft">
         <td className="px-5 py-3.5 font-semibold text-ink">
           {lead.converted_client_account_id ? (
             <Link

@@ -24,10 +24,10 @@ export type AuditRow = {
   presentationLink: string;
 };
 
-const PencilIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M12 20h9" />
-    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
   </svg>
 );
 
@@ -105,20 +105,20 @@ export function AuditsTable({
               </td>
               <td className="whitespace-nowrap px-5 py-3.5" onClick={stop}>
                 <div className="flex items-center gap-1.5">
-                  <a href={r.reportLink} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent hover:underline">
+                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" className="text-sm font-semibold text-accent hover:underline">
                     Report
-                  </a>
-                  <Link href={`/admin/audits/${r.id}/report`} title="Edit the report" aria-label={`Edit the report for ${r.name}`} className="text-ink-faint hover:text-accent">
-                    <PencilIcon />
                   </Link>
+                  <a href={r.reportLink} target="_blank" rel="noopener noreferrer" title="View the report in a new tab" aria-label={`View the report for ${r.name} in a new tab`} className="text-ink-faint hover:text-accent">
+                    <EyeIcon />
+                  </a>
                 </div>
                 <div className="mt-1 flex items-center gap-1.5">
-                  <a href={r.presentationLink} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent hover:underline">
+                  <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" className="text-sm font-semibold text-accent hover:underline">
                     Presentation
-                  </a>
-                  <Link href={`/admin/audits/${r.id}/presentation`} title="Edit the presentation" aria-label={`Edit the presentation for ${r.name}`} className="text-ink-faint hover:text-accent">
-                    <PencilIcon />
                   </Link>
+                  <a href={r.presentationLink} target="_blank" rel="noopener noreferrer" title="View the presentation in a new tab" aria-label={`View the presentation for ${r.name} in a new tab`} className="text-ink-faint hover:text-accent">
+                    <EyeIcon />
+                  </a>
                 </div>
               </td>
               <td className="px-5 py-3" onClick={stop}>
