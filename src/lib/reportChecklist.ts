@@ -48,7 +48,7 @@ const TARGET_BY_ID: Record<string, Target> = Object.fromEntries(
   ),
 );
 
-export type ReportTodo = { key: string; label: string; text: string; list: string[] };
+export type ReportTodo = { key: string; label: string; text: string; list: string[]; noApproval: boolean };
 export type ReportTodoSection = { title: string | null; group: string | null; target: Target | null; todos: ReportTodo[] };
 export type ReportTodoStep = { key: string; title: string; sections: ReportTodoSection[] };
 
@@ -69,6 +69,7 @@ export function reportTodos(values: ChecklistValues, checklist: ChecklistStep[] 
           label: o.label,
           text: o.text === o.label ? "" : o.text,
           list: o.kind === "list" ? o.list : [],
+          noApproval: Boolean(item.noApproval),
         });
       }
       if (todos.length === 0) continue;

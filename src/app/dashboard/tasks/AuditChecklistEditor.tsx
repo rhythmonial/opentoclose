@@ -267,10 +267,13 @@ function Controls({
         <select
           value=""
           aria-label={`Move ${name} to`}
+          title={`Move this ${kind} to another ${kind === "item" ? "section" : "pillar"}`}
           onChange={(e) => e.target.value && moveTo.onPick(e.target.value)}
-          className="h-7 max-w-[9rem] rounded-lg border border-border bg-surface px-1.5 text-xs text-ink-soft"
+          className="h-7 w-[3.75rem] shrink-0 cursor-pointer appearance-none truncate rounded-lg border border-border bg-surface px-1.5 text-center text-xs font-medium text-ink-soft outline-none hover:text-ink focus:border-accent"
         >
-          <option value="">Move to&hellip;</option>
+          <option value="" disabled>
+            Move &#9662;
+          </option>
           {moveTo.options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -370,6 +373,39 @@ function AddForm({
   );
 }
 
+// Beside an item's pencil, like the lessons' staff box: checked when it's a
+// task we can do without the client's approval.
+function NoApprovalToggle({ item, run }: { item: ChecklistItem; run: (e: AuditEdit) => Promise<boolean> }) {
+  const [checked, setChecked] = useState(Boolean(item.noApproval));
+  return (
+    <label
+      title={checked ? "We can do this without the client's approval" : "Mark as a task we can do without the client's approval"}
+      className="ml-1.5 inline-flex cursor-pointer items-center align-middle"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <input
+        type="checkbox"
+        aria-label="No client approval needed"
+        checked={checked}
+        onChange={async (e) => {
+          const next = e.target.checked;
+          setChecked(next);
+          if (!(await run({ kind: "noApproval", itemKey: item.key, value: next }))) setChecked(!next);
+        }}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] font-bold leading-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40 ${
+          checked ? "border-accent bg-accent text-white" : "border-ink-faint bg-surface"
+        }`}
+      >
+        {checked ? "\u2713" : ""}
+      </span>
+    </label>
+  );
+}
+
 // An item (like a lesson): its name in the row, and when opened, the
 // client's version and descriptions.
 function ItemRow({
@@ -397,6 +433,7 @@ function ItemRow({
         <summary className="flex cursor-pointer flex-wrap items-center gap-2 pr-56 text-sm font-bold text-ink">
           <span>
             <AuditRename key={item.label} value={item.label} original={orig?.label} onSave={(v) => run({ kind: "renameItem", itemKey: item.key, value: v })} />
+            <NoApprovalToggle item={item} run={run} />
           </span>
           <span className="rounded-full bg-border-soft px-2 py-0.5 text-[10px] font-semibold text-ink-soft">{TYPE_LABELS[item.type] ?? item.type}</span>
           {FACTS.has(item.type) && <span className="text-[11px] font-normal text-ink-faint">Fact (not a to-do)</span>}

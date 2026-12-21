@@ -5,7 +5,9 @@
 
 // `reportLabel` is the client's heading when it's been edited in the steps
 // builder (Audit Setups); otherwise reportLabel() works it out.
-export type ChecklistItem = ChecklistItemBase & { reportLabel?: string };
+// `noApproval`: a task we can do without the client's approval (it doesn't
+// interfere with their setup).
+export type ChecklistItem = ChecklistItemBase & { reportLabel?: string; noApproval?: boolean };
 type ChecklistItemBase =
   | { key: string; type: "text" | "textarea"; label: string; placeholder?: string; report?: string }
   | { key: string; type: "select"; label: string; options: string[] }

@@ -25,7 +25,7 @@ export function ReportTodoItem({
 }: {
   accountId: string;
   isStaff: boolean;
-  todo: { key: string; label: string; text: string; list: string[] };
+  todo: { key: string; label: string; text: string; list: string[]; noApproval: boolean };
   autoDone: string | null;
   initialChecked: boolean;
   initialSkipped: boolean;
@@ -82,7 +82,17 @@ export function ReportTodoItem({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <div className={`text-sm font-semibold text-ink ${skipped ? "line-through" : ""}`}>{todo.label}</div>
+          <div className={`text-sm font-semibold text-ink ${skipped ? "line-through" : ""}`}>
+            {todo.label}
+            {isStaff && todo.noApproval && (
+              <span
+                title="We can do this without the client's approval"
+                className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[10px] font-semibold text-accent"
+              >
+                No approval needed
+              </span>
+            )}
+          </div>
           {isStaff && (
             <span className="flex shrink-0 items-center gap-1.5">
               <button
