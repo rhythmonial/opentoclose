@@ -43,6 +43,14 @@ export function MarketingFooter() {
       </div>
       <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/60">
         &copy; {new Date().getFullYear()} Rhythmonial LLC. All rights reserved.
+        <span className="mx-2">&middot;</span>
+        <Link href="/privacy" className="hover:text-white">
+          Privacy
+        </Link>
+        <span className="mx-2">&middot;</span>
+        <Link href="/terms" className="hover:text-white">
+          Terms
+        </Link>
       </div>
     </footer>
   );
