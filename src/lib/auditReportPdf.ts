@@ -431,7 +431,7 @@ export function reportEntries(v: ChecklistValues): Record<string, { label: strin
   return out;
 }
 
-function itemOutput(item: ChecklistItem, v: ChecklistValues): (Output & { key: string; todo: boolean }) | null {
+export function itemOutput(item: ChecklistItem, v: ChecklistValues): (Output & { key: string; todo: boolean }) | null {
   const label = reportLabel(item);
   if (label === null) return null;
   const out = itemOutputAs(item, v);

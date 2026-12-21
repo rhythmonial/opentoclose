@@ -3,7 +3,7 @@
 import { configuratorAccount } from "@/lib/configuratorAccount";
 
 // Lessons with a checklist.
-const STEPS = new Set(["document_setup"]);
+const STEPS = new Set(["document_setup", "report_checklist"]);
 
 // Checks (or unchecks) one item on a setup lesson's checklist.
 export async function setSetupCheck(
