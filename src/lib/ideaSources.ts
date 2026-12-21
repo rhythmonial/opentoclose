@@ -110,7 +110,7 @@ const ideaNotes = (source: Source, e: SourceEntry) =>
   [e.summary, `From ${source.name}${e.date ? ` (${e.date})` : ""}: ${e.link ?? source.url}`].filter(Boolean).join("\n\n");
 
 // Adds one entry to Production as an idea and records it.
-export async function addEntryAsIdea(db: Db, source: Source, e: SourceEntry) {
+export async function addEntryAsIdea(db: Db, source: Source, e: SourceEntry, isNew = false) {
   const { data: video, error } = await db
     .from("social_videos")
     .insert({ title: e.title, status: "idea", notes: ideaNotes(source, e) })
@@ -125,12 +125,15 @@ export async function addEntryAsIdea(db: Db, source: Source, e: SourceEntry) {
     summary: e.summary,
     entry_date: e.date,
     video_id: video.id,
+    is_new: isNew,
   });
   return video.id;
 }
 
 // Reads a source and records what's on it. The first check only records
-// what's already there; later checks add each new entry as an idea.
+// what's already there; later checks add each new entry as an idea (or, for
+// a source that isn't watched, just list it) and mark it new for the menu
+// bubble. Deleted entries stay recorded, so they're never added again.
 export async function checkSource(db: Db, source: Source) {
   let entries: SourceEntry[];
   try {
@@ -160,12 +163,13 @@ export async function checkSource(db: Db, source: Source) {
           link: e.link,
           summary: e.summary,
           entry_date: e.date,
+          is_new: !firstCheck,
         })),
       );
     }
   } else {
     for (const e of fresh.slice(0, MAX_NEW)) {
-      if (await addEntryAsIdea(db, source, e)) added++;
+      if (await addEntryAsIdea(db, source, e, true)) added++;
     }
   }
   await db

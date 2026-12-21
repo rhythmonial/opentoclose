@@ -109,3 +109,35 @@ export async function addEntryIdea(formData: FormData) {
   });
   refresh();
 }
+
+// Trash on an entry: it moves to Deleted, and since it stays recorded,
+// later checks never add it again.
+export async function dismissEntry(formData: FormData) {
+  const supabase = await dev();
+  if (!supabase) return;
+  await supabase
+    .from("idea_source_entries")
+    .update({ dismissed_at: new Date().toISOString(), is_new: false })
+    .eq("source_id", text(formData, "source_id"))
+    .eq("entry_key", text(formData, "entry_key"));
+  refresh();
+}
+
+export async function restoreEntry(formData: FormData) {
+  const supabase = await dev();
+  if (!supabase) return;
+  await supabase
+    .from("idea_source_entries")
+    .update({ dismissed_at: null })
+    .eq("source_id", text(formData, "source_id"))
+    .eq("entry_key", text(formData, "entry_key"));
+  refresh();
+}
+
+// Opening the Sources tab clears the "new" bubbles. Nothing is revalidated,
+// so the New tags stay on the page until the next visit.
+export async function markSourcesSeen() {
+  const supabase = await dev();
+  if (!supabase) return;
+  await supabase.from("idea_source_entries").update({ is_new: false }).eq("is_new", true);
+}

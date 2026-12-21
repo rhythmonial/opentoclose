@@ -38,10 +38,28 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
   const [askingCount, setAskingCount] = useState(0);
   // Clients waiting on a set up they requested.
   const [requestingCount, setRequestingCount] = useState(0);
+  // Ideas found on a watched source since Resources > Sources was opened.
+  const [newIdeaCount, setNewIdeaCount] = useState(0);
+
+  useEffect(() => {
+    const clear = () => setNewIdeaCount(0);
+    window.addEventListener("ideas-seen", clear);
+    return () => window.removeEventListener("ideas-seen", clear);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
+    if (isDev) {
+      supabase
+        .from("idea_source_entries")
+        .select("entry_key", { count: "exact", head: true })
+        .eq("is_new", true)
+        .is("dismissed_at", null)
+        .then(({ count }) => {
+          if (!cancelled) setNewIdeaCount(count ?? 0);
+        });
+    }
     supabase
       .from("leads")
       .select("id", { count: "exact", head: true })
@@ -80,7 +98,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [pathname]);
+  }, [pathname, isDev]);
   const clientsBubble = newLeadCount + askingCount + requestingCount;
   const clientsBubbleTitle = [
     newLeadCount > 0 && `${newLeadCount} new lead${newLeadCount === 1 ? "" : "s"}`,
@@ -129,7 +147,15 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
           badgeTitle={clientsBubbleTitle}
         />
 
-        {isDev && <NavMenu label="Content" pathname={pathname} items={CONTENT_LINKS.map((l) => ({ ...l, badge: 0 }))} />}
+        {isDev && (
+          <NavMenu
+            label="Content"
+            pathname={pathname}
+            items={CONTENT_LINKS.map((l) => ({ ...l, badge: l.href === "/dashboard/resources" ? newIdeaCount : 0 }))}
+            badge={newIdeaCount}
+            badgeTitle={`${newIdeaCount} new idea${newIdeaCount === 1 ? "" : "s"} in Resources > Sources`}
+          />
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-3">

@@ -36,15 +36,32 @@ export default async function ResourcesEditorPage({
   if (!user) redirect("/login");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (profile?.role !== "dev") redirect("/dashboard");
+  // Ideas found since the Sources tab was last opened.
+  const { count: newIdeas } =
+    view === "sources"
+      ? { count: 0 }
+      : await supabase
+          .from("idea_source_entries")
+          .select("entry_key", { count: "exact", head: true })
+          .eq("is_new", true)
+          .is("dismissed_at", null);
 
-  const tabLink = (key: "production" | "published" | "sources", label: string) => (
+  const tabLink = (key: "production" | "published" | "sources", label: string, badge = 0) => (
     <Link
       href={`/dashboard/resources?view=${key}`}
-      className={`border-b-2 px-1 pb-2 text-sm font-semibold ${
+      className={`flex items-center gap-1.5 border-b-2 px-1 pb-2 text-sm font-semibold ${
         view === key ? "border-accent text-accent" : "border-transparent text-ink-soft hover:text-ink"
       }`}
     >
       {label}
+      {badge > 0 && (
+        <span
+          title={`${badge} new idea${badge === 1 ? "" : "s"}`}
+          className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 font-caption text-[10px] font-bold text-white"
+        >
+          {badge}
+        </span>
+      )}
     </Link>
   );
 
@@ -54,7 +71,7 @@ export default async function ResourcesEditorPage({
       <nav className="mt-5 flex gap-6 border-b border-border">
         {tabLink("production", "Production")}
         {tabLink("published", "Published")}
-        {tabLink("sources", "Sources")}
+        {tabLink("sources", "Sources", newIdeas ?? 0)}
       </nav>
       {view === "production" ? (
         <ProductionSection openVideo={video} postedOpen={posted} />

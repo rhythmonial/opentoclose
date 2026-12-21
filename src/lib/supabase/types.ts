@@ -24,6 +24,8 @@ export type Database = {
           entry_date: string | null
           video_id: string | null
           seen_at: string
+          is_new: boolean
+          dismissed_at: string | null
         }
         Insert: {
           source_id: string
@@ -34,6 +36,8 @@ export type Database = {
           entry_date?: string | null
           video_id?: string | null
           seen_at?: string
+          is_new?: boolean
+          dismissed_at?: string | null
         }
         Update: {
           source_id?: string
@@ -44,6 +48,8 @@ export type Database = {
           entry_date?: string | null
           video_id?: string | null
           seen_at?: string
+          is_new?: boolean
+          dismissed_at?: string | null
         }
         Relationships: []
       }
