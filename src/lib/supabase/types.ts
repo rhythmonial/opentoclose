@@ -1194,6 +1194,24 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_checklist: {
+        Row: {
+          id: string
+          steps: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          steps: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          steps?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_checklist_overrides: {
         Row: {
           id: string

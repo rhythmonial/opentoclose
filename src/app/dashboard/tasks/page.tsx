@@ -1,8 +1,7 @@
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { UrlDetails } from "@/components/UrlDetails";
-import { AUDIT_CHECKLIST } from "@/lib/auditChecklist";
-import { loadAuditOverrides } from "@/lib/auditChecklistServer";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { AuditChecklistEditor } from "./AuditChecklistEditor";
 import { createClient } from "@/lib/supabase/server";
 import { StaffToggle } from "@/components/StaffToggle";
@@ -45,8 +44,8 @@ export default async function TasksPage({
   const { error } = params;
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
   const isOpen = (key: string) => params[key] === "open";
-  const openAudit = Object.keys(params).filter((k) => /^(audit|ai)-/.test(k) && params[k] === "open");
-  const auditOverrides = await loadAuditOverrides();
+  const openAudit = Object.keys(params).filter((k) => /^(audit|as|ai)-/.test(k) && params[k] === "open");
+  const auditChecklist = await loadAuditChecklist();
   const supabase = await createClient();
   const {
     data: { user },
@@ -169,14 +168,14 @@ export default async function TasksPage({
             <UrlDetails param="setups-audit" open={isOpen("setups-audit")} className="mt-6">
               <summary className="cursor-pointer font-display text-lg font-bold text-ink">
                 Audit Setups{" "}
-                <span className="text-sm font-normal text-ink-faint">({AUDIT_CHECKLIST.length} pillars)</span>
+                <span className="text-sm font-normal text-ink-faint">({auditChecklist.length} pillars)</span>
               </summary>
               <p className="mt-1 text-sm text-ink-soft">
-                Everything on the audit form. Rename a pillar, section or item with its pencil, and open an item to edit the
-                client&rsquo;s version and its description. Changes save when you leave a box and show on the audit form, reports, presentations
-                and Report Checklist. Clear a box to go back to the original.
+                Everything on the audit form, laid out like the lessons. Add, move, rename and delete pillars, sections and
+                items, and open an item to edit the client&rsquo;s version and its description. Changes save as you go and show on
+                the audit form, reports, presentations and Report Checklist. Clear a box to go back to the original.
               </p>
-              <AuditChecklistEditor overrides={auditOverrides} open={openAudit} />
+              <AuditChecklistEditor checklist={auditChecklist} open={openAudit} />
             </UrlDetails>
           )}
           <UrlDetails param={`setups-${path}`} open={isOpen(`setups-${path}`)} className="mt-6">

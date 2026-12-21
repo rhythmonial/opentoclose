@@ -17,7 +17,7 @@ export function slideOptions(entries: Record<string, ReportEntry>, checklist: Ch
       const items = sec.items.filter((item) => entries[item.key]).map((item) => ({ key: item.key, ...entries[item.key] }));
       if (items.length === 0) return;
       const title = sec.title ?? step.title;
-      groups.push({ id: `${step.key}:${i}`, title, step: step.title, items });
+      groups.push({ id: sec.id ?? `${step.key}:${i}`, title, step: step.title, items });
     });
   }
   return groups;

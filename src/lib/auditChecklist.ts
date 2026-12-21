@@ -36,7 +36,9 @@ type ChecklistItemBase =
 
 // `group` puts sections under one heading as subsections (Organization
 // Settings > Contact Roles, Documents, File Roles).
-export type ChecklistSection = { title?: string; group?: string; items: ChecklistItem[] };
+// `id` stays with a section when it's moved (the built-in ones are
+// "<step key>:<position>" from when the checklist moved to the database).
+export type ChecklistSection = { id?: string; title?: string; group?: string; items: ChecklistItem[] };
 export type ChecklistStep = { key: string; title: string; sections: ChecklistSection[] };
 
 const MERGE_FORMATS = [
@@ -1514,5 +1516,13 @@ export function applyAuditOverrides(base: ChecklistStep[], o: AuditOverrides): C
         return next as ChecklistItem;
       }),
     })),
+  }));
+}
+
+// Gives every section its id (see ChecklistSection).
+export function withSectionIds(steps: ChecklistStep[]): ChecklistStep[] {
+  return steps.map((step) => ({
+    ...step,
+    sections: step.sections.map((sec, i) => (sec.id ? sec : { ...sec, id: `${step.key}:${i}` })),
   }));
 }

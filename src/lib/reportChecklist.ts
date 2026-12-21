@@ -38,19 +38,28 @@ const TARGETS: Record<string, Target> = {
   "views:Contacts View": { section: "Contacts Views" },
 };
 
+// The built-in sections' targets, by section id.
+const TARGET_BY_ID: Record<string, Target> = Object.fromEntries(
+  AUDIT_CHECKLIST.flatMap((step) =>
+    step.sections.flatMap((sec, i) => {
+      const t = TARGETS[`${step.key}:${sec.title ?? ""}`] ?? TARGETS[step.key];
+      return t ? [[`${step.key}:${i}`, t] as const] : [];
+    }),
+  ),
+);
+
 export type ReportTodo = { key: string; label: string; text: string; list: string[] };
 export type ReportTodoSection = { title: string | null; group: string | null; target: Target | null; todos: ReportTodo[] };
 export type ReportTodoStep = { key: string; title: string; sections: ReportTodoSection[] };
 
-// `checklist` is the audit checklist with Audit Setups' edits; sections are
-// tied to the setup by their original titles, so renaming one doesn't
-// untie it.
+// `checklist` is the audit checklist as edited in Audit Setups; sections are
+// tied to the setup by their ids, so renaming or moving one doesn't untie
+// it (a new section goes by its pillar).
 export function reportTodos(values: ChecklistValues, checklist: ChecklistStep[] = AUDIT_CHECKLIST): ReportTodoStep[] {
   const steps: ReportTodoStep[] = [];
-  for (const [si, step] of checklist.entries()) {
+  for (const step of checklist) {
     const sections: ReportTodoSection[] = [];
     for (const [i, sec] of step.sections.entries()) {
-      const original = AUDIT_CHECKLIST[si]?.sections[i]?.title ?? sec.title;
       const todos: ReportTodo[] = [];
       for (const item of sec.items) {
         const o = itemOutput(item, values);
@@ -63,7 +72,7 @@ export function reportTodos(values: ChecklistValues, checklist: ChecklistStep[] 
         });
       }
       if (todos.length === 0) continue;
-      const target = TARGETS[`${step.key}:${original ?? ""}`] ?? TARGETS[step.key] ?? null;
+      const target = TARGET_BY_ID[sec.id ?? `${step.key}:${i}`] ?? TARGETS[step.key] ?? null;
       sections.push({ title: sec.title ?? null, group: sec.group ?? null, target, todos });
     }
     if (sections.length) steps.push({ key: step.key, title: step.title, sections });
