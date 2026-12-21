@@ -2,6 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { convertAuditToClient, hoursFromSession } from "@/lib/auditClient";
 
 // A payment through one of the site's invoice links. An audit's upsell link
 // marks that audit Upsold. A standard hourly or bundle link marks the
@@ -34,7 +35,7 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
 
   let auditName: string | null = null;
   if (auditId) {
-    const { data: audit } = await db.from("audit_requests").select("name, team_name, status").eq("id", auditId).maybeSingle();
+    const { data: audit } = await db.from("audit_requests").select("name, team_name, status, upsell_hours").eq("id", auditId).maybeSingle();
     if (audit) {
       auditName = `${audit.name} (${audit.team_name})`;
       if (audit.status !== "upsold") {
@@ -42,6 +43,8 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
         const { error } = await db.from("audit_requests").update({ status: "upsold", updated_at: now }).eq("id", auditId);
         if (error) return error.message;
       }
+      const hours = await hoursFromSession(session, audit.upsell_hours ? Number(audit.upsell_hours) : null);
+      await convertAuditToClient(db, auditId, hours, email);
     }
   }
 
@@ -53,7 +56,7 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
     body: [
       `${payer}${email && payer !== email ? ` (${email})` : ""} paid ${paid}.`,
       `For: ${link.description}`,
-      auditName ? `Their audit, ${auditName}, is now marked Upsold.` : "",
+      auditName ? `Their audit, ${auditName}, is now marked Upsold and added to Existing OTC Setups.` : "",
     ]
       .filter(Boolean)
       .join("\n"),
@@ -69,13 +72,15 @@ export async function handleAuditUpsellPayment(session: Stripe.Checkout.Session)
   const auditId = session.metadata?.audit_id;
   if (!auditId) return null;
   const db = createAdminClient();
-  const { data: audit } = await db.from("audit_requests").select("name, team_name, status").eq("id", auditId).maybeSingle();
+  const { data: audit } = await db.from("audit_requests").select("name, team_name, status, upsell_hours").eq("id", auditId).maybeSingle();
   if (!audit) return null;
   if (audit.status !== "upsold") {
     const { error } = await db.from("audit_requests").update({ status: "upsold", updated_at: new Date().toISOString() }).eq("id", auditId);
     if (error) return error.message;
   }
   const email = (session.customer_details?.email ?? "").toLowerCase();
+  const hours = await hoursFromSession(session, audit.upsell_hours ? Number(audit.upsell_hours) : null);
+  await convertAuditToClient(db, auditId, hours, email);
   const payer = session.customer_details?.name || email || audit.name;
   const paid = ((session.amount_total ?? 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   const plan = session.metadata?.plan === "hourly" ? "pay as you go hours" : "the 10-hour bundle";
@@ -84,7 +89,7 @@ export async function handleAuditUpsellPayment(session: Stripe.Checkout.Session)
     to: SUPPORT_INBOX,
     subject: `Setup paid: ${paid} from ${payer}`,
     heading: "Setup paid from an audit",
-    body: `${payer}${email && payer !== email ? ` (${email})` : ""} paid ${paid} for ${plan} (audit fee credited).\nTheir audit, ${audit.name} (${audit.team_name}), is now marked Upsold.`,
+    body: `${payer}${email && payer !== email ? ` (${email})` : ""} paid ${paid} for ${plan} (audit fee credited).\nTheir audit, ${audit.name} (${audit.team_name}), is now marked Upsold and added to Existing OTC Setups.`,
     ctaLabel: "Open the audit",
     ctaUrl: `${site}/admin/audits/${auditId}`,
   });

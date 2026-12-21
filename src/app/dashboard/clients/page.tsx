@@ -301,13 +301,23 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const auditRevenue =
     (allAudits ?? []).filter((a) => a.paid_at).reduce((sum, a) => sum + a.fee, 0) +
     (allAudits ?? []).reduce((sum, a) => sum + Number(a.upsell_amount ?? 0), 0);
+  // Revenue tile's popup: what each audit brought in (fee if paid, plus upsell).
+  const revenueByAudit = (allAudits ?? [])
+    .map((a) => ({
+      id: a.id,
+      name: a.team_name ? `${a.name} (${a.team_name})` : a.name,
+      amount: (a.paid_at ? a.fee : 0) + Number(a.upsell_amount ?? 0),
+    }))
+    .filter((r) => r.amount > 0)
+    .sort((x, y) => y.amount - x.amount);
+  const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const auditTiles = [
     ["Received", String(auditCount("received"))],
     ["Paid", String((allAudits ?? []).filter((a) => a.paid_at).length)],
     ["In progress", String(auditCount("in_progress"))],
     ["Delivered", String(auditCount("delivered"))],
     ["Upsold", String(auditCount("upsold"))],
-    ["Revenue", auditRevenue.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })],
+    ["Revenue", usd(auditRevenue)],
   ];
 
   type ClientRow = (typeof clientRows)[number];
@@ -484,12 +494,39 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             rows={audits.map(auditRow)}
           />
           <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {auditTiles.map(([label, value]) => (
-              <div key={label} className="rounded-lg border border-border bg-surface px-3 py-2">
-                <div className="font-caption text-[10px] font-semibold uppercase tracking-wide text-ink-faint">{label}</div>
-                <div className="font-display text-lg font-bold leading-tight text-ink">{value}</div>
-              </div>
-            ))}
+            {auditTiles.map(([label, value]) =>
+              label === "Revenue" ? (
+                <details key={label} className="relative">
+                  <summary className="cursor-pointer list-none rounded-lg border border-border bg-surface px-3 py-2 hover:border-accent [&::-webkit-details-marker]:hidden">
+                    <div className="font-caption text-[10px] font-semibold uppercase tracking-wide text-ink-faint">{label}</div>
+                    <div className="font-display text-lg font-bold leading-tight text-ink">{value}</div>
+                  </summary>
+                  <div className="absolute right-0 z-20 mt-1 w-72 rounded-lg border border-border bg-surface p-3 shadow-lg">
+                    <div className="mb-2 text-xs font-semibold text-ink">Revenue by client</div>
+                    {revenueByAudit.length === 0 ? (
+                      <p className="text-xs text-ink-faint">Nothing paid yet.</p>
+                    ) : (
+                      <ul className="flex flex-col gap-1.5 text-sm">
+                        {revenueByAudit.map((r) => (
+                          <li key={r.id} className="flex justify-between gap-3">
+                            <Link href={`/admin/audits/${r.id}`} className="min-w-0 truncate text-ink hover:text-accent">
+                              {r.name}
+                            </Link>
+                            <span className="shrink-0 font-semibold text-ink">{usd(r.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="mt-2 border-t border-border-soft pt-2 text-[11px] text-ink-faint">Audit fee (if paid) plus any upsell.</p>
+                  </div>
+                </details>
+              ) : (
+                <div key={label} className="rounded-lg border border-border bg-surface px-3 py-2">
+                  <div className="font-caption text-[10px] font-semibold uppercase tracking-wide text-ink-faint">{label}</div>
+                  <div className="font-display text-lg font-bold leading-tight text-ink">{value}</div>
+                </div>
+              ),
+            )}
           </div>
           <details className="mt-3 rounded-xl border border-border bg-surface">
             <summary className="cursor-pointer px-5 py-3.5 font-caption text-xs font-bold uppercase tracking-wide text-ink-faint">
