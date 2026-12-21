@@ -1,14 +1,10 @@
-import ReactMarkdown from "react-markdown";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanReport } from "@/lib/auditReport";
 import { reportTodos, targetDone, targetName } from "@/lib/reportChecklist";
-import { SetupCheckbox } from "@/components/SetupChecks";
+import { ReportTodoItem } from "./ReportTodoItem";
 import { loadSetupLesson, SetupShell } from "../_setup/shell";
 
 const STEP_KEY = "report_checklist";
-
-const prose = `text-sm leading-relaxed text-ink-soft [&_p]:mt-1.5 first:[&_p]:mt-0 [&_strong]:font-bold [&_strong]:text-ink
-  [&_em]:italic [&_a]:font-semibold [&_a]:text-accent [&_a]:underline [&_ul]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5`;
 
 // Report Checklist: the to-dos from their audit report, ticked off by hand
 // or by themselves once the matching part of their setup is complete.
@@ -30,7 +26,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      db.from("client_setup_checks").select("checked").eq("client_account_id", accountId).eq("step_key", STEP_KEY).maybeSingle(),
+      db.from("client_setup_checks").select("checked, skipped, notes").eq("client_account_id", accountId).eq("step_key", STEP_KEY).maybeSingle(),
       db.from("setup_steps").select("id, phase, section, is_published").eq("path", "existing"),
       db.from("profiles").select("id").eq("client_account_id", accountId).eq("role", "client_owner").limit(1).maybeSingle(),
     ]);
@@ -39,6 +35,8 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
       : { data: [] };
     const approved = new Set((statuses ?? []).filter((s) => s.status === "approved").map((s) => s.step_id));
     const ticked = new Set(checks?.checked ?? []);
+    const skipped = new Set(checks?.skipped ?? []);
+    const notes = (checks?.notes ?? {}) as Record<string, string>;
     const steps = audit ? reportTodos(cleanReport(audit.report).checklist) : [];
 
     let total = 0;
@@ -47,6 +45,8 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
       for (const sec of step.sections) {
         const auto = targetDone(sec.target, lessons ?? [], approved);
         for (const t of sec.todos) {
+          // Struck off the plan: not counted.
+          if (skipped.has(t.key)) continue;
           total++;
           if (auto || ticked.has(t.key)) done++;
         }
@@ -75,7 +75,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
             <div className="h-full rounded-full bg-success" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
           </div>
           <p className="mt-2 text-xs text-ink-faint">
-            Each to-do ticks itself when the lessons for it are complete. You can also tick one off by hand.
+            Each to-do ticks itself when the lessons for it are complete. You can also tick one off by hand. Struck-through items aren&rsquo;t part of the plan and don&rsquo;t count.
           </p>
         </div>
 
@@ -93,42 +93,16 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
                     )}
                     <ul className="flex flex-col gap-3">
                       {sec.todos.map((t) => (
-                        <li key={t.key} className="flex gap-2.5">
-                          <span className="pt-0.5">
-                            {auto ? (
-                              <span
-                                title={`Done: ${targetName(sec.target)} is complete`}
-                                className="flex h-4 w-4 items-center justify-center rounded border border-success bg-success text-[10px] font-bold text-white"
-                              >
-                                &#10003;
-                              </span>
-                            ) : (
-                              <SetupCheckbox
-                                accountId={isStaff ? accountId : null}
-                                stepKey={STEP_KEY}
-                                checkKey={t.key}
-                                initialChecked={ticked.has(t.key)}
-                                label={t.label}
-                              />
-                            )}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-semibold text-ink">{t.label}</div>
-                            {t.text && (
-                              <div className={`mt-0.5 ${prose}`}>
-                                <ReactMarkdown>{t.text}</ReactMarkdown>
-                              </div>
-                            )}
-                            {t.list.length > 0 && (
-                              <ul className="mt-1 list-disc pl-5 text-sm text-ink-soft">
-                                {t.list.map((x) => (
-                                  <li key={x}>{x}</li>
-                                ))}
-                              </ul>
-                            )}
-                            {auto && <div className="mt-0.5 text-[11px] font-semibold text-success">Done in {targetName(sec.target)}</div>}
-                          </div>
-                        </li>
+                        <ReportTodoItem
+                          key={t.key}
+                          accountId={accountId}
+                          isStaff={isStaff}
+                          todo={t}
+                          autoDone={auto ? targetName(sec.target) : null}
+                          initialChecked={ticked.has(t.key)}
+                          initialSkipped={skipped.has(t.key)}
+                          initialNote={notes[t.key] ?? ""}
+                        />
                       ))}
                     </ul>
                   </div>

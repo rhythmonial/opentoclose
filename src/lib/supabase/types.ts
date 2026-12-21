@@ -1199,18 +1199,24 @@ export type Database = {
           client_account_id: string
           step_key: string
           checked: string[]
+          notes: Json
+          skipped: string[]
           updated_at: string
         }
         Insert: {
           client_account_id: string
           step_key: string
           checked?: string[]
+          notes?: Json
+          skipped?: string[]
           updated_at?: string
         }
         Update: {
           client_account_id?: string
           step_key?: string
           checked?: string[]
+          notes?: Json
+          skipped?: string[]
           updated_at?: string
         }
         Relationships: []
