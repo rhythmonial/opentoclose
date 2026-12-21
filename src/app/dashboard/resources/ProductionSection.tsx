@@ -75,12 +75,29 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
     .sort((a, b) => b.views - a.views)
     .slice(0, 3);
 
-  // --- Videos ---
+  // --- Items, by stage ---
   const groups: { label: string; statuses: VideoStatus[]; empty: string }[] = [
-    { label: "Ideas", statuses: ["idea"], empty: "No ideas yet. Add one above." },
-    { label: "In production", statuses: ["scripted", "filmed", "edited"], empty: "Nothing in production." },
-    { label: "Ready to post", statuses: ["ready"], empty: "Nothing ready." },
+    { label: "Idea", statuses: ["idea"], empty: "No ideas yet. Add one above." },
+    { label: "Planning", statuses: ["planning"], empty: "Nothing in planning." },
+    { label: "Prepping", statuses: ["prepping"], empty: "Nothing in prep." },
+    { label: "Finalizing", statuses: ["finalizing"], empty: "Nothing being finalized." },
   ];
+
+  // One stage's fields in the expanded view; the item's current stage stands out.
+  const stage = (v: Video, key: VideoStatus, blurb: string, fields: React.ReactNode) => {
+    const n = VIDEO_STATUSES.indexOf(key) + 1;
+    const here = v.status === key;
+    return (
+      <fieldset className={`rounded-xl border bg-surface p-4 ${here ? "border-accent" : "border-border"}`}>
+        <legend className="px-1 text-[13px] font-bold text-ink">
+          {n}. {STATUS_LABELS[key]}
+          {here && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>}
+        </legend>
+        <p className="mb-3 text-xs text-ink-faint">{blurb}</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{fields}</div>
+      </fieldset>
+    );
+  };
 
   function platformChips(v: Video) {
     const mine = postsByVideo.get(v.id) ?? [];
@@ -106,23 +123,9 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
     const published = v.resource_item_id ? resourceById.get(v.resource_item_id) : undefined;
     return (
       <div className="border-t border-border-soft bg-bg px-5 py-4">
-        <form action={saveVideo} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <form action={saveVideo} className="flex flex-col gap-3">
           <input type="hidden" name="id" value={v.id} />
-          <label className={labelClass}>
-            Title
-            <input name="title" required defaultValue={v.title} className={inputClass} />
-          </label>
-          <label className={labelClass}>
-            Type
-            <select name="kind" defaultValue={v.kind} className={inputClass}>
-              {Object.entries(KIND_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
+          <label className={`${labelClass} max-w-xs`}>
             Status
             <select name="status" defaultValue={v.status} className={inputClass}>
               {VIDEO_STATUSES.map((s) => (
@@ -132,45 +135,86 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
               ))}
             </select>
           </label>
-          <label className={labelClass}>
-            Topic or series
-            <input name="topic" defaultValue={v.topic ?? ""} className={inputClass} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Hook (the first line)
-            <input name="hook" defaultValue={v.hook ?? ""} className={inputClass} />
-          </label>
-          <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
-            <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
-            <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />
-          </div>
-          <div className={`${labelClass} sm:col-span-2`}>
-            {v.kind === "link" ? "Link" : v.kind === "document" ? "File or link" : "Video file or link"}
-            <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} accept={v.kind === "video" ? "video/*" : undefined} />
-          </div>
-          <label className={labelClass}>
-            Resource Center
-            <select name="resource_category" defaultValue={published?.category ?? ""} className={inputClass}>
-              <option value="">Not published</option>
-              {RESOURCE_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="self-end pb-2 text-xs font-normal text-ink-faint">
-            Picking Training, Replay or FAQ shows it to clients in their Resource Center (under Published) right away.
-          </p>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Resource Center description (clients see this; for an FAQ, the answer)
-            <textarea name="resource_body" rows={2} defaultValue={published?.body ?? ""} className={inputClass} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Notes
-            <textarea name="notes" rows={2} defaultValue={v.notes ?? ""} className={inputClass} />
-          </label>
-          <div className="flex items-center gap-2 sm:col-span-2">
+
+          {stage(v, "idea", "What it is and when it goes out.", (
+            <>
+              <label className={labelClass}>
+                Title
+                <input name="title" required defaultValue={v.title} className={inputClass} />
+              </label>
+              <label className={labelClass}>
+                Type
+                <select name="kind" defaultValue={v.kind} className={inputClass}>
+                  {Object.entries(KIND_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelClass}>
+                Topic or series
+                <input name="topic" defaultValue={v.topic ?? ""} className={inputClass} />
+              </label>
+              <label className={labelClass}>
+                Posting date
+                <input name="posting_date" type="date" defaultValue={v.posting_date ?? ""} className={inputClass} />
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Notes
+                <textarea name="notes" rows={2} defaultValue={v.notes ?? ""} className={inputClass} />
+              </label>
+            </>
+          ))}
+
+          {stage(v, "planning", "The hook and the script.", (
+            <>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Hook (the first line)
+                <input name="hook" defaultValue={v.hook ?? ""} className={inputClass} />
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Script
+                <textarea name="script" rows={8} defaultValue={v.script ?? ""} className={inputClass} />
+              </label>
+            </>
+          ))}
+
+          {stage(v, "prepping", "The file or link, and what goes with the post.", (
+            <>
+              <div className={`${labelClass} sm:col-span-2`}>
+                {v.kind === "link" ? "Link" : v.kind === "document" ? "File or link" : "Video file or link"}
+                <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} accept={v.kind === "video" ? "video/*" : undefined} />
+              </div>
+              <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
+              <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />
+            </>
+          ))}
+
+          {stage(v, "finalizing", "Whether clients see it in their Resource Center.", (
+            <>
+              <label className={labelClass}>
+                Resource Center
+                <select name="resource_category" defaultValue={published?.category ?? ""} className={inputClass}>
+                  <option value="">Not published</option>
+                  {RESOURCE_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="self-end pb-2 text-xs font-normal text-ink-faint">
+                Picking Training, Replay or FAQ shows it to clients in their Resource Center (under Published) right away.
+              </p>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Resource Center description (clients see this; for an FAQ, the answer)
+                <textarea name="resource_body" rows={2} defaultValue={published?.body ?? ""} className={inputClass} />
+              </label>
+            </>
+          ))}
+
+          <div className="flex items-center gap-2">
             <button type="submit" className={buttonClass}>
               Save
             </button>
@@ -186,7 +230,12 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
           </ConfirmSubmitButton>
         </form>
 
-        <h3 className="mt-5 text-[13px] font-bold text-ink">Where it goes</h3>
+        <h3 className="mt-5 text-[13px] font-bold text-ink">
+          5. Posted: where it goes
+          {v.status === "posted" && (
+            <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>
+          )}
+        </h3>
         <p className="text-xs text-ink-faint">
           One entry per platform. Add a posted date when it&rsquo;s live, then update the numbers whenever you check.
         </p>
@@ -360,9 +409,9 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
             ))}
           </select>
         </label>
-        <label className={`${labelClass} min-w-[220px] flex-1`}>
-          Notes (optional)
-          <input name="notes" className={inputClass} />
+        <label className={labelClass}>
+          Posting date (optional)
+          <input name="posting_date" type="date" className={inputClass} />
         </label>
         <button type="submit" className={buttonClass}>
           Add idea

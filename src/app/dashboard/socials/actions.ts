@@ -42,7 +42,7 @@ export async function addVideo(formData: FormData) {
     title,
     status: (VIDEO_STATUSES as readonly string[]).includes(status) ? status : "idea",
     kind: kindOf(formData),
-    notes: orNull(text(formData, "notes")),
+    posting_date: ymd(formData, "posting_date"),
   });
   refresh();
 }
@@ -111,6 +111,8 @@ export async function saveVideo(formData: FormData) {
       status: (VIDEO_STATUSES as readonly string[]).includes(status) ? status : "idea",
       topic: orNull(text(formData, "topic")),
       hook: orNull(text(formData, "hook")),
+      script: orNull(text(formData, "script").slice(0, 50000)),
+      posting_date: ymd(formData, "posting_date"),
       captions: formData.getAll("captions").map((c) => String(c).trim()).filter(Boolean).slice(0, 50),
       hashtags: formData.getAll("hashtags").map((c) => String(c).trim()).filter(Boolean).slice(0, 100),
       notes: orNull(text(formData, "notes")),

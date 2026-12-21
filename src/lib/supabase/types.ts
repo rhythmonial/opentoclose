@@ -878,6 +878,8 @@ export type Database = {
           kind: string
           file_path: string | null
           resource_item_id: string | null
+          script: string | null
+          posting_date: string | null
           notes: string | null
           source_url: string | null
           created_at: string
@@ -895,6 +897,8 @@ export type Database = {
           kind?: string
           file_path?: string | null
           resource_item_id?: string | null
+          script?: string | null
+          posting_date?: string | null
           notes?: string | null
           source_url?: string | null
           created_at?: string
@@ -912,6 +916,8 @@ export type Database = {
           kind?: string
           file_path?: string | null
           resource_item_id?: string | null
+          script?: string | null
+          posting_date?: string | null
           notes?: string | null
           source_url?: string | null
           created_at?: string

@@ -119,7 +119,9 @@ export default async function SocialsPage({
     d.setUTCMonth(d.getUTCMonth() + delta);
     return d.toISOString().slice(0, 7);
   };
-  const itemsByDay = new Map<string, { id: string; video: string; platform: Platform; posted: boolean }[]>();
+  // A null platform is an item's own posting date (no platform picked yet).
+  const itemsByDay = new Map<string, { id: string; video: string; platform: Platform | null; posted: boolean }[]>();
+  const platformLabel = (p: Platform | null) => (p ? PLATFORM_LABELS[p] : "Posting date");
   for (const p of posts) {
     const date = p.posted_date ?? p.planned_date;
     if (!date || !date.startsWith(month)) continue;
@@ -127,6 +129,12 @@ export default async function SocialsPage({
       ...(itemsByDay.get(date) ?? []),
       { id: p.video_id, video: titleById.get(p.video_id) ?? "Video", platform: p.platform as Platform, posted: Boolean(p.posted_date) },
     ]);
+  }
+  for (const v of videos) {
+    const date = v.posting_date;
+    if (!date || !date.startsWith(month)) continue;
+    if ((itemsByDay.get(date) ?? []).some((it) => it.id === v.id)) continue;
+    itemsByDay.set(date, [...(itemsByDay.get(date) ?? []), { id: v.id, video: v.title, platform: null, posted: false }]);
   }
   const monthList = [...itemsByDay.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
@@ -210,9 +218,9 @@ export default async function SocialsPage({
                       className={`truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                         it.posted ? "bg-accent text-white" : "border border-accent text-accent"
                       }`}
-                      title={`${PLATFORM_LABELS[it.platform]}: ${it.video}`}
+                      title={`${platformLabel(it.platform)}: ${it.video}`}
                     >
-                      {PLATFORM_LABELS[it.platform].slice(0, 2)} {it.video}
+                      {it.platform ? PLATFORM_LABELS[it.platform].slice(0, 2) : "\u2022"} {it.video}
                     </Link>
                   ))}
                 </div>
@@ -247,7 +255,7 @@ export default async function SocialsPage({
                       timeZone: "UTC",
                     })}
                   </td>
-                  <td className="px-4 py-2.5 text-ink-soft">{PLATFORM_LABELS[it.platform]}</td>
+                  <td className="px-4 py-2.5 text-ink-soft">{platformLabel(it.platform)}</td>
                   <td className="px-4 py-2.5">
                     <Link
                       href={`/dashboard/resources?view=production&video=${it.id}#v-${it.id}`}
