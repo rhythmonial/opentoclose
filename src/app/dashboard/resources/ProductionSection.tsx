@@ -36,13 +36,14 @@ const KIND_LABELS: Record<string, string> = { video: "Video", document: "Documen
 // whether it's published in the Resource Center.
 export async function ProductionSection({ openVideo, postedOpen }: { openVideo?: string; postedOpen?: string }) {
   const supabase = await createClient();
-  const [{ data: videoRows }, { data: postRows }, { data: snippetRows }, { data: socialLeads }, { data: resourceRows }] =
+  const [{ data: videoRows }, { data: postRows }, { data: snippetRows }, { data: socialLeads }, { data: resourceRows }, { data: accounts }] =
     await Promise.all([
       supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
       supabase.from("social_posts").select("*"),
       supabase.from("social_snippets").select("*").order("created_at", { ascending: false }),
       supabase.from("leads").select("id, social_post_id").not("social_post_id", "is", null),
-      supabase.from("resource_items").select("id, category, body"),
+      supabase.from("resource_items").select("id, category, body, client_account_id"),
+      supabase.from("client_accounts").select("id, name").order("name"),
     ]);
   const videos: Video[] = videoRows ?? [];
   const posts: Post[] = postRows ?? [];
@@ -204,8 +205,20 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
                   ))}
                 </select>
               </label>
-              <p className="self-end pb-2 text-xs font-normal text-ink-faint">
-                Picking Training, Replay or FAQ shows it to clients in their Resource Center (under Published) right away.
+              <label className={labelClass}>
+                Client (for Custom only)
+                <select name="resource_client" defaultValue={published?.client_account_id ?? ""} className={inputClass}>
+                  <option value="">Pick a client</option>
+                  {(accounts ?? []).map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs font-normal text-ink-faint sm:col-span-2">
+                Training, Replay or FAQ shows it to every client in their Resource Center right away. Custom shows it only to
+                the client picked, under Your Videos.
               </p>
               <label className={`${labelClass} sm:col-span-2`}>
                 Resource Center description (clients see this; for an FAQ, the answer)

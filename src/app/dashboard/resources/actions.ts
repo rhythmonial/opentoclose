@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
-const CATEGORIES = ["training", "replay", "faq"];
+const CATEGORIES = ["training", "replay", "faq", "custom"];
+const UUID = /^[0-9a-f-]{36}$/i;
 
 function revalidate() {
   revalidatePath("/dashboard/resources");
@@ -13,10 +14,12 @@ function revalidate() {
 function readFields(formData: FormData) {
   const url = String(formData.get("url") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
+  const client = String(formData.get("client_account_id") ?? "");
   return {
     title: String(formData.get("title") ?? "").trim(),
     url: url || null,
     body: body || null,
+    client_account_id: UUID.test(client) ? client : null,
   };
 }
 
@@ -24,6 +27,8 @@ export async function addResourceItem(formData: FormData) {
   const category = String(formData.get("category") ?? "");
   const fields = readFields(formData);
   if (!CATEGORIES.includes(category) || !fields.title) return;
+  // Custom videos belong to one client; the others are for everyone.
+  if (category === "custom" ? !fields.client_account_id : fields.client_account_id) return;
 
   const supabase = await createClient();
   const { data: last } = await supabase
@@ -45,11 +50,15 @@ export async function addResourceItem(formData: FormData) {
 
 export async function updateResourceItem(formData: FormData) {
   const id = String(formData.get("id") ?? "");
-  const fields = readFields(formData);
+  const { client_account_id, ...fields } = readFields(formData);
   if (!fields.title) return;
 
   const supabase = await createClient();
-  await supabase.from("resource_items").update(fields).eq("id", id);
+  // Only a Custom video changes whose it is.
+  await supabase
+    .from("resource_items")
+    .update(client_account_id ? { ...fields, client_account_id } : fields)
+    .eq("id", id);
 
   revalidate();
 }

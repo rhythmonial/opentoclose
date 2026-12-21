@@ -30,7 +30,8 @@ const refresh = () => {
 };
 const KINDS = ["video", "document", "link"];
 const kindOf = (f: FormData) => (KINDS.includes(text(f, "kind")) ? text(f, "kind") : "video");
-const RESOURCE_CATEGORIES = ["training", "replay", "faq"];
+const RESOURCE_CATEGORIES = ["training", "replay", "faq", "custom"];
+const UUID = /^[0-9a-f-]{36}$/i;
 const FILES = "resource-files";
 
 export async function addVideo(formData: FormData) {
@@ -66,9 +67,18 @@ export async function saveVideo(formData: FormData) {
   // Published to the Resource Center: keep its resource in step (title, link,
   // description, tab); "Not published" takes it out.
   const category = text(formData, "resource_category");
+  // A Custom video is for one client; without one picked it isn't published.
+  const client = UUID.test(text(formData, "resource_client")) ? text(formData, "resource_client") : null;
+  const publish = RESOURCE_CATEGORIES.includes(category) && (category !== "custom" || client);
   let resourceId = before.resource_item_id;
-  if (RESOURCE_CATEGORIES.includes(category)) {
-    const fields = { title, url: sourceUrl, body: orNull(text(formData, "resource_body")), category };
+  if (publish) {
+    const fields = {
+      title,
+      url: sourceUrl,
+      body: orNull(text(formData, "resource_body")),
+      category,
+      client_account_id: category === "custom" ? client : null,
+    };
     const { data: existing } = resourceId
       ? await supabase.from("resource_items").select("id, category").eq("id", resourceId).maybeSingle()
       : { data: null };

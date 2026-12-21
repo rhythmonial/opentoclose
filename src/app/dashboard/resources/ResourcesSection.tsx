@@ -31,6 +31,11 @@ const FIELD_HINTS: Record<
     url: "Related link (optional)",
     body: "Answer",
   },
+  custom: {
+    title: "Video title",
+    url: "Video link",
+    body: "Message for them (optional)",
+  },
 };
 
 const inputClass =
@@ -48,6 +53,26 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
     .select("*")
     .eq("category", category)
     .order("sort_order");
+  // Custom videos are for one client each: pick whose.
+  const { data: accounts } =
+    category === "custom"
+      ? await supabase.from("client_accounts").select("id, name").order("name")
+      : { data: [] };
+  const clientSelect = (value?: string | null, form?: string) => (
+    <label className="flex flex-col gap-1.5 sm:col-span-2">
+      <span className="text-xs font-medium text-ink-soft">Client (only they see it)</span>
+      <select name="client_account_id" form={form} required defaultValue={value ?? ""} className={inputClass}>
+        <option value="" disabled>
+          Pick a client
+        </option>
+        {(accounts ?? []).map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <section id="resources" className="scroll-mt-4">
@@ -105,6 +130,7 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
                   className={inputClass}
                 />
               </label>
+              {category === "custom" && clientSelect(item.client_account_id)}
               <label className="flex flex-col gap-1.5 sm:col-span-2">
                 <span className="text-xs font-medium text-ink-soft">
                   {hints.body}
@@ -166,6 +192,7 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
               </span>
               <input name="url" type="url" className={inputClass} />
             </label>
+            {category === "custom" && clientSelect()}
             <label className="flex flex-col gap-1.5 sm:col-span-2">
               <span className="text-xs font-medium text-ink-soft">
                 {hints.body}

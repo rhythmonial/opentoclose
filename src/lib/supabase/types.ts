@@ -2013,6 +2013,7 @@ export type Database = {
         Row: {
           body: string | null
           category: string
+          client_account_id: string | null
           created_at: string
           id: string
           sort_order: number
@@ -2022,6 +2023,7 @@ export type Database = {
         Insert: {
           body?: string | null
           category: string
+          client_account_id?: string | null
           created_at?: string
           id?: string
           sort_order?: number
@@ -2031,6 +2033,7 @@ export type Database = {
         Update: {
           body?: string | null
           category?: string
+          client_account_id?: string | null
           created_at?: string
           id?: string
           sort_order?: number

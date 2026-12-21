@@ -18,7 +18,10 @@ const EMPTY_MESSAGE: Record<ResourceCategory, string> = {
   training: "Training videos are on the way.",
   replay: "Call replays will show up here.",
   faq: "No FAQs yet.",
+  custom: "No personal videos yet.",
 };
+// What clients see the Custom tab as (videos recorded just for them).
+const CLIENT_LABEL: Partial<Record<ResourceCategory, string>> = { custom: "Your Videos" };
 
 const markdownClass = `text-sm leading-relaxed text-ink-soft
   [&_p]:mt-2 [&_strong]:font-bold [&_strong]:text-ink [&_em]:italic
@@ -69,7 +72,7 @@ export default async function ResourcesPage({
     );
   }
 
-  const [{ data: profile }, { data: initiation }, { data: items }] =
+  const [{ data: profile }, { data: initiation }, { data: items }, { count: customCount }] =
     await Promise.all([
       isSandboxing
         ? Promise.resolve({ data: null })
@@ -85,18 +88,30 @@ export default async function ResourcesPage({
             .select("engagement_type")
             .eq("client_id", await progressOwnerId(supabase, user.id))
             .maybeSingle(),
-      supabase
-        .from("resource_items")
-        .select("*")
-        .eq("category", category)
-        .order("sort_order"),
+      // Custom videos are each for one client, and the database only hands
+      // a client their own; a staff sandbox shows none.
+      category === "custom" && isSandboxing
+        ? Promise.resolve({ data: [] })
+        : supabase
+            .from("resource_items")
+            .select("*")
+            .eq("category", category)
+            .order("sort_order"),
+      isSandboxing
+        ? Promise.resolve({ count: 0 })
+        : supabase
+            .from("resource_items")
+            .select("id", { count: "exact", head: true })
+            .eq("category", "custom"),
     ]);
 
   const engagementType = (initiation?.engagement_type ??
     "free") as EngagementType;
   // FAQs are open to everyone; training videos and replays are part of
   // the paid plans.
-  const isLocked = engagementType === "free" && category !== "faq";
+  const isLocked = engagementType === "free" && category !== "faq" && category !== "custom";
+  // The Custom tab only shows for a client with videos of their own.
+  const tabs = RESOURCE_CATEGORIES.filter((c) => c.value !== "custom" || (customCount ?? 0) > 0);
 
   const businessName = isSandboxing
     ? SANDBOX_LABEL[sandboxTier!]
@@ -119,7 +134,7 @@ export default async function ResourcesPage({
         </p>
 
         <div className="mt-6 flex gap-1 border-b border-border">
-          {RESOURCE_CATEGORIES.map((c) => (
+          {tabs.map((c) => (
             <Link
               key={c.value}
               href={`/resources?tab=${c.value}`}
@@ -129,7 +144,7 @@ export default async function ResourcesPage({
                   : "border-transparent text-ink-soft"
               }`}
             >
-              {c.label}
+              {CLIENT_LABEL[c.value] ?? c.label}
             </Link>
           ))}
         </div>
