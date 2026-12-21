@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
+import { UrlDetails } from "@/components/UrlDetails";
 import {
   addEntryIdea,
   addSource,
@@ -140,7 +141,11 @@ function EntryRow({ e }: { e: Entry }) {
 
 // Resources > Sources: places to get content ideas from. Watched ones are
 // checked daily and their new entries land in Production as ideas.
-export async function SourcesSection() {
+// A source opens and closes by clicking its name; which ones are open is
+// kept in the address (?source-<id>=open).
+export const sourceParam = (id: string) => `source-${id.slice(0, 8)}`;
+
+export async function SourcesSection({ openSources }: { openSources: string[] }) {
   const supabase = await createClient();
   const [{ data: sources }, { data: entries }] = await Promise.all([
     supabase.from("idea_sources").select("*").order("created_at"),
@@ -225,18 +230,41 @@ export async function SourcesSection() {
         {(sources ?? []).map((s) => {
           const list = live.filter((e) => e.source_id === s.id);
           const added = list.filter((e) => e.video_id).length;
+          // Entries not yet in Production (deleted ones are already left out).
+          const potential = list.length - added;
           return (
-            <section key={s.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
+            <UrlDetails
+              key={s.id}
+              param={sourceParam(s.id)}
+              // Opens by itself when it has new entries.
+              open={openSources.includes(sourceParam(s.id)) || list.some((e) => e.is_new)}
+              className="overflow-hidden rounded-xl border border-border bg-surface"
+            >
+              <summary className="cursor-pointer px-4 py-3">
+                <span className="font-display text-base font-bold text-ink">{s.name}</span>
+                <span
+                  className="ml-1.5 text-sm text-ink-faint"
+                  title={`${potential} potential idea${potential === 1 ? "" : "s"}`}
+                >
+                  ({potential})
+                </span>
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Open ${s.name}`}
+                  className="ml-2 inline-flex align-[-2px] text-ink-faint hover:text-accent"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <path d="M15 3h6v6" />
+                    <path d="M10 14 21 3" />
+                  </svg>
+                  <span className="sr-only">Open {s.name}</span>
+                </a>
+              </summary>
+              <div className="flex flex-wrap items-start justify-between gap-3 border-t border-border px-4 py-3">
                 <div className="min-w-0">
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-display text-base font-bold text-ink hover:text-accent"
-                  >
-                    {s.name} &#8599;
-                  </a>
                   {s.notes && <p className="text-xs text-ink-soft">{s.notes}</p>}
                   <p className="mt-0.5 text-xs text-ink-faint">
                     {isFacebook(s.url) ? "Quick add only" : s.watch ? "Watching" : "Not watching"}
@@ -256,7 +284,7 @@ export async function SourcesSection() {
               </div>
 
               {list.length > 0 && (
-                <ul>
+                <ul className="border-t border-border">
                   {list.slice(0, SHOWN).map((e) => (
                     <EntryRow key={e.entry_key} e={e} />
                   ))}
@@ -298,7 +326,7 @@ export async function SourcesSection() {
                   </form>
                 </div>
               </details>
-            </section>
+            </UrlDetails>
           );
         })}
       </div>

@@ -19,9 +19,10 @@ const shortDate = (ymd: string | null) =>
 export default async function ResourcesEditorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; tab?: string; video?: string; posted?: string }>;
+  searchParams: Promise<{ view?: string; tab?: string; video?: string; posted?: string } & Record<string, string | undefined>>;
 }) {
-  const { view: viewParam, tab, video, posted } = await searchParams;
+  const params = await searchParams;
+  const { view: viewParam, tab, video, posted } = params;
   // Old links to a Resource Center tab (?tab=faq) open Published.
   const view =
     viewParam === "published" || (!viewParam && tab)
@@ -76,7 +77,7 @@ export default async function ResourcesEditorPage({
       {view === "production" ? (
         <ProductionSection openVideo={video} postedOpen={posted} />
       ) : view === "sources" ? (
-        <SourcesSection />
+        <SourcesSection openSources={Object.keys(params).filter((k) => k.startsWith("source-") && params[k] === "open")} />
       ) : (
         <div className="mt-6">
           <ResourcesSection tab={tab} />
