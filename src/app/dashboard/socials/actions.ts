@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isYmd } from "@/lib/audits";
 import { PLATFORMS, VIDEO_STATUSES } from "@/lib/socials";
+import { deleteFile, isS3Key } from "@/lib/s3";
 
 
 async function dev() {
@@ -34,6 +35,12 @@ const RESOURCE_CATEGORIES = ["training", "replay", "faq", "custom"];
 const UUID = /^[0-9a-f-]{36}$/i;
 const FILES = "resource-files";
 
+// Deletes an uploaded file from wherever it lives.
+async function removeFile(supabase: NonNullable<Awaited<ReturnType<typeof dev>>>, path: string) {
+  if (isS3Key(path)) await deleteFile(path);
+  else await supabase.storage.from(FILES).remove([path]);
+}
+
 export async function addVideo(formData: FormData) {
   const supabase = await dev();
   const title = text(formData, "title");
@@ -60,8 +67,10 @@ export async function saveVideo(formData: FormData) {
     .eq("id", id)
     .maybeSingle();
   if (!before) return;
-  // An uploaded file only counts if it's in this bucket's random folders.
-  const filePath = /^[0-9a-f-]{36}\/[^/]+$/i.test(text(formData, "file_path")) ? text(formData, "file_path") : null;
+  // An uploaded file only counts if it's one of the site's own keys: in S3
+  // (videos/… or documents/…) or, from before S3, the public bucket.
+  const rawPath = text(formData, "file_path");
+  const filePath = isS3Key(rawPath) || /^[0-9a-f-]{36}\/[^/]+$/i.test(rawPath) ? rawPath : null;
   const sourceUrl = orNull(text(formData, "source_url"));
 
   // Published to the Resource Center: keep its resource in step (title, link,
@@ -78,6 +87,8 @@ export async function saveVideo(formData: FormData) {
       body: orNull(text(formData, "resource_body")),
       category,
       client_account_id: category === "custom" ? client : null,
+      // A private S3 file is played through a link the page signs.
+      file_key: filePath && isS3Key(filePath) ? filePath : null,
     };
     const { data: existing } = resourceId
       ? await supabase.from("resource_items").select("id, category").eq("id", resourceId).maybeSingle()
@@ -131,9 +142,7 @@ export async function saveVideo(formData: FormData) {
     })
     .eq("id", id);
   // A replaced (or removed) upload is deleted.
-  if (before.file_path && before.file_path !== filePath) {
-    await supabase.storage.from(FILES).remove([before.file_path]);
-  }
+  if (before.file_path && before.file_path !== filePath) await removeFile(supabase, before.file_path);
   refresh();
 }
 
@@ -157,7 +166,7 @@ export async function deleteVideo(formData: FormData) {
     .maybeSingle();
   await supabase.from("social_videos").delete().eq("id", id);
   if (v?.resource_item_id) await supabase.from("resource_items").delete().eq("id", v.resource_item_id);
-  if (v?.file_path) await supabase.storage.from(FILES).remove([v.file_path]);
+  if (v?.file_path) await removeFile(supabase, v.file_path);
   refresh();
 }
 

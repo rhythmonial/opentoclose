@@ -7,6 +7,7 @@ import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platfor
 import { RESOURCE_CATEGORIES } from "@/lib/resourceCategories";
 import { PickList } from "@/app/dashboard/socials/PickList";
 import { FileUpload } from "./FileUpload";
+import { isS3Key, viewUrl } from "@/lib/s3";
 import {
   addLeadFromPost,
   addVideo,
@@ -46,6 +47,14 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
       supabase.from("client_accounts").select("id, name").order("name"),
     ]);
   const videos: Video[] = videoRows ?? [];
+  // Private S3 uploads get a short-lived link so staff can check them.
+  const fileLinks = new Map(
+    await Promise.all(
+      videos
+        .filter((v) => v.file_path && isS3Key(v.file_path))
+        .map(async (v) => [v.id, await viewUrl(v.file_path!)] as const),
+    ),
+  );
   const posts: Post[] = postRows ?? [];
   const snippets: Snippet[] = snippetRows ?? [];
   const resourceById = new Map((resourceRows ?? []).map((r) => [r.id, r]));
@@ -185,7 +194,7 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
             <>
               <div className={`${labelClass} sm:col-span-2`}>
                 {v.kind === "link" ? "Link" : v.kind === "document" ? "File or link" : "Video file or link"}
-                <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} accept={v.kind === "video" ? "video/*" : undefined} />
+                <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} viewLink={fileLinks.get(v.id)} accept={v.kind === "video" ? "video/*" : undefined} />
               </div>
               <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
               <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />

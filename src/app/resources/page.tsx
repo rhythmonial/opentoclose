@@ -7,6 +7,7 @@ import { StaffNav } from "@/components/StaffNav";
 import { getSandboxTier, SANDBOX_LABEL } from "@/lib/devSandbox";
 import { getVideoSource } from "@/lib/videoEmbed";
 import { VideoPlayer } from "@/components/VideoPlayer";
+import { viewUrl } from "@/lib/s3";
 import type { EngagementType } from "@/lib/stepOwnership";
 import {
   RESOURCE_CATEGORIES,
@@ -110,6 +111,16 @@ export default async function ResourcesPage({
   // FAQs are open to everyone; training videos and replays are part of
   // the paid plans.
   const isLocked = engagementType === "free" && category !== "faq" && category !== "custom";
+  // A private uploaded file gets a link that works for an hour.
+  const fileLinks = new Map(
+    isLocked
+      ? []
+      : await Promise.all(
+          (items ?? [])
+            .filter((i) => i.file_key)
+            .map(async (i) => [i.id, await viewUrl(i.file_key!)] as const),
+        ),
+  );
   // The Custom tab only shows for a client with videos of their own.
   const tabs = RESOURCE_CATEGORIES.filter((c) => c.value !== "custom" || (customCount ?? 0) > 0);
 
@@ -190,7 +201,15 @@ export default async function ResourcesPage({
               </details>
             ))
           : (items ?? []).map((item) => {
-              const videoSource = item.url ? getVideoSource(item.url) : null;
+              const fileLink = fileLinks.get(item.id);
+              const link = fileLink ?? item.url ?? (item.file_key ? "#" : null);
+              const videoSource = fileLink
+                ? item.file_key!.startsWith("videos/")
+                  ? ({ kind: "file", src: fileLink } as const)
+                  : null
+                : item.url
+                  ? getVideoSource(item.url)
+                  : null;
 
               return (
                 <div
@@ -205,7 +224,7 @@ export default async function ResourcesPage({
                       <ReactMarkdown>{item.body}</ReactMarkdown>
                     </div>
                   )}
-                  {item.url &&
+                  {link &&
                     (isLocked ? (
                       <div className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink-faint">
                         <svg
@@ -231,7 +250,7 @@ export default async function ResourcesPage({
                       />
                     ) : (
                       <a
-                        href={item.url}
+                        href={link}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white"
@@ -244,7 +263,7 @@ export default async function ResourcesPage({
                         >
                           <path d="M8 5v14l11-7z" />
                         </svg>
-                        Watch
+                        {fileLink ? "Open" : "Watch"}
                       </a>
                     ))}
                 </div>

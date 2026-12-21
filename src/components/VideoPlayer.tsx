@@ -26,6 +26,11 @@ export function VideoPlayer({
       <div className={`${frameClass} ${className}`}>
         <video
           controls
+          // No download button or right-click save (it can't stop a
+          // determined viewer, but keeps it from being one click).
+          controlsList="nodownload"
+          disablePictureInPicture
+          onContextMenu={(e) => e.preventDefault()}
           preload="metadata"
           playsInline
           poster={thumbnail ?? undefined}

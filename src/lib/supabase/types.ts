@@ -2015,6 +2015,7 @@ export type Database = {
           category: string
           client_account_id: string | null
           created_at: string
+          file_key: string | null
           id: string
           sort_order: number
           title: string
@@ -2025,6 +2026,7 @@ export type Database = {
           category: string
           client_account_id?: string | null
           created_at?: string
+          file_key?: string | null
           id?: string
           sort_order?: number
           title: string
@@ -2035,6 +2037,7 @@ export type Database = {
           category?: string
           client_account_id?: string | null
           created_at?: string
+          file_key?: string | null
           id?: string
           sort_order?: number
           title?: string
