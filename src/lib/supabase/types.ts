@@ -14,6 +14,72 @@ export type Database = {
   }
   public: {
     Tables: {
+      idea_source_entries: {
+        Row: {
+          source_id: string
+          entry_key: string
+          title: string
+          link: string | null
+          summary: string | null
+          entry_date: string | null
+          video_id: string | null
+          seen_at: string
+        }
+        Insert: {
+          source_id: string
+          entry_key: string
+          title: string
+          link?: string | null
+          summary?: string | null
+          entry_date?: string | null
+          video_id?: string | null
+          seen_at?: string
+        }
+        Update: {
+          source_id?: string
+          entry_key?: string
+          title?: string
+          link?: string | null
+          summary?: string | null
+          entry_date?: string | null
+          video_id?: string | null
+          seen_at?: string
+        }
+        Relationships: []
+      }
+      idea_sources: {
+        Row: {
+          id: string
+          name: string
+          url: string
+          notes: string | null
+          watch: boolean
+          last_checked_at: string | null
+          last_error: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          url: string
+          notes?: string | null
+          watch?: boolean
+          last_checked_at?: string | null
+          last_error?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          url?: string
+          notes?: string | null
+          watch?: boolean
+          last_checked_at?: string | null
+          last_error?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       founding_applications: {
         Row: {
           id: string

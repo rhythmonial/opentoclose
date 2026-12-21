@@ -1,0 +1,212 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import type { Tables } from "@/lib/supabase/types";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
+import { addEntryIdea, addSource, checkSourceNow, deleteSource, saveSource } from "./source-actions";
+
+type Source = Tables<"idea_sources">;
+type Entry = Tables<"idea_source_entries">;
+
+const inputClass =
+  "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
+const labelClass = "flex flex-col gap-1 text-xs font-semibold text-ink-soft";
+const buttonClass = "rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90";
+const smallButton =
+  "rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-accent hover:text-accent";
+
+const shortDate = (ymd: string | null) =>
+  ymd
+    ? new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    : "";
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/New_York",
+  });
+
+// How many of a source's entries show before the rest fold away.
+const SHOWN = 8;
+
+function sourceFields(s?: Source) {
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className={labelClass}>
+          Name
+          <input name="name" defaultValue={s?.name} placeholder="OpenToClose bug fixes" className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Link
+          <input name="url" type="url" required defaultValue={s?.url} placeholder="https://" className={inputClass} />
+        </label>
+      </div>
+      <label className={labelClass}>
+        Notes
+        <input name="notes" defaultValue={s?.notes ?? ""} placeholder="What to look for here" className={inputClass} />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" name="watch" defaultChecked={s ? s.watch : true} />
+        Watch it: check daily and add new entries to Production as ideas
+      </label>
+    </>
+  );
+}
+
+function EntryRow({ e }: { e: Entry }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 border-b border-border-soft px-4 py-2.5 last:border-b-0">
+      <div className="min-w-0 flex-1">
+        {e.link ? (
+          <a
+            href={e.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-semibold text-ink hover:text-accent"
+          >
+            {e.title}
+          </a>
+        ) : (
+          <span className="text-sm font-semibold text-ink">{e.title}</span>
+        )}
+        {e.entry_date && <span className="ml-2 text-xs text-ink-faint">{shortDate(e.entry_date)}</span>}
+        {e.summary && <p className="mt-0.5 line-clamp-2 text-xs text-ink-soft">{e.summary}</p>}
+      </div>
+      {e.video_id ? (
+        <Link
+          href={`/dashboard/resources?view=production&video=${e.video_id}#v-${e.video_id}`}
+          className="shrink-0 text-xs font-semibold text-accent"
+        >
+          In Production &rarr;
+        </Link>
+      ) : (
+        <form action={addEntryIdea} className="shrink-0">
+          <input type="hidden" name="source_id" value={e.source_id} />
+          <input type="hidden" name="entry_key" value={e.entry_key} />
+          <button type="submit" className={smallButton}>
+            + Idea
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+// Resources > Sources: places to get content ideas from. Watched ones are
+// checked daily and their new entries land in Production as ideas.
+export async function SourcesSection() {
+  const supabase = await createClient();
+  const [{ data: sources }, { data: entries }] = await Promise.all([
+    supabase.from("idea_sources").select("*").order("created_at"),
+    supabase
+      .from("idea_source_entries")
+      .select("*")
+      .order("entry_date", { ascending: false, nullsFirst: false })
+      .order("seen_at", { ascending: false }),
+  ]);
+
+  return (
+    <div className="mt-6 max-w-4xl">
+      <p className="text-sm text-ink-soft">
+        Places to get content ideas from. A watched source is checked every morning, and anything new on it is added
+        to Production as an idea. When you add a source, what&rsquo;s already there is listed below it; click + Idea on
+        any you want.
+      </p>
+
+      <details className="mt-4 rounded-xl border border-border bg-surface">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-accent">+ Add a source</summary>
+        <form action={addSource} className="flex flex-col gap-3 border-t border-border px-4 py-4">
+          {sourceFields()}
+          <div>
+            <button type="submit" className={buttonClass}>
+              Add source
+            </button>
+          </div>
+        </form>
+      </details>
+
+      <div className="mt-6 flex flex-col gap-5">
+        {(sources ?? []).length === 0 && <p className="text-sm text-ink-faint">No sources yet.</p>}
+        {(sources ?? []).map((s) => {
+          const list = (entries ?? []).filter((e) => e.source_id === s.id);
+          const added = list.filter((e) => e.video_id).length;
+          return (
+            <section key={s.id} className="overflow-hidden rounded-xl border border-border bg-surface">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
+                <div className="min-w-0">
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-display text-base font-bold text-ink hover:text-accent"
+                  >
+                    {s.name} &#8599;
+                  </a>
+                  {s.notes && <p className="text-xs text-ink-soft">{s.notes}</p>}
+                  <p className="mt-0.5 text-xs text-ink-faint">
+                    {s.watch ? "Watching" : "Not watching"}
+                    {s.last_checked_at && ` \u00b7 checked ${when(s.last_checked_at)}`}
+                    {` \u00b7 ${list.length} entries, ${added} in Production`}
+                  </p>
+                  {s.last_error && <p className="mt-0.5 text-xs font-semibold text-red-600">{s.last_error}</p>}
+                </div>
+                <form action={checkSourceNow}>
+                  <input type="hidden" name="id" value={s.id} />
+                  <button type="submit" className={smallButton}>
+                    Check now
+                  </button>
+                </form>
+              </div>
+
+              {list.length > 0 && (
+                <ul>
+                  {list.slice(0, SHOWN).map((e) => (
+                    <EntryRow key={e.entry_key} e={e} />
+                  ))}
+                </ul>
+              )}
+              {list.length > SHOWN && (
+                <details className="border-t border-border">
+                  <summary className="cursor-pointer px-4 py-2.5 text-xs font-semibold text-ink-soft">
+                    Older ({list.length - SHOWN})
+                  </summary>
+                  <ul className="border-t border-border-soft">
+                    {list.slice(SHOWN).map((e) => (
+                      <EntryRow key={e.entry_key} e={e} />
+                    ))}
+                  </ul>
+                </details>
+              )}
+
+              <details className="border-t border-border">
+                <summary className="cursor-pointer px-4 py-2.5 text-xs font-semibold text-ink-soft">Edit</summary>
+                <div className="flex flex-col gap-3 border-t border-border-soft px-4 py-4">
+                  <form action={saveSource} className="flex flex-col gap-3">
+                    <input type="hidden" name="id" value={s.id} />
+                    {sourceFields(s)}
+                    <div>
+                      <button type="submit" className={buttonClass}>
+                        Save
+                      </button>
+                    </div>
+                  </form>
+                  <form action={deleteSource}>
+                    <input type="hidden" name="id" value={s.id} />
+                    <ConfirmSubmitButton
+                      confirmMessage={`Remove ${s.name}? Ideas already added stay in Production.`}
+                      className="text-xs font-semibold text-red-600"
+                    >
+                      Remove source
+                    </ConfirmSubmitButton>
+                  </form>
+                </div>
+              </details>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

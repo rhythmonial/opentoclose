@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_LABELS, type Platform } from "@/lib/socials";
 import { ResourcesSection } from "./ResourcesSection";
 import { ProductionSection } from "./ProductionSection";
+import { SourcesSection } from "./SourcesSection";
 
 export const metadata: Metadata = { title: "Resources | OTC Setup with Josie" };
 
@@ -12,8 +13,9 @@ const shortDate = (ymd: string | null) =>
   ymd ? new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
 
 // Content > Resources: Production (videos, documents and links from idea to
-// posted) and Published (the Resource Center editor, plus what's gone out on
-// YouTube and Facebook). The tab is in the address (?view=).
+// posted), Published (the Resource Center editor, plus what's gone out on
+// YouTube and Facebook) and Sources (places to get ideas from). The tab is in
+// the address (?view=).
 export default async function ResourcesEditorPage({
   searchParams,
 }: {
@@ -21,7 +23,12 @@ export default async function ResourcesEditorPage({
 }) {
   const { view: viewParam, tab, video, posted } = await searchParams;
   // Old links to a Resource Center tab (?tab=faq) open Published.
-  const view = viewParam === "published" || (!viewParam && tab) ? "published" : "production";
+  const view =
+    viewParam === "published" || (!viewParam && tab)
+      ? "published"
+      : viewParam === "sources"
+        ? "sources"
+        : "production";
   const supabase = await createClient();
   const {
     data: { user },
@@ -30,7 +37,7 @@ export default async function ResourcesEditorPage({
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (profile?.role !== "dev") redirect("/dashboard");
 
-  const tabLink = (key: "production" | "published", label: string) => (
+  const tabLink = (key: "production" | "published" | "sources", label: string) => (
     <Link
       href={`/dashboard/resources?view=${key}`}
       className={`border-b-2 px-1 pb-2 text-sm font-semibold ${
@@ -47,9 +54,12 @@ export default async function ResourcesEditorPage({
       <nav className="mt-5 flex gap-6 border-b border-border">
         {tabLink("production", "Production")}
         {tabLink("published", "Published")}
+        {tabLink("sources", "Sources")}
       </nav>
       {view === "production" ? (
         <ProductionSection openVideo={video} postedOpen={posted} />
+      ) : view === "sources" ? (
+        <SourcesSection />
       ) : (
         <div className="mt-6">
           <ResourcesSection tab={tab} />

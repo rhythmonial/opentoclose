@@ -20,6 +20,7 @@ const PUBLIC_PATHS = [
   "/unsubscribe",
   "/api/unsubscribe",
   "/api/ses/events",
+  "/api/cron/",
 ];
 
 export async function updateSession(request: NextRequest) {
