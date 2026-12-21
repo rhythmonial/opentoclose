@@ -129,7 +129,11 @@ export async function saveVideo(formData: FormData) {
       kind: kindOf(formData),
       file_path: filePath,
       resource_item_id: resourceId,
-      status: (VIDEO_STATUSES as readonly string[]).includes(status) ? status : "idea",
+      // Only when it was changed here, so a page that's out of date can't
+      // undo a status set elsewhere (like posting it under Posted).
+      ...((VIDEO_STATUSES as readonly string[]).includes(status) && status !== text(formData, "status_before")
+        ? { status }
+        : {}),
       topic: orNull(text(formData, "topic")),
       hook: orNull(text(formData, "hook")),
       script: orNull(text(formData, "script").slice(0, 50000)),

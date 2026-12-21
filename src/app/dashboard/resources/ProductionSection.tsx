@@ -13,6 +13,7 @@ import { isFacebook } from "@/lib/ideaSources";
 import { composePost } from "@/lib/postText";
 import { PostKit } from "./PostKit";
 import { YouTubeUpload } from "./YouTubeUpload";
+import { SaveButton } from "./SaveButton";
 import { siteOrigin } from "@/lib/site-origin";
 import {
   addLeadFromPost,
@@ -181,8 +182,11 @@ export async function ProductionSection({
     const published = v.resource_item_id ? resourceById.get(v.resource_item_id) : undefined;
     return (
       <div className="border-t border-border-soft bg-bg px-5 py-4">
-        <form id={`video-form-${v.id}`} action={saveVideo} className="flex flex-col gap-3">
+        {/* Keyed by its last save, so after any change (here or under Posted)
+            the fields show what's saved instead of what the page first had. */}
+        <form key={v.updated_at} id={`video-form-${v.id}`} action={saveVideo} className="flex flex-col gap-3">
           <input type="hidden" name="id" value={v.id} />
+          <input type="hidden" name="status_before" value={v.status} />
           <label className={`${labelClass} max-w-xs`}>
             Status
             <select name="status" defaultValue={v.status} className={inputClass}>
@@ -419,9 +423,7 @@ export async function ProductionSection({
         </details>
 
         <div className="mt-4 flex items-center gap-2">
-          <button type="submit" form={`video-form-${v.id}`} className={buttonClass}>
-            Save
-          </button>
+          <SaveButton formId={`video-form-${v.id}`} savedAt={v.updated_at} className={buttonClass} />
         </div>
         <form action={deleteVideo} className="mt-2">
           <input type="hidden" name="id" value={v.id} />

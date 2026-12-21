@@ -39,6 +39,9 @@ export async function recordYouTubePost(videoId: string, youtubeId: string, publ
     },
     { onConflict: "video_id,platform" },
   );
+  if (!publishDate) {
+    await supabase.from("social_videos").update({ status: "posted", updated_at: new Date().toISOString() }).eq("id", videoId);
+  }
   revalidatePath("/dashboard/resources");
   revalidatePath("/dashboard/socials");
 }
