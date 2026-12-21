@@ -59,7 +59,7 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
         {RESOURCE_CATEGORIES.map((c) => (
           <Link
             key={c.value}
-            href={`/dashboard/resources?tab=${c.value}`}
+            href={`/dashboard/resources?view=published&tab=${c.value}`}
             className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
               category === c.value
                 ? "bg-accent text-white"

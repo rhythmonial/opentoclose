@@ -1,0 +1,415 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import type { Tables } from "@/lib/supabase/types";
+import { UrlDetails } from "@/components/UrlDetails";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
+import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platform, type VideoStatus } from "@/lib/socials";
+import { RESOURCE_CATEGORIES } from "@/lib/resourceCategories";
+import { PickList } from "@/app/dashboard/socials/PickList";
+import { FileUpload } from "./FileUpload";
+import {
+  addLeadFromPost,
+  addVideo,
+  deletePost,
+  deleteVideo,
+  savePost,
+  saveVideo,
+  setVideoStatus,
+} from "@/app/dashboard/socials/actions";
+
+type Video = Tables<"social_videos">;
+type Post = Tables<"social_posts">;
+type Snippet = Tables<"social_snippets">;
+
+const inputClass =
+  "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
+const labelClass = "flex flex-col gap-1 text-xs font-semibold text-ink-soft";
+const buttonClass = "rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90";
+const shortDate = (ymd: string | null) =>
+  ymd ? new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+const num = (n: number) => n.toLocaleString("en-US");
+
+const KIND_LABELS: Record<string, string> = { video: "Video", document: "Document", link: "Link" };
+
+// Resources > Production: videos, documents and links from idea to posted,
+// with where each one went (and its numbers), its captions and hashtags, and
+// whether it's published in the Resource Center.
+export async function ProductionSection({ openVideo, postedOpen }: { openVideo?: string; postedOpen?: string }) {
+  const supabase = await createClient();
+  const [{ data: videoRows }, { data: postRows }, { data: snippetRows }, { data: socialLeads }, { data: resourceRows }] =
+    await Promise.all([
+      supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
+      supabase.from("social_posts").select("*"),
+      supabase.from("social_snippets").select("*").order("created_at", { ascending: false }),
+      supabase.from("leads").select("id, social_post_id").not("social_post_id", "is", null),
+      supabase.from("resource_items").select("id, category, body"),
+    ]);
+  const videos: Video[] = videoRows ?? [];
+  const posts: Post[] = postRows ?? [];
+  const snippets: Snippet[] = snippetRows ?? [];
+  const resourceById = new Map((resourceRows ?? []).map((r) => [r.id, r]));
+  const captionOptions = Array.from(
+    new Set([
+      ...videos.flatMap((v) => v.captions ?? []),
+      ...snippets.filter((sn) => sn.kind === "caption").map((sn) => sn.body.trim()),
+    ]),
+  ).filter(Boolean);
+  const hashtagOptions = Array.from(
+    new Set([
+      ...videos.flatMap((v) => v.hashtags ?? []),
+      ...snippets
+        .filter((sn) => sn.kind === "hashtags")
+        .flatMap((sn) => sn.body.split(/[\s,]+/))
+        .filter((t) => t.startsWith("#") && t.length > 1),
+    ]),
+  );
+  const leadsByPost = new Map<string, number>();
+  for (const l of socialLeads ?? []) {
+    if (l.social_post_id) leadsByPost.set(l.social_post_id, (leadsByPost.get(l.social_post_id) ?? 0) + 1);
+  }
+  const postsByVideo = new Map<string, Post[]>();
+  for (const p of posts) postsByVideo.set(p.video_id, [...(postsByVideo.get(p.video_id) ?? []), p]);
+  const titleById = new Map(videos.map((v) => [v.id, v.title]));
+  const topPosts = posts
+    .filter((p) => p.posted_date && p.views > 0)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 3);
+
+  // --- Videos ---
+  const groups: { label: string; statuses: VideoStatus[]; empty: string }[] = [
+    { label: "Ideas", statuses: ["idea"], empty: "No ideas yet. Add one above." },
+    { label: "In production", statuses: ["scripted", "filmed", "edited"], empty: "Nothing in production." },
+    { label: "Ready to post", statuses: ["ready"], empty: "Nothing ready." },
+  ];
+
+  function platformChips(v: Video) {
+    const mine = postsByVideo.get(v.id) ?? [];
+    return (
+      <span className="flex flex-wrap gap-1.5">
+        {mine.map((p) => (
+          <span
+            key={p.id}
+            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              p.posted_date ? "bg-success-soft text-success" : "bg-accent-soft text-accent"
+            }`}
+          >
+            {PLATFORM_LABELS[p.platform as Platform]}
+            {p.posted_date ? ` \u00b7 ${num(p.views)} views` : p.planned_date ? ` \u00b7 ${shortDate(p.planned_date)}` : ""}
+          </span>
+        ))}
+      </span>
+    );
+  }
+
+  function videoEditor(v: Video) {
+    const mine = postsByVideo.get(v.id) ?? [];
+    const published = v.resource_item_id ? resourceById.get(v.resource_item_id) : undefined;
+    return (
+      <div className="border-t border-border-soft bg-bg px-5 py-4">
+        <form action={saveVideo} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <input type="hidden" name="id" value={v.id} />
+          <label className={labelClass}>
+            Title
+            <input name="title" required defaultValue={v.title} className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Type
+            <select name="kind" defaultValue={v.kind} className={inputClass}>
+              {Object.entries(KIND_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            Status
+            <select name="status" defaultValue={v.status} className={inputClass}>
+              {VIDEO_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            Topic or series
+            <input name="topic" defaultValue={v.topic ?? ""} className={inputClass} />
+          </label>
+          <label className={`${labelClass} sm:col-span-2`}>
+            Hook (the first line)
+            <input name="hook" defaultValue={v.hook ?? ""} className={inputClass} />
+          </label>
+          <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
+            <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
+            <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />
+          </div>
+          <div className={`${labelClass} sm:col-span-2`}>
+            {v.kind === "link" ? "Link" : v.kind === "document" ? "File or link" : "Video file or link"}
+            <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} accept={v.kind === "video" ? "video/*" : undefined} />
+          </div>
+          <label className={labelClass}>
+            Resource Center
+            <select name="resource_category" defaultValue={published?.category ?? ""} className={inputClass}>
+              <option value="">Not published</option>
+              {RESOURCE_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="self-end pb-2 text-xs font-normal text-ink-faint">
+            Picking Training, Replay or FAQ shows it to clients in their Resource Center (under Published) right away.
+          </p>
+          <label className={`${labelClass} sm:col-span-2`}>
+            Resource Center description (clients see this; for an FAQ, the answer)
+            <textarea name="resource_body" rows={2} defaultValue={published?.body ?? ""} className={inputClass} />
+          </label>
+          <label className={`${labelClass} sm:col-span-2`}>
+            Notes
+            <textarea name="notes" rows={2} defaultValue={v.notes ?? ""} className={inputClass} />
+          </label>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button type="submit" className={buttonClass}>
+              Save
+            </button>
+          </div>
+        </form>
+        <form action={deleteVideo} className="mt-2">
+          <input type="hidden" name="id" value={v.id} />
+          <ConfirmSubmitButton
+            confirmMessage={`Delete "${v.title}", its posts and any uploaded file? If it's published, it also comes out of the Resource Center. This cannot be undone.`}
+            className="text-xs font-semibold text-danger"
+          >
+            Delete video
+          </ConfirmSubmitButton>
+        </form>
+
+        <h3 className="mt-5 text-[13px] font-bold text-ink">Where it goes</h3>
+        <p className="text-xs text-ink-faint">
+          One entry per platform. Add a posted date when it&rsquo;s live, then update the numbers whenever you check.
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          {PLATFORMS.map((platform) => {
+            const p = mine.find((m) => m.platform === platform);
+            return (
+              <details key={platform} open={Boolean(p)} className="rounded-xl border border-border bg-surface">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">
+                  {PLATFORM_LABELS[platform]}
+                  <span className="ml-2 text-xs font-normal text-ink-faint">
+                    {p?.posted_date
+                      ? `Posted ${shortDate(p.posted_date)}`
+                      : p?.planned_date
+                        ? `Planned ${shortDate(p.planned_date)}`
+                        : platform === "instagram"
+                          ? "Optional: reuse it as a Reel"
+                          : "Not planned"}
+                  </span>
+                </summary>
+                <form action={savePost} className="grid grid-cols-2 gap-3 border-t border-border-soft px-4 py-3 sm:grid-cols-6">
+                  <input type="hidden" name="video_id" value={v.id} />
+                  <input type="hidden" name="platform" value={platform} />
+                  <label className={`${labelClass} sm:col-span-2`}>
+                    Planned
+                    <input name="planned_date" type="date" defaultValue={p?.planned_date ?? ""} className={inputClass} />
+                  </label>
+                  <label className={`${labelClass} sm:col-span-2`}>
+                    Posted
+                    <input name="posted_date" type="date" defaultValue={p?.posted_date ?? ""} className={inputClass} />
+                  </label>
+                  <label className={`${labelClass} col-span-2`}>
+                    Link to the post
+                    <input name="post_url" type="url" defaultValue={p?.post_url ?? ""} placeholder="https://" className={inputClass} />
+                  </label>
+                  {(["views", "likes", "comments", "shares", "clicks"] as const).map((k) => (
+                    <label key={k} className={labelClass}>
+                      {k[0].toUpperCase() + k.slice(1)}
+                      <input name={k} type="number" min={0} defaultValue={p?.[k] ?? 0} className={inputClass} />
+                    </label>
+                  ))}
+                  <div className="flex items-end gap-2">
+                    <button type="submit" className={buttonClass}>
+                      Save
+                    </button>
+                  </div>
+                </form>
+                {p && (
+                  <div className="border-t border-border-soft px-4 py-3">
+                    <div className="text-xs font-semibold text-ink-soft">
+                      Leads from this post: {leadsByPost.get(p.id) ?? 0}
+                    </div>
+                    <form action={addLeadFromPost} className="mt-2 flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="post_id" value={p.id} />
+                      <label className={labelClass}>
+                        Name
+                        <input name="name" required className={inputClass} />
+                      </label>
+                      <label className={labelClass}>
+                        Email
+                        <input name="email" type="email" required className={inputClass} />
+                      </label>
+                      <label className={labelClass}>
+                        Phone
+                        <input name="phone" className={inputClass} />
+                      </label>
+                      <button type="submit" className={buttonClass}>
+                        Add lead
+                      </button>
+                    </form>
+                  </div>
+                )}
+                {p && (
+                  <form action={deletePost} className="px-4 pb-3">
+                    <input type="hidden" name="id" value={p.id} />
+                    <button type="submit" className="text-xs font-semibold text-danger">
+                      Remove from {PLATFORM_LABELS[platform]}
+                    </button>
+                  </form>
+                )}
+              </details>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function videoRow(v: Video) {
+    const open = openVideo === v.id;
+    return (
+      <li key={v.id} id={`v-${v.id}`} className="border-b border-border-soft last:border-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div className="min-w-0">
+            <Link
+              href={open ? `/dashboard/resources?view=production` : `/dashboard/resources?view=production&video=${v.id}#v-${v.id}`}
+              className="font-semibold text-ink hover:text-accent"
+            >
+              {v.title}
+            </Link>
+            <span className="ml-2 rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{KIND_LABELS[v.kind] ?? v.kind}</span>
+            {v.resource_item_id && resourceById.get(v.resource_item_id) && (
+              <span className="ml-1.5 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success">
+                Published:{" "}
+                {RESOURCE_CATEGORIES.find((c) => c.value === resourceById.get(v.resource_item_id!)?.category)?.label}
+              </span>
+            )}
+            {v.topic && <span className="ml-2 text-xs text-ink-faint">{v.topic}</span>}
+            <div className="mt-1">{platformChips(v)}</div>
+          </div>
+          <div className="flex items-center gap-2">
+          <form action={setVideoStatus} className="flex items-center gap-2">
+            <input type="hidden" name="id" value={v.id} />
+            <select name="status" defaultValue={v.status} aria-label="Status" className="rounded-lg border border-border bg-bg px-2 py-1.5 text-xs font-semibold text-ink">
+              {VIDEO_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
+              Move
+            </button>
+          </form>
+          <form action={deleteVideo}>
+            <input type="hidden" name="id" value={v.id} />
+            <ConfirmSubmitButton
+              confirmMessage={`Delete "${v.title}", its posts and any uploaded file? If it's published, it also comes out of the Resource Center. This cannot be undone.`}
+              title="Delete video"
+              className="flex h-[30px] w-[30px] items-center justify-center rounded-lg border border-border text-ink-faint hover:border-danger hover:text-danger"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+              <span className="sr-only">Delete video</span>
+            </ConfirmSubmitButton>
+          </form>
+          </div>
+        </div>
+        {open && videoEditor(v)}
+      </li>
+    );
+  }
+
+  const videoList = (list: Video[], empty: string) =>
+    list.length === 0 ? (
+      <p className="px-5 py-4 text-sm text-ink-soft">{empty}</p>
+    ) : (
+      <ul>{list.map(videoRow)}</ul>
+    );
+
+  const postedVideos = videos.filter((v) => v.status === "posted");
+
+  return (
+    <div className="mt-6 flex flex-col gap-6">
+      <form action={addVideo} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
+        <label className={`${labelClass} min-w-[220px] flex-1`}>
+          New idea
+          <input name="title" required placeholder="What's it about?" className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Type
+          <select name="kind" defaultValue="video" className={inputClass}>
+            {Object.entries(KIND_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={`${labelClass} min-w-[220px] flex-1`}>
+          Notes (optional)
+          <input name="notes" className={inputClass} />
+        </label>
+        <button type="submit" className={buttonClass}>
+          Add idea
+        </button>
+      </form>
+
+      {topPosts.length > 0 && (
+        <div className="rounded-xl border border-border bg-surface px-5 py-4">
+          <h2 className="text-[13px] font-bold text-ink">Top posts</h2>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            {topPosts.map((p) => (
+              <li key={p.id} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate text-ink">
+                  {titleById.get(p.video_id) ?? "Video"}{" "}
+                  <span className="text-xs text-ink-faint">{PLATFORM_LABELS[p.platform as Platform]}</span>
+                </span>
+                <span className="shrink-0 font-semibold text-ink-soft">{num(p.views)} views</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {groups.map((g) => {
+        const list = videos.filter((v) => g.statuses.includes(v.status as VideoStatus));
+        return (
+          <section key={g.label}>
+            <h2 className="font-display text-lg font-bold text-ink">
+              {g.label} <span className="text-sm font-normal text-ink-faint">({list.length})</span>
+            </h2>
+            <div className="mt-2 rounded-xl border border-border bg-surface">{videoList(list, g.empty)}</div>
+          </section>
+        );
+      })}
+
+      <section>
+        <UrlDetails param="posted" open={postedOpen === "open" || postedVideos.some((v) => v.id === openVideo)}>
+          <summary className="cursor-pointer">
+            <h2 className="inline font-display text-lg font-bold text-ink">
+              Posted <span className="text-sm font-normal text-ink-faint">({postedVideos.length})</span>
+            </h2>
+          </summary>
+          <div className="mt-2 rounded-xl border border-border bg-surface">
+            {videoList(postedVideos, "Nothing posted yet.")}
+          </div>
+        </UrlDetails>
+      </section>
+    </div>
+  );
+}

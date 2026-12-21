@@ -875,6 +875,9 @@ export type Database = {
           caption: string | null
           captions: string[]
           hashtags: string[]
+          kind: string
+          file_path: string | null
+          resource_item_id: string | null
           notes: string | null
           source_url: string | null
           created_at: string
@@ -889,6 +892,9 @@ export type Database = {
           caption?: string | null
           captions?: string[]
           hashtags?: string[]
+          kind?: string
+          file_path?: string | null
+          resource_item_id?: string | null
           notes?: string | null
           source_url?: string | null
           created_at?: string
@@ -903,6 +909,9 @@ export type Database = {
           caption?: string | null
           captions?: string[]
           hashtags?: string[]
+          kind?: string
+          file_path?: string | null
+          resource_item_id?: string | null
           notes?: string | null
           source_url?: string | null
           created_at?: string

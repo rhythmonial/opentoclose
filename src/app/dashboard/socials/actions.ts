@@ -23,7 +23,15 @@ const ymd = (f: FormData, k: string) => {
   const v = text(f, k);
   return isYmd(v) ? v : null;
 };
-const refresh = () => revalidatePath("/dashboard/socials");
+const refresh = () => {
+  revalidatePath("/dashboard/socials");
+  revalidatePath("/dashboard/resources");
+  revalidatePath("/resources");
+};
+const KINDS = ["video", "document", "link"];
+const kindOf = (f: FormData) => (KINDS.includes(text(f, "kind")) ? text(f, "kind") : "video");
+const RESOURCE_CATEGORIES = ["training", "replay", "faq"];
+const FILES = "resource-files";
 
 export async function addVideo(formData: FormData) {
   const supabase = await dev();
@@ -33,6 +41,7 @@ export async function addVideo(formData: FormData) {
   await supabase.from("social_videos").insert({
     title,
     status: (VIDEO_STATUSES as readonly string[]).includes(status) ? status : "idea",
+    kind: kindOf(formData),
     notes: orNull(text(formData, "notes")),
   });
   refresh();
@@ -44,20 +53,75 @@ export async function saveVideo(formData: FormData) {
   const title = text(formData, "title");
   if (!supabase || !id || !title) return;
   const status = text(formData, "status");
+  const { data: before } = await supabase
+    .from("social_videos")
+    .select("file_path, resource_item_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!before) return;
+  // An uploaded file only counts if it's in this bucket's random folders.
+  const filePath = /^[0-9a-f-]{36}\/[^/]+$/i.test(text(formData, "file_path")) ? text(formData, "file_path") : null;
+  const sourceUrl = orNull(text(formData, "source_url"));
+
+  // Published to the Resource Center: keep its resource in step (title, link,
+  // description, tab); "Not published" takes it out.
+  const category = text(formData, "resource_category");
+  let resourceId = before.resource_item_id;
+  if (RESOURCE_CATEGORIES.includes(category)) {
+    const fields = { title, url: sourceUrl, body: orNull(text(formData, "resource_body")), category };
+    const { data: existing } = resourceId
+      ? await supabase.from("resource_items").select("id, category").eq("id", resourceId).maybeSingle()
+      : { data: null };
+    if (existing) {
+      const moved = existing.category !== category;
+      const { data: last } = moved
+        ? await supabase.from("resource_items").select("sort_order").eq("category", category).order("sort_order", { ascending: false }).limit(1).maybeSingle()
+        : { data: null };
+      await supabase
+        .from("resource_items")
+        .update(moved ? { ...fields, sort_order: (last?.sort_order ?? 0) + 1 } : fields)
+        .eq("id", existing.id);
+    } else {
+      const { data: last } = await supabase
+        .from("resource_items")
+        .select("sort_order")
+        .eq("category", category)
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const { data: made } = await supabase
+        .from("resource_items")
+        .insert({ ...fields, sort_order: (last?.sort_order ?? 0) + 1 })
+        .select("id")
+        .single();
+      resourceId = made?.id ?? null;
+    }
+  } else if (resourceId) {
+    await supabase.from("resource_items").delete().eq("id", resourceId);
+    resourceId = null;
+  }
+
   await supabase
     .from("social_videos")
     .update({
       title,
+      kind: kindOf(formData),
+      file_path: filePath,
+      resource_item_id: resourceId,
       status: (VIDEO_STATUSES as readonly string[]).includes(status) ? status : "idea",
       topic: orNull(text(formData, "topic")),
       hook: orNull(text(formData, "hook")),
       captions: formData.getAll("captions").map((c) => String(c).trim()).filter(Boolean).slice(0, 50),
       hashtags: formData.getAll("hashtags").map((c) => String(c).trim()).filter(Boolean).slice(0, 100),
       notes: orNull(text(formData, "notes")),
-      source_url: orNull(text(formData, "source_url")),
+      source_url: sourceUrl,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
+  // A replaced (or removed) upload is deleted.
+  if (before.file_path && before.file_path !== filePath) {
+    await supabase.storage.from(FILES).remove([before.file_path]);
+  }
   refresh();
 }
 
@@ -74,7 +138,14 @@ export async function deleteVideo(formData: FormData) {
   const supabase = await dev();
   const id = text(formData, "id");
   if (!supabase || !id) return;
+  const { data: v } = await supabase
+    .from("social_videos")
+    .select("file_path, resource_item_id")
+    .eq("id", id)
+    .maybeSingle();
   await supabase.from("social_videos").delete().eq("id", id);
+  if (v?.resource_item_id) await supabase.from("resource_items").delete().eq("id", v.resource_item_id);
+  if (v?.file_path) await supabase.storage.from(FILES).remove([v.file_path]);
   refresh();
 }
 

@@ -3,26 +3,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
-import { UrlDetails } from "@/components/UrlDetails";
-import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
-import { PickList } from "./PickList";
 import { easternYmd } from "@/lib/audits";
-import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platform, type VideoStatus } from "@/lib/socials";
+import { PLATFORMS, PLATFORM_LABELS, type Platform } from "@/lib/socials";
 import {
-  addLeadFromPost,
   addMember,
-  addVideo,
   deleteGroupDay,
   deleteMember,
-  deletePost,
-  deleteVideo,
   makeLeadFromMember,
   planPost,
   saveGroupDay,
-  savePost,
-  saveVideo,
   setMemberStatus,
-  setVideoStatus,
 } from "./actions";
 
 export const metadata: Metadata = { title: "Socials | OTC Setup with Josie" };
@@ -30,7 +20,6 @@ export const metadata: Metadata = { title: "Socials | OTC Setup with Josie" };
 type Video = Tables<"social_videos">;
 type Post = Tables<"social_posts">;
 type GroupDay = Tables<"social_group_log">;
-type Snippet = Tables<"social_snippets">;
 type Member = Tables<"social_group_members">;
 
 const inputClass =
@@ -46,15 +35,15 @@ const shortDate = (ymd: string | null) =>
   ymd ? new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
 const num = (n: number) => n.toLocaleString("en-US");
 
-// Content > Socials: the video library (ideas through posted, with where
-// each one went and its numbers) and the Facebook group's daily activity.
+// Content > Socials: the posting calendar (items from Resources > Production)
+// and the Facebook group's daily activity.
 export default async function SocialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; video?: string; posted?: string; month?: string }>;
+  searchParams: Promise<{ tab?: string; month?: string }>;
 }) {
-  const { tab: tabParam, video: openVideo, posted: postedOpen, month: monthParam } = await searchParams;
-  const tab = tabParam === "group" || tabParam === "calendar" ? tabParam : "videos";
+  const { tab: tabParam, month: monthParam } = await searchParams;
+  const tab = tabParam === "group" ? "group" : "calendar";
   const supabase = await createClient();
   const {
     data: { user },
@@ -66,42 +55,16 @@ export default async function SocialsPage({
   const today = easternYmd(new Date().toISOString());
   const weekStart = addDays(today, -6);
 
-  const [{ data: videoRows }, { data: postRows }, { data: logRows }, { data: snippetRows }, { data: memberRows }, { data: socialLeads }] = await Promise.all([
+  const [{ data: videoRows }, { data: postRows }, { data: logRows }, { data: memberRows }] = await Promise.all([
     supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
     supabase.from("social_posts").select("*"),
     supabase.from("social_group_log").select("*").order("log_date", { ascending: false }).limit(120),
-    supabase.from("social_snippets").select("*").order("created_at", { ascending: false }),
     supabase.from("social_group_members").select("*").order("created_at", { ascending: false }),
-    supabase.from("leads").select("id, social_post_id").not("social_post_id", "is", null),
   ]);
-  const snippets: Snippet[] = snippetRows ?? [];
-  // Captions and hashtags used before (and any saved in the old library), to
-  // pick from on each video.
-  const captionOptions = Array.from(
-    new Set([
-      ...(videoRows ?? []).flatMap((v) => v.captions ?? []),
-      ...snippets.filter((sn) => sn.kind === "caption").map((sn) => sn.body.trim()),
-    ]),
-  ).filter(Boolean);
-  const hashtagOptions = Array.from(
-    new Set([
-      ...(videoRows ?? []).flatMap((v) => v.hashtags ?? []),
-      ...snippets
-        .filter((sn) => sn.kind === "hashtags")
-        .flatMap((sn) => sn.body.split(/[\s,]+/))
-        .filter((t) => t.startsWith("#") && t.length > 1),
-    ]),
-  );
   const members: Member[] = memberRows ?? [];
-  const leadsByPost = new Map<string, number>();
-  for (const l of socialLeads ?? []) {
-    if (l.social_post_id) leadsByPost.set(l.social_post_id, (leadsByPost.get(l.social_post_id) ?? 0) + 1);
-  }
   const videos: Video[] = videoRows ?? [];
   const posts: Post[] = postRows ?? [];
   const log: GroupDay[] = logRows ?? [];
-  const postsByVideo = new Map<string, Post[]>();
-  for (const p of posts) postsByVideo.set(p.video_id, [...(postsByVideo.get(p.video_id) ?? []), p]);
 
   // --- This week ---
   const postedThisWeek = posts.filter((p) => p.posted_date && p.posted_date >= weekStart);
@@ -118,10 +81,6 @@ export default async function SocialsPage({
   for (let d = activeDays.has(today) ? today : addDays(today, -1); activeDays.has(d); d = addDays(d, -1)) streak += 1;
 
   const titleById = new Map(videos.map((v) => [v.id, v.title]));
-  const topPosts = posts
-    .filter((p) => p.posted_date && p.views > 0)
-    .sort((a, b) => b.views - a.views)
-    .slice(0, 3);
 
   const stat = (label: string, value: string, sub?: string) => (
     <div className="rounded-xl border border-border bg-surface p-4">
@@ -141,238 +100,6 @@ export default async function SocialsPage({
       {label}
     </Link>
   );
-
-  // --- Videos ---
-  const groups: { label: string; statuses: VideoStatus[]; empty: string }[] = [
-    { label: "Ideas", statuses: ["idea"], empty: "No ideas yet. Add one above." },
-    { label: "In production", statuses: ["scripted", "filmed", "edited"], empty: "Nothing in production." },
-    { label: "Ready to post", statuses: ["ready"], empty: "Nothing ready." },
-  ];
-
-  function platformChips(v: Video) {
-    const mine = postsByVideo.get(v.id) ?? [];
-    return (
-      <span className="flex flex-wrap gap-1.5">
-        {mine.map((p) => (
-          <span
-            key={p.id}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-              p.posted_date ? "bg-success-soft text-success" : "bg-accent-soft text-accent"
-            }`}
-          >
-            {PLATFORM_LABELS[p.platform as Platform]}
-            {p.posted_date ? ` \u00b7 ${num(p.views)} views` : p.planned_date ? ` \u00b7 ${shortDate(p.planned_date)}` : ""}
-          </span>
-        ))}
-      </span>
-    );
-  }
-
-  function videoEditor(v: Video) {
-    const mine = postsByVideo.get(v.id) ?? [];
-    return (
-      <div className="border-t border-border-soft bg-bg px-5 py-4">
-        <form action={saveVideo} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <input type="hidden" name="id" value={v.id} />
-          <label className={`${labelClass} sm:col-span-2`}>
-            Title
-            <input name="title" required defaultValue={v.title} className={inputClass} />
-          </label>
-          <label className={labelClass}>
-            Status
-            <select name="status" defaultValue={v.status} className={inputClass}>
-              {VIDEO_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            Topic or series
-            <input name="topic" defaultValue={v.topic ?? ""} className={inputClass} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Hook (the first line)
-            <input name="hook" defaultValue={v.hook ?? ""} className={inputClass} />
-          </label>
-          <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
-            <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
-            <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />
-          </div>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Video file or folder link
-            <input name="source_url" type="url" defaultValue={v.source_url ?? ""} placeholder="https://" className={inputClass} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Notes
-            <textarea name="notes" rows={2} defaultValue={v.notes ?? ""} className={inputClass} />
-          </label>
-          <div className="flex items-center gap-2 sm:col-span-2">
-            <button type="submit" className={buttonClass}>
-              Save video
-            </button>
-          </div>
-        </form>
-        <form action={deleteVideo} className="mt-2">
-          <input type="hidden" name="id" value={v.id} />
-          <ConfirmSubmitButton
-            confirmMessage={`Delete "${v.title}" and its posts? This cannot be undone.`}
-            className="text-xs font-semibold text-danger"
-          >
-            Delete video
-          </ConfirmSubmitButton>
-        </form>
-
-        <h3 className="mt-5 text-[13px] font-bold text-ink">Where it goes</h3>
-        <p className="text-xs text-ink-faint">
-          One entry per platform. Add a posted date when it&rsquo;s live, then update the numbers whenever you check.
-        </p>
-        <div className="mt-3 flex flex-col gap-3">
-          {PLATFORMS.map((platform) => {
-            const p = mine.find((m) => m.platform === platform);
-            return (
-              <details key={platform} open={Boolean(p)} className="rounded-xl border border-border bg-surface">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">
-                  {PLATFORM_LABELS[platform]}
-                  <span className="ml-2 text-xs font-normal text-ink-faint">
-                    {p?.posted_date
-                      ? `Posted ${shortDate(p.posted_date)}`
-                      : p?.planned_date
-                        ? `Planned ${shortDate(p.planned_date)}`
-                        : platform === "instagram"
-                          ? "Optional: reuse it as a Reel"
-                          : "Not planned"}
-                  </span>
-                </summary>
-                <form action={savePost} className="grid grid-cols-2 gap-3 border-t border-border-soft px-4 py-3 sm:grid-cols-6">
-                  <input type="hidden" name="video_id" value={v.id} />
-                  <input type="hidden" name="platform" value={platform} />
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Planned
-                    <input name="planned_date" type="date" defaultValue={p?.planned_date ?? ""} className={inputClass} />
-                  </label>
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Posted
-                    <input name="posted_date" type="date" defaultValue={p?.posted_date ?? ""} className={inputClass} />
-                  </label>
-                  <label className={`${labelClass} col-span-2`}>
-                    Link to the post
-                    <input name="post_url" type="url" defaultValue={p?.post_url ?? ""} placeholder="https://" className={inputClass} />
-                  </label>
-                  {(["views", "likes", "comments", "shares", "clicks"] as const).map((k) => (
-                    <label key={k} className={labelClass}>
-                      {k[0].toUpperCase() + k.slice(1)}
-                      <input name={k} type="number" min={0} defaultValue={p?.[k] ?? 0} className={inputClass} />
-                    </label>
-                  ))}
-                  <div className="flex items-end gap-2">
-                    <button type="submit" className={buttonClass}>
-                      Save
-                    </button>
-                  </div>
-                </form>
-                {p && (
-                  <div className="border-t border-border-soft px-4 py-3">
-                    <div className="text-xs font-semibold text-ink-soft">
-                      Leads from this post: {leadsByPost.get(p.id) ?? 0}
-                    </div>
-                    <form action={addLeadFromPost} className="mt-2 flex flex-wrap items-end gap-2">
-                      <input type="hidden" name="post_id" value={p.id} />
-                      <label className={labelClass}>
-                        Name
-                        <input name="name" required className={inputClass} />
-                      </label>
-                      <label className={labelClass}>
-                        Email
-                        <input name="email" type="email" required className={inputClass} />
-                      </label>
-                      <label className={labelClass}>
-                        Phone
-                        <input name="phone" className={inputClass} />
-                      </label>
-                      <button type="submit" className={buttonClass}>
-                        Add lead
-                      </button>
-                    </form>
-                  </div>
-                )}
-                {p && (
-                  <form action={deletePost} className="px-4 pb-3">
-                    <input type="hidden" name="id" value={p.id} />
-                    <button type="submit" className="text-xs font-semibold text-danger">
-                      Remove from {PLATFORM_LABELS[platform]}
-                    </button>
-                  </form>
-                )}
-              </details>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  function videoRow(v: Video) {
-    const open = openVideo === v.id;
-    return (
-      <li key={v.id} id={`v-${v.id}`} className="border-b border-border-soft last:border-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-          <div className="min-w-0">
-            <Link
-              href={open ? `/dashboard/socials?tab=videos` : `/dashboard/socials?tab=videos&video=${v.id}#v-${v.id}`}
-              className="font-semibold text-ink hover:text-accent"
-            >
-              {v.title}
-            </Link>
-            {v.topic && <span className="ml-2 text-xs text-ink-faint">{v.topic}</span>}
-            <div className="mt-1">{platformChips(v)}</div>
-          </div>
-          <div className="flex items-center gap-2">
-          <form action={setVideoStatus} className="flex items-center gap-2">
-            <input type="hidden" name="id" value={v.id} />
-            <select name="status" defaultValue={v.status} aria-label="Status" className="rounded-lg border border-border bg-bg px-2 py-1.5 text-xs font-semibold text-ink">
-              {VIDEO_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
-              Move
-            </button>
-          </form>
-          <form action={deleteVideo}>
-            <input type="hidden" name="id" value={v.id} />
-            <ConfirmSubmitButton
-              confirmMessage={`Delete "${v.title}" and its posts? This cannot be undone.`}
-              title="Delete video"
-              className="flex h-[30px] w-[30px] items-center justify-center rounded-lg border border-border text-ink-faint hover:border-danger hover:text-danger"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M3 6h18" />
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                <path d="M10 11v6M14 11v6" />
-              </svg>
-              <span className="sr-only">Delete video</span>
-            </ConfirmSubmitButton>
-          </form>
-          </div>
-        </div>
-        {open && videoEditor(v)}
-      </li>
-    );
-  }
-
-  const videoList = (list: Video[], empty: string) =>
-    list.length === 0 ? (
-      <p className="px-5 py-4 text-sm text-ink-soft">{empty}</p>
-    ) : (
-      <ul>{list.map(videoRow)}</ul>
-    );
-
-  const postedVideos = videos.filter((v) => v.status === "posted");
 
   // --- Facebook group ---
   const todayLog = log.find((l) => l.log_date === today);
@@ -427,7 +154,7 @@ export default async function SocialsPage({
           Add to the calendar
           <select name="video_id" required defaultValue="" className={inputClass}>
             <option value="" disabled>
-              Pick a video
+              Pick an item
             </option>
             {videos.map((v) => (
               <option key={v.id} value={v.id}>
@@ -454,10 +181,10 @@ export default async function SocialsPage({
         <button type="submit" className={buttonClass}>
           Add
         </button>
-        {videos.length === 0 && <p className="basis-full text-xs text-ink-faint">Add a video idea on the Videos tab first.</p>}
+        {videos.length === 0 && <p className="basis-full text-xs text-ink-faint">Add an idea in Resources, Production first.</p>}
       </form>
       <p className="mt-2 text-xs text-ink-faint">
-        Solid is posted, outlined is planned. Click one to open the video. You can also set a planned date inside any video, under Where it goes.
+        Solid is posted, outlined is planned. Click one to open it in Resources, Production. You can also set a planned date inside any item, under Where it goes.
       </p>
       <div className="mt-3 overflow-x-auto">
         <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">
@@ -479,7 +206,7 @@ export default async function SocialsPage({
                   {items.map((it, n) => (
                     <Link
                       key={n}
-                      href={`/dashboard/socials?tab=videos&video=${it.id}#v-${it.id}`}
+                      href={`/dashboard/resources?view=production&video=${it.id}#v-${it.id}`}
                       className={`truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                         it.posted ? "bg-accent text-white" : "border border-accent text-accent"
                       }`}
@@ -523,7 +250,7 @@ export default async function SocialsPage({
                   <td className="px-4 py-2.5 text-ink-soft">{PLATFORM_LABELS[it.platform]}</td>
                   <td className="px-4 py-2.5">
                     <Link
-                      href={`/dashboard/socials?tab=videos&video=${it.id}#v-${it.id}`}
+                      href={`/dashboard/resources?view=production&video=${it.id}#v-${it.id}`}
                       className="font-semibold text-ink hover:text-accent"
                     >
                       {it.video}
@@ -559,71 +286,12 @@ export default async function SocialsPage({
       </div>
 
       <nav className="mt-6 flex gap-6 border-b border-border">
-        {tabLink("videos", "Videos")}
         {tabLink("calendar", "Calendar")}
         {tabLink("group", "Facebook group")}
       </nav>
 
       {tab === "calendar" ? (
         calendar
-      ) : tab === "videos" ? (
-        <div className="mt-6 flex flex-col gap-6">
-          <form action={addVideo} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
-            <label className={`${labelClass} min-w-[220px] flex-1`}>
-              New idea
-              <input name="title" required placeholder="What's the video about?" className={inputClass} />
-            </label>
-            <label className={`${labelClass} min-w-[220px] flex-1`}>
-              Notes (optional)
-              <input name="notes" className={inputClass} />
-            </label>
-            <button type="submit" className={buttonClass}>
-              Add idea
-            </button>
-          </form>
-
-          {topPosts.length > 0 && (
-            <div className="rounded-xl border border-border bg-surface px-5 py-4">
-              <h2 className="text-[13px] font-bold text-ink">Top posts</h2>
-              <ul className="mt-2 flex flex-col gap-1 text-sm">
-                {topPosts.map((p) => (
-                  <li key={p.id} className="flex justify-between gap-3">
-                    <span className="min-w-0 truncate text-ink">
-                      {titleById.get(p.video_id) ?? "Video"}{" "}
-                      <span className="text-xs text-ink-faint">{PLATFORM_LABELS[p.platform as Platform]}</span>
-                    </span>
-                    <span className="shrink-0 font-semibold text-ink-soft">{num(p.views)} views</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {groups.map((g) => {
-            const list = videos.filter((v) => g.statuses.includes(v.status as VideoStatus));
-            return (
-              <section key={g.label}>
-                <h2 className="font-display text-lg font-bold text-ink">
-                  {g.label} <span className="text-sm font-normal text-ink-faint">({list.length})</span>
-                </h2>
-                <div className="mt-2 rounded-xl border border-border bg-surface">{videoList(list, g.empty)}</div>
-              </section>
-            );
-          })}
-
-          <section>
-            <UrlDetails param="posted" open={postedOpen === "open" || postedVideos.some((v) => v.id === openVideo)}>
-              <summary className="cursor-pointer">
-                <h2 className="inline font-display text-lg font-bold text-ink">
-                  Posted <span className="text-sm font-normal text-ink-faint">({postedVideos.length})</span>
-                </h2>
-              </summary>
-              <div className="mt-2 rounded-xl border border-border bg-surface">
-                {videoList(postedVideos, "Nothing posted yet.")}
-              </div>
-            </UrlDetails>
-          </section>
-        </div>
       ) : (
         <div className="mt-6 flex flex-col gap-6">
           <section className="rounded-xl border border-border bg-surface p-5">
