@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Projects | OTC Setup with Josie" };
+export const metadata: Metadata = { title: "Setups | OTC Setup with Josie" };
 
 const STAGE_LABEL: Record<string, string> = { "Getting Started": "Not Started" };
 const day = (iso: string) =>
@@ -122,7 +122,7 @@ export default async function ProjectsPage({
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Projects</h1>
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Setups</h1>
       <p className="mt-1 text-sm text-ink-soft">
         Every setup in progress. New setups are founding members; existing setups came from an audit.
       </p>

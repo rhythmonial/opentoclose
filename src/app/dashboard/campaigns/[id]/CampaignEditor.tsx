@@ -181,7 +181,7 @@ export function CampaignEditor({
   return (
     <div className="mt-5 flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/dashboard/contacts/campaigns" className="text-sm font-medium text-accent">
+        <Link href="/dashboard/campaigns" className="text-sm font-medium text-accent">
           &larr; All campaigns
         </Link>
         <div className="flex items-center gap-3 text-xs text-ink-faint">

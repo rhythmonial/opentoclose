@@ -6,18 +6,27 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-// The CRM dropdown: Contacts (its tabs include Clients) and Stripe. Staff who
-// can't see Contacts get a plain Clients link instead.
+// Projects: every setup (New and Existing) and the document library.
+const PROJECT_LINKS = [
+  { href: "/dashboard/projects", label: "Setups", dev: false },
+  { href: "/dashboard/documents", label: "Documents", dev: true },
+];
+
+// Content: social media, the Step Builder (the lessons each setup works
+// through) and the Resource Center.
 const CONTENT_LINKS = [
   { href: "/dashboard/socials", label: "Socials" },
-  { href: "/dashboard/tasks", label: "Setups" },
+  { href: "/dashboard/tasks", label: "Step Builder" },
   { href: "/dashboard/resources", label: "Resources" },
-  { href: "/dashboard/documents", label: "Documents" },
 ];
+
+// The CRM dropdown: Contacts (its tabs include Clients), Campaigns and
+// Stripe. Staff who can't see Contacts get a plain Clients link instead.
 
 const CRM_LINKS = [
   { href: "/dashboard/clients", label: "Clients", dev: false, devHidden: true },
   { href: "/dashboard/contacts", label: "Contacts", dev: true, devHidden: false },
+  { href: "/dashboard/campaigns", label: "Campaigns", dev: true, devHidden: false },
   { href: "/dashboard/stripe", label: "Stripe", dev: true, devHidden: false },
 ];
 
@@ -102,14 +111,11 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
           Dashboard
         </Link>
 
-        <Link
-          href="/dashboard/projects"
-          className={`flex shrink-0 items-center whitespace-nowrap text-xs sm:text-sm ${
-            pathname.startsWith("/dashboard/projects") ? "font-semibold text-ink" : "font-medium text-ink-soft"
-          }`}
-        >
-          Projects
-        </Link>
+        <NavMenu
+          label="Projects"
+          pathname={pathname}
+          items={PROJECT_LINKS.filter((l) => isDev || !l.dev).map((l) => ({ ...l, badge: 0 }))}
+        />
 
         <NavMenu
           label="CRM"

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { sesConfigured } from "@/lib/ses";
-import { ContactsTabs } from "../../ContactsTabs";
 import { CampaignEditor } from "./CampaignEditor";
 
 export const metadata: Metadata = { title: "Campaign | OTC Setup with Josie" };
@@ -67,8 +66,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
-      <ContactsTabs active="campaigns" />
+      <h1 className="font-display text-2xl font-bold text-navy">Campaigns</h1>
       <CampaignEditor
         campaign={campaign}
         tagOptions={[...tagCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))}

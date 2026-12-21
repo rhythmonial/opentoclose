@@ -34,7 +34,7 @@ export async function createCampaign() {
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Couldn't create the campaign.");
-  redirect(`/dashboard/contacts/campaigns/${data.id}`);
+  redirect(`/dashboard/campaigns/${data.id}`);
 }
 
 export async function duplicateCampaign(id: string) {
@@ -47,7 +47,7 @@ export async function duplicateCampaign(id: string) {
     .insert({ name: `${c.name} (copy)`, subject: c.subject, preview_text: c.preview_text, format: c.format, body: c.body, tags: c.tags, exclude_tags: c.exclude_tags, stages: c.stages })
     .select("id")
     .single();
-  if (data) redirect(`/dashboard/contacts/campaigns/${data.id}`);
+  if (data) redirect(`/dashboard/campaigns/${data.id}`);
 }
 
 export type CampaignDraft = {
@@ -200,7 +200,7 @@ export async function startCampaign(id: string): Promise<Result & { total?: numb
     if (error) return { ok: false, error: error.message };
   }
   await supabase.from("email_campaigns").update({ status: "sending", started_at: new Date().toISOString() }).eq("id", id);
-  revalidatePath("/dashboard/contacts/campaigns");
+  revalidatePath("/dashboard/campaigns");
   return { ok: true, total: list.length };
 }
 
@@ -259,7 +259,7 @@ export async function sendBatch(id: string): Promise<Result & { left?: number; s
     .eq("status", "queued");
   if (!count) {
     await supabase.from("email_campaigns").update({ status: "sent", finished_at: new Date().toISOString() }).eq("id", id);
-    revalidatePath("/dashboard/contacts/campaigns");
+    revalidatePath("/dashboard/campaigns");
   }
   return { ok: true, left: count ?? 0, sent, failed };
 }
@@ -270,7 +270,7 @@ export async function cancelCampaign(id: string): Promise<Result> {
   const supabase = await staff();
   await supabase.from("email_sends").update({ status: "skipped" }).eq("campaign_id", id).eq("status", "queued");
   await supabase.from("email_campaigns").update({ status: "canceled", finished_at: new Date().toISOString() }).eq("id", id);
-  revalidatePath("/dashboard/contacts/campaigns");
+  revalidatePath("/dashboard/campaigns");
   return { ok: true };
 }
 
@@ -278,7 +278,7 @@ export async function deleteCampaign(id: string) {
   if (!UUID.test(id)) return;
   const supabase = await staff();
   await supabase.from("email_campaigns").delete().eq("id", id).in("status", ["draft", "scheduled", "canceled"]);
-  redirect("/dashboard/contacts/campaigns");
+  redirect("/dashboard/campaigns");
 }
 
 // A new draft campaign for everyone who opened this one: they're tagged
@@ -322,5 +322,5 @@ export async function createCampaignForOpeners(formData: FormData) {
     .select("id")
     .single();
   revalidatePath("/dashboard/contacts");
-  if (data) redirect(`/dashboard/contacts/campaigns/${data.id}`);
+  if (data) redirect(`/dashboard/campaigns/${data.id}`);
 }

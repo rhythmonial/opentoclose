@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { sesConfigured } from "@/lib/ses";
-import { ContactsTabs } from "../ContactsTabs";
 import { createCampaign } from "./actions";
 
 export const metadata: Metadata = { title: "Campaigns | OTC Setup with Josie" };
@@ -55,8 +54,7 @@ export default async function CampaignsPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
-      <ContactsTabs active="campaigns" />
+      <h1 className="font-display text-2xl font-bold text-navy">Campaigns</h1>
       {!sesConfigured() && (
         <p className="mt-4 rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm text-navy">
           Amazon SES isn&rsquo;t connected yet, so campaigns can be written and previewed but not sent. Add the AWS_SES keys in Vercel to turn on sending.
@@ -85,7 +83,7 @@ export default async function CampaignsPage() {
             {(campaigns ?? []).map((c) => (
               <tr key={c.id} className="border-b border-border-soft last:border-b-0 hover:bg-accent-soft/20">
                 <td className="px-3 py-2">
-                  <Link href={`/dashboard/contacts/campaigns/${c.id}`} className="font-medium text-ink hover:text-accent">
+                  <Link href={`/dashboard/campaigns/${c.id}`} className="font-medium text-ink hover:text-accent">
                     {c.name}
                   </Link>
                   {c.subject && <div className="text-xs text-ink-faint">{c.subject}</div>}
@@ -97,7 +95,7 @@ export default async function CampaignsPage() {
                 <td className="px-3 py-2">
                   {c.status === "draft" ? null : (opened.get(c.id) ?? 0) > 0 ? (
                     <Link
-                      href={`/dashboard/contacts/campaigns/${c.id}/opens`}
+                      href={`/dashboard/campaigns/${c.id}/opens`}
                       className="font-semibold text-accent hover:underline"
                       title="See who opened it"
                     >

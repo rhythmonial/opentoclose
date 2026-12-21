@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ContactsTabs } from "../../../ContactsTabs";
 import { createCampaignForOpeners } from "../../actions";
 
 export const metadata: Metadata = { title: "Opens | OTC Setup with Josie" };
@@ -65,11 +64,10 @@ export default async function CampaignOpensPage({ params }: { params: Promise<{ 
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
-      <ContactsTabs active="campaigns" />
+      <h1 className="font-display text-2xl font-bold text-navy">Campaigns</h1>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/dashboard/contacts/campaigns" className="text-xs font-semibold text-accent">
+          <Link href="/dashboard/campaigns" className="text-xs font-semibold text-accent">
             &larr; Campaigns
           </Link>
           <h2 className="mt-1 font-display text-lg font-bold text-ink">
