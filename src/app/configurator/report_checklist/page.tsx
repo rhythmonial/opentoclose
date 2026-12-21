@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanReport } from "@/lib/auditReport";
 import { reportTodos, targetDone, targetName } from "@/lib/reportChecklist";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { ReportTodoItem } from "./ReportTodoItem";
 import { loadSetupLesson, SetupShell } from "../_setup/shell";
 
@@ -37,7 +38,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
     const ticked = new Set(checks?.checked ?? []);
     const skipped = new Set(checks?.skipped ?? []);
     const notes = (checks?.notes ?? {}) as Record<string, string>;
-    const steps = audit ? reportTodos(cleanReport(audit.report).checklist) : [];
+    const steps = audit ? reportTodos(cleanReport(audit.report).checklist, await loadAuditChecklist()) : [];
 
     let total = 0;
     let done = 0;

@@ -3,7 +3,10 @@
 // Values are saved in the report's `checklist` (item key -> value; an
 // item's extra box is saved as `<key>__detail`).
 
-export type ChecklistItem =
+// `reportLabel` is the client's heading when it's been edited in the steps
+// builder (Audit Setups); otherwise reportLabel() works it out.
+export type ChecklistItem = ChecklistItemBase & { reportLabel?: string };
+type ChecklistItemBase =
   | { key: string; type: "text" | "textarea"; label: string; placeholder?: string; report?: string }
   | { key: string; type: "select"; label: string; options: string[] }
   | { key: string; type: "multiselect"; label: string; options: string[] }
@@ -1449,6 +1452,8 @@ const INTAKE_LABELS: Record<string, string> = {
 
 // The item's heading in the client's report (null: not in the report).
 export function reportLabel(item: ChecklistItem): string | null {
+  if (item.key in REPORT_LABELS && REPORT_LABELS[item.key] === null) return null;
+  if (item.reportLabel) return item.reportLabel;
   if (item.key in REPORT_LABELS) return REPORT_LABELS[item.key];
   const intake = item.key.match(/^(?:buyer|seller|listing)_intake_(.+)$/);
   if (intake && INTAKE_LABELS[intake[1]]) return INTAKE_LABELS[intake[1]];
@@ -1479,4 +1484,35 @@ export function cleanChecklist(raw: unknown): ChecklistValues {
     else if (Array.isArray(v)) out[k] = v.filter((x): x is string => typeof x === "string").slice(0, 50).map((x) => x.slice(0, 200));
   }
   return out;
+}
+
+// Audit Setups (steps builder): edits to the checklist's names and the
+// client's wording, saved as overrides (id -> text). Ids:
+//   step:<step key>                 a step's title
+//   section:<step key>:<index>      a section's title
+//   group:<step key>:<group>        a group heading (all its sections)
+//   label:<item key>                an item's name on the form
+//   client_label:<item key>         the item's heading in the client's report
+//   <field>:<item key>              its client text (report, reportYes, ...)
+export const CLIENT_TEXT_FIELDS = ["report", "reportYes", "reportNo", "reportOn", "reportOff", "reportNone"] as const;
+export type AuditOverrides = Record<string, string>;
+
+export function applyAuditOverrides(base: ChecklistStep[], o: AuditOverrides): ChecklistStep[] {
+  if (Object.keys(o).length === 0) return base;
+  return base.map((step) => ({
+    ...step,
+    title: o[`step:${step.key}`] || step.title,
+    sections: step.sections.map((sec, i) => ({
+      ...sec,
+      title: sec.title ? o[`section:${step.key}:${i}`] || sec.title : sec.title,
+      group: sec.group ? o[`group:${step.key}:${sec.group}`] || sec.group : sec.group,
+      items: sec.items.map((item) => {
+        const next: Record<string, unknown> = { ...item };
+        if (o[`label:${item.key}`]) next.label = o[`label:${item.key}`];
+        if (o[`client_label:${item.key}`]) next.reportLabel = o[`client_label:${item.key}`];
+        for (const f of CLIENT_TEXT_FIELDS) if (f in item && o[`${f}:${item.key}`]) next[f] = o[`${f}:${item.key}`];
+        return next as ChecklistItem;
+      }),
+    })),
+  }));
 }

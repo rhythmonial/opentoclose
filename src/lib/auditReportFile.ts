@@ -1,6 +1,7 @@
 import "server-only";
 import { cleanReport } from "@/lib/auditReport";
 import { auditReportPdf } from "@/lib/auditReportPdf";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { formatYmd } from "@/lib/audits";
 import type { Tables } from "@/lib/supabase/types";
 
@@ -27,6 +28,7 @@ export async function auditReportResponse(
     logo,
     fee: r.fee,
     payUrl: `${origin}/audit/setup/${r.id}`,
+    checklist: await loadAuditChecklist(),
   });
   const file = `OTC Audit Report - ${r.name} (${r.team_name})`.replace(/[^\w ().-]+/g, "").slice(0, 120);
   return new Response(Buffer.from(pdf), {

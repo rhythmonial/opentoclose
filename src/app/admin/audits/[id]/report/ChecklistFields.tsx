@@ -9,6 +9,7 @@ import {
   reportLabel,
   withCommas,
   type ChecklistItem,
+  type ChecklistStep,
   type ChecklistValues,
 } from "@/lib/auditChecklist";
 
@@ -65,13 +66,16 @@ function ItemLabel({ item }: { item: ChecklistItem }) {
 export function ChecklistFields({
   values,
   onChange,
+  checklist = AUDIT_CHECKLIST,
 }: {
   values: ChecklistValues;
+  // The checklist with Audit Setups' edits.
+  checklist?: ChecklistStep[];
   onChange: (key: string, value: string | boolean | string[]) => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      {AUDIT_CHECKLIST.map((step, i) => (
+      {checklist.map((step, i) => (
         <section key={step.key} className="rounded-xl border border-border bg-surface">
           <h2 className="rounded-t-xl bg-navy px-5 py-3 font-display text-lg font-bold text-white">
             <span className="text-gold">Step {i + 1}</span> &middot; {step.title}

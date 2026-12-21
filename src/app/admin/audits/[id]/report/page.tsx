@@ -3,6 +3,7 @@ import { cleanReport } from "@/lib/auditReport";
 import { formatYmd, easternYmd } from "@/lib/audits";
 import { requireStaff } from "../../staff";
 import { ReportForm } from "./ReportForm";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 
 // The tab's title, which is also the PDF's file name.
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -38,6 +39,7 @@ export default async function AuditReportPage({
       initial={cleanReport(r.report)}
       initialComplete={Boolean(r.report_completed_at)}
       initialReportLinked={Boolean(r.report_link)}
+      checklist={await loadAuditChecklist()}
     />
   );
 }

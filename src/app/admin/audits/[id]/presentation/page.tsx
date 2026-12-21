@@ -3,6 +3,7 @@ import { cleanReport } from "@/lib/auditReport";
 import { easternYmd, formatYmd } from "@/lib/audits";
 import { slideOptions, SLIDES_BUCKET } from "@/lib/auditSlides";
 import { reportEntries } from "@/lib/auditReportPdf";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { siteOrigin } from "@/lib/site-origin";
 import { requireStaff } from "../../staff";
 import { PresentationEditor, type EditorSlide } from "./PresentationEditor";
@@ -47,7 +48,8 @@ export default async function PresentationPage({
     url: urlFor.get(s.image_path) ?? null,
   }));
   const { slide } = await searchParams;
-  const entries = reportEntries(cleanReport(r.report).checklist);
+  const checklist = await loadAuditChecklist();
+  const entries = reportEntries(cleanReport(r.report).checklist, checklist);
   const origin = await siteOrigin();
 
   return (
@@ -59,7 +61,7 @@ export default async function PresentationPage({
       initialDelivered={r.delivered_at ? easternYmd(r.delivered_at) : null}
       fee={r.fee}
       initialSlides={slides}
-      groups={slideOptions(entries)}
+      groups={slideOptions(entries, checklist)}
       entries={entries}
       clientUrl={`${origin}/audit/slides/${r.id}`}
       walkthroughSet={r.video_link === `${origin}/audit/slides/${r.id}`}

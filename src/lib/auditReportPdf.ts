@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { REPORT_AREAS, REPORT_PARTS, type AuditReport } from "@/lib/auditReport";
 import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
-import { AUDIT_CHECKLIST, REPORT_PAIRS, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
+import { AUDIT_CHECKLIST, REPORT_PAIRS, type ChecklistStep, duplicateNames, prefixCheck, reportLabel, withCommas, type ChecklistItem, type ChecklistValues } from "@/lib/auditChecklist";
 
 // The standard PDF fonts only cover basic Latin, so curly quotes and the
 // like become plain ones (anything else outside it becomes "?").
@@ -225,7 +225,10 @@ export async function auditReportPdf({
   logo,
   fee,
   payUrl,
+  checklist = AUDIT_CHECKLIST,
 }: {
+  // The audit checklist with Audit Setups' edits.
+  checklist?: ChecklistStep[];
   name: string;
   team: string;
   auditDate: string;
@@ -329,7 +332,7 @@ export async function auditReportPdf({
 
   // The checklist: each step with what was found and recommended (steps
   // with nothing filled in are left out).
-  checklistBlocks(w, report.checklist, heading);
+  checklistBlocks(w, report.checklist, heading, checklist);
 
   if (filled(report.summary)) {
     heading("Summary");
@@ -412,9 +415,9 @@ const FACT_TYPES = new Set(["select", "multiselect", "number", "checklist"]);
 
 // What the client's report says for each answered item: its heading and
 // its text (a list's names on their own lines), for the presentation.
-export function reportEntries(v: ChecklistValues): Record<string, { label: string; text: string }> {
+export function reportEntries(v: ChecklistValues, checklist: ChecklistStep[] = AUDIT_CHECKLIST): Record<string, { label: string; text: string }> {
   const out: Record<string, { label: string; text: string }> = {};
-  for (const step of AUDIT_CHECKLIST)
+  for (const step of checklist)
     for (const sec of step.sections)
       for (const item of sec.items) {
         const o = itemOutput(item, v);
@@ -497,7 +500,7 @@ function itemOutputAs(item: ChecklistItem, v: ChecklistValues): Output | null {
   }
 }
 
-function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
+function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading, checklist: ChecklistStep[]) {
   const pairOf = new Map(REPORT_PAIRS.flatMap(([a, b]) => [[a, b] as const]));
   // A to-do's heading: a checkbox the client can tick in their PDF viewer
   // (and save), then its title.
@@ -523,7 +526,7 @@ function checklistBlocks(w: Writer, values: ChecklistValues, heading: Heading) {
   };
   const line = (o: { label: string; text: string }, x: number, width: number) =>
     w.runs([{ text: `${o.label}: `, bold: true }, { text: o.text }], { x, width, size: 10.5 });
-  AUDIT_CHECKLIST.forEach((step) => {
+  checklist.forEach((step) => {
     const sections = step.sections
       .map((sec) => ({ sec, outs: sec.items.map((i) => itemOutput(i, values)).filter((o) => o !== null) }))
       // A section with only the integrations list still counts if anything's checked.

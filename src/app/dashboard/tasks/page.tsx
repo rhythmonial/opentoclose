@@ -1,4 +1,9 @@
+import { Fragment } from "react";
 import { redirect } from "next/navigation";
+import { UrlDetails } from "@/components/UrlDetails";
+import { AUDIT_CHECKLIST } from "@/lib/auditChecklist";
+import { loadAuditOverrides } from "@/lib/auditChecklistServer";
+import { AuditChecklistEditor } from "./AuditChecklistEditor";
 import { createClient } from "@/lib/supabase/server";
 import { StaffToggle } from "@/components/StaffToggle";
 import { LessonPanel } from "@/components/LessonPanel";
@@ -34,9 +39,16 @@ type StepResource = Tables<"setup_step_resources">;
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string } & Record<string, string | undefined>>;
 }) {
-  const { error } = await searchParams;
+  const params = await searchParams;
+  const { error } = params;
+  // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
+  const isOpen = (key: string) => params[key] === "open";
+  const openAuditSteps = Object.keys(params)
+    .filter((k) => k.startsWith("audit-") && params[k] === "open")
+    .map((k) => k.slice("audit-".length));
+  const auditOverrides = await loadAuditOverrides();
   const supabase = await createClient();
   const {
     data: { user },
@@ -154,13 +166,28 @@ export default async function TasksPage({
         const visiblePhases = phases;
 
         return (
-          <section key={path} className="mt-6">
-            <h2 className="font-display text-lg font-bold text-ink">
+          <Fragment key={path}>
+          {path === "existing" && (
+            <UrlDetails param="setups-audit" open={isOpen("setups-audit")} className="mt-6">
+              <summary className="cursor-pointer font-display text-lg font-bold text-ink">
+                Audit Setups{" "}
+                <span className="text-sm font-normal text-ink-faint">({AUDIT_CHECKLIST.length} sections)</span>
+              </summary>
+              <p className="mt-1 text-sm text-ink-soft">
+                Everything on the audit form. Edit a section, subsection or item name, and the client&rsquo;s version of each
+                item and its description. Changes save when you leave a box and show on the audit form, reports, presentations
+                and Report Checklist. Clear a box to go back to the original.
+              </p>
+              <AuditChecklistEditor overrides={auditOverrides} openSteps={openAuditSteps} />
+            </UrlDetails>
+          )}
+          <UrlDetails param={`setups-${path}`} open={isOpen(`setups-${path}`)} className="mt-6">
+            <summary className="cursor-pointer font-display text-lg font-bold text-ink">
               {title}{" "}
               <span className="text-sm font-normal text-ink-faint">
                 ({pathSteps.length} steps)
               </span>
-            </h2>
+            </summary>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-soft">
                 {blurb} Edit it here
@@ -385,7 +412,8 @@ export default async function TasksPage({
             <div className="mt-3 rounded-xl border border-dashed border-border bg-bg p-4">
               <AddStepDialog mode="pillar" path={path} trigger="+ Add a pillar" />
             </div>
-          </section>
+          </UrlDetails>
+          </Fragment>
         );
       })}
 

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "../../../staff";
 import { cleanReport } from "@/lib/auditReport";
 import { reportEntries } from "@/lib/auditReportPdf";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { SLIDES_BUCKET } from "@/lib/auditSlides";
 import { easternYmd, formatYmd } from "@/lib/audits";
 import { presentationPdf } from "@/lib/presentationPdf";
@@ -15,7 +16,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { data: r } = await supabase.from("audit_requests").select("*").eq("id", id).maybeSingle();
   if (!r) notFound();
   const { data: rows } = await supabase.from("audit_slides").select("*").eq("audit_id", id).order("position").order("file_name");
-  const entries = reportEntries(cleanReport(r.report).checklist);
+  const checklist = await loadAuditChecklist();
+  const entries = reportEntries(cleanReport(r.report).checklist, checklist);
   const slides = await Promise.all(
     (rows ?? []).map(async (s) => {
       const { data } = await supabase.storage.from(SLIDES_BUCKET).download(s.image_path);

@@ -6,6 +6,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { type AuditReport } from "@/lib/auditReport";
 import { createReportLink, saveAuditReport } from "../../actions";
 import { ChecklistFields } from "./ChecklistFields";
+import type { ChecklistStep } from "@/lib/auditChecklist";
 
 export function ReportForm({
   id,
@@ -17,6 +18,7 @@ export function ReportForm({
   initial,
   initialComplete,
   initialReportLinked,
+  checklist,
 }: {
   id: string;
   name: string;
@@ -29,6 +31,8 @@ export function ReportForm({
   initialComplete: boolean;
   // Create Report has put the report's link on the audit.
   initialReportLinked: boolean;
+  // The audit checklist with Audit Setups' edits.
+  checklist: ChecklistStep[];
 }) {
   const [report, setReport] = useState(initial);
   const [complete, setComplete] = useState(initialComplete);
@@ -241,7 +245,7 @@ export function ReportForm({
         </article>
 
         <div className="mt-6">
-          <ChecklistFields values={report.checklist} onChange={setCheck} />
+          <ChecklistFields values={report.checklist} onChange={setCheck} checklist={checklist} />
         </div>
       </div>
     </main>

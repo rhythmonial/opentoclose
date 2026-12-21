@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { easternYmd, formatYmd } from "@/lib/audits";
 import { SLIDES_BUCKET } from "@/lib/auditSlides";
 import { reportEntries } from "@/lib/auditReportPdf";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { cleanReport } from "@/lib/auditReport";
 import { Slideshow, type ShowSlide } from "./Slideshow";
 
@@ -26,7 +27,8 @@ export default async function AuditSlidesPage({ params }: { params: Promise<{ id
   const paths = (rows ?? []).map((s) => s.image_path);
   const { data: signed } = paths.length ? await db.storage.from(SLIDES_BUCKET).createSignedUrls(paths, 60 * 60 * 12) : { data: [] };
   const urlFor = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
-  const entries = reportEntries(cleanReport(r.report).checklist);
+  const checklist = await loadAuditChecklist();
+  const entries = reportEntries(cleanReport(r.report).checklist, checklist);
   const slides: ShowSlide[] = (rows ?? []).map((s) => ({
     id: s.id,
     title: s.title,

@@ -1,5 +1,5 @@
 import "server-only";
-import { AUDIT_CHECKLIST, type ChecklistValues } from "@/lib/auditChecklist";
+import { AUDIT_CHECKLIST, type ChecklistStep, type ChecklistValues } from "@/lib/auditChecklist";
 import { itemOutput } from "@/lib/auditReportPdf";
 
 // Report Checklist (Existing Setups > Getting Started > Account Review): the
@@ -42,11 +42,15 @@ export type ReportTodo = { key: string; label: string; text: string; list: strin
 export type ReportTodoSection = { title: string | null; group: string | null; target: Target | null; todos: ReportTodo[] };
 export type ReportTodoStep = { key: string; title: string; sections: ReportTodoSection[] };
 
-export function reportTodos(values: ChecklistValues): ReportTodoStep[] {
+// `checklist` is the audit checklist with Audit Setups' edits; sections are
+// tied to the setup by their original titles, so renaming one doesn't
+// untie it.
+export function reportTodos(values: ChecklistValues, checklist: ChecklistStep[] = AUDIT_CHECKLIST): ReportTodoStep[] {
   const steps: ReportTodoStep[] = [];
-  for (const step of AUDIT_CHECKLIST) {
+  for (const [si, step] of checklist.entries()) {
     const sections: ReportTodoSection[] = [];
-    for (const sec of step.sections) {
+    for (const [i, sec] of step.sections.entries()) {
+      const original = AUDIT_CHECKLIST[si]?.sections[i]?.title ?? sec.title;
       const todos: ReportTodo[] = [];
       for (const item of sec.items) {
         const o = itemOutput(item, values);
@@ -59,7 +63,7 @@ export function reportTodos(values: ChecklistValues): ReportTodoStep[] {
         });
       }
       if (todos.length === 0) continue;
-      const target = TARGETS[`${step.key}:${sec.title ?? ""}`] ?? TARGETS[step.key] ?? null;
+      const target = TARGETS[`${step.key}:${original ?? ""}`] ?? TARGETS[step.key] ?? null;
       sections.push({ title: sec.title ?? null, group: sec.group ?? null, target, todos });
     }
     if (sections.length) steps.push({ key: step.key, title: step.title, sections });
