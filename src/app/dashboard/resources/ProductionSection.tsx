@@ -168,7 +168,7 @@ export async function ProductionSection({
   function platformChips(v: Video) {
     const mine = postsByVideo.get(v.id) ?? [];
     return (
-      <span className="flex flex-wrap gap-1.5">
+      <span className="ml-1.5 inline-flex flex-wrap gap-1.5 align-middle">
         {mine.map((p) => (
           <span
             key={p.id}
@@ -177,7 +177,7 @@ export async function ProductionSection({
             }`}
           >
             {PLATFORM_LABELS[p.platform as Platform]}
-            {p.posted_date ? ` \u00b7 ${num(p.views)} views` : p.planned_date ? ` \u00b7 ${shortDate(p.planned_date)}` : ""}
+            {!p.posted_date && p.planned_date ? ` \u00b7 ${shortDate(p.planned_date)}` : ""}
           </span>
         ))}
       </span>
@@ -432,7 +432,7 @@ export async function ProductionSection({
               </span>
             )}
             {v.topic && <span className="ml-2 text-xs text-ink-faint">{v.topic}</span>}
-            <div className="mt-1">{platformChips(v)}</div>
+            {platformChips(v)}
           </div>
           <div className="flex items-center gap-2">
           <form action={setVideoStatus} className="flex items-center gap-2">

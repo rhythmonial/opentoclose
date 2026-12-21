@@ -78,7 +78,7 @@ export default async function ResourcesEditorPage({
       ) : (
         <div className="mt-6">
           <ResourcesSection tab={tab} />
-          <PostsTables />
+          <PostsTables openPost={params.post} tab={tab} />
         </div>
       )}
     </main>
