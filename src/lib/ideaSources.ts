@@ -56,7 +56,9 @@ function feedEntries(xml: string): SourceEntry[] {
       plain(tag(b, "link") ?? "") || b.match(/<link\b[^>]*href="([^"]+)"/i)?.[1] || null;
     const key = plain(tag(b, "guid") ?? tag(b, "id") ?? "") || link || title;
     if (!title || !key) return [];
-    const summary = plain(tag(b, "description") ?? tag(b, "summary") ?? tag(b, "content") ?? "") || null;
+    const summary =
+      plain(tag(b, "description") ?? tag(b, "summary") ?? tag(b, "media:description") ?? tag(b, "content") ?? "") ||
+      null;
     const date = ymd(plain(tag(b, "pubDate") ?? tag(b, "published") ?? tag(b, "updated") ?? "") || null);
     return [{ key, title, link, summary, date }];
   });
@@ -93,15 +95,42 @@ function pageEntries(html: string, pageUrl: string): SourceEntry[] {
   return out;
 }
 
-export async function readSource(url: string): Promise<SourceEntry[]> {
+// Facebook pages and groups need a login, so they can't be read; posts from
+// them come in through Quick add instead.
+export const isFacebook = (url: string) => {
+  try {
+    return /(^|\.)(facebook|fb)\.com$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+
+async function fetchText(url: string) {
   const res = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; OTCSetupIdeas/1.0)", Accept: "text/html,application/xml;q=0.9,*/*;q=0.8" },
     signal: AbortSignal.timeout(15000),
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`The page answered ${res.status}.`);
-  const text = await res.text();
-  const entries = /<(rss|feed)\b/i.test(text.slice(0, 2000)) ? feedEntries(text) : pageEntries(text, url);
+  return res.text();
+}
+
+const isFeed = (text: string) => /<(rss|feed)\b/i.test(text.slice(0, 2000));
+
+export async function readSource(url: string): Promise<SourceEntry[]> {
+  if (isFacebook(url)) throw new Error("Facebook can't be read without a login. Use Quick add for its posts.");
+  const text = await fetchText(url);
+  let entries = isFeed(text) ? feedEntries(text) : pageEntries(text, url);
+  // Pages that build their list in the browser (like a YouTube channel)
+  // often point to a feed of the same list; read that instead.
+  if (entries.length === 0 && !isFeed(text)) {
+    const feed = text.match(/<link\b[^>]*type="application\/(?:rss|atom)\+xml"[^>]*>/i)?.[0].match(/href="([^"]+)"/i)?.[1];
+    if (feed) {
+      const feedUrl = new URL(feed.replace(/&amp;/g, "&"), url).toString();
+      const feedText = await fetchText(feedUrl);
+      if (isFeed(feedText)) entries = feedEntries(feedText);
+    }
+  }
   if (entries.length === 0) throw new Error("Couldn't find any entries on this page.");
   return entries;
 }
@@ -150,7 +179,9 @@ export async function checkSource(db: Db, source: Source) {
   const { data: seen } = await db.from("idea_source_entries").select("entry_key").eq("source_id", source.id);
   const seenKeys = new Set((seen ?? []).map((s) => s.entry_key));
   const fresh = entries.filter((e) => !seenKeys.has(e.key));
-  const firstCheck = source.last_checked_at === null && seenKeys.size === 0;
+  // Nothing recorded yet (even if an earlier read failed): this is the first
+  // check, which only lists what's there.
+  const firstCheck = seenKeys.size === 0;
 
   let added = 0;
   if (firstCheck || !source.watch) {

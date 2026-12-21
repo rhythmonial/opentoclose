@@ -1,8 +1,9 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { addEntryAsIdea, checkSource } from "@/lib/ideaSources";
+import { addEntryAsIdea, checkSource, isFacebook } from "@/lib/ideaSources";
 
 async function dev() {
   const supabase = await createClient();
@@ -45,12 +46,14 @@ export async function addSource(formData: FormData) {
       name: text(formData, "name") || new URL(url).hostname,
       url,
       notes: text(formData, "notes") || null,
-      watch: formData.get("watch") === "on",
+      // Facebook can't be read, so it's never watched (posts come in by
+      // Quick add).
+      watch: formData.get("watch") === "on" && !isFacebook(url),
     })
     .select("*")
     .single();
   // Read it right away so its current entries show (none become ideas yet).
-  if (source) await checkSource(supabase, source);
+  if (source && !isFacebook(url)) await checkSource(supabase, source);
   refresh();
 }
 
@@ -64,7 +67,7 @@ export async function saveSource(formData: FormData) {
       name: text(formData, "name") || new URL(url).hostname,
       url,
       notes: text(formData, "notes") || null,
-      watch: formData.get("watch") === "on",
+      watch: formData.get("watch") === "on" && !isFacebook(url),
     })
     .eq("id", text(formData, "id"));
   refresh();
@@ -140,4 +143,45 @@ export async function markSourcesSeen() {
   const supabase = await dev();
   if (!supabase) return;
   await supabase.from("idea_source_entries").update({ is_new: false }).eq("is_new", true);
+}
+
+// Quick add: a post copied from somewhere the site can't read (like a
+// private Facebook group) becomes a Production idea, listed under its source.
+export async function quickAddPost(formData: FormData) {
+  const supabase = await dev();
+  const post = String(formData.get("post") ?? "").trim();
+  if (!supabase || !post) return;
+  const link = cleanUrl(text(formData, "link"));
+  const firstLine = post.split(/\n/)[0].trim();
+  const title =
+    text(formData, "title") || (firstLine.length > 90 ? `${firstLine.slice(0, 87).trimEnd()}...` : firstLine);
+  const key = link ?? `post:${createHash("sha1").update(post).digest("hex").slice(0, 16)}`;
+
+  const sourceId = text(formData, "source_id");
+  const { data: source } = sourceId
+    ? await supabase.from("idea_sources").select("*").eq("id", sourceId).single()
+    : { data: null };
+
+  if (source) {
+    // The same post added twice only makes one idea.
+    const { data: existing } = await supabase
+      .from("idea_source_entries")
+      .select("video_id")
+      .eq("source_id", source.id)
+      .eq("entry_key", key)
+      .maybeSingle();
+    if (existing?.video_id) return;
+    await addEntryAsIdea(supabase, source, {
+      key,
+      title,
+      link,
+      summary: post,
+      date: new Date().toISOString().slice(0, 10),
+    });
+  } else {
+    await supabase
+      .from("social_videos")
+      .insert({ title, status: "idea", notes: [post, link && `From: ${link}`].filter(Boolean).join("\n\n") });
+  }
+  refresh();
 }

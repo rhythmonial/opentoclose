@@ -8,10 +8,12 @@ import {
   checkSourceNow,
   deleteSource,
   dismissEntry,
+  quickAddPost,
   restoreEntry,
   saveSource,
 } from "./source-actions";
 import { MarkSourcesSeen } from "./MarkSourcesSeen";
+import { isFacebook } from "@/lib/ideaSources";
 
 type Source = Tables<"idea_sources">;
 type Entry = Tables<"idea_source_entries">;
@@ -76,7 +78,7 @@ function sourceFields(s?: Source) {
       </label>
       <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" name="watch" defaultChecked={s ? s.watch : true} />
-        Watch it: check daily and add new entries to Production as ideas
+        Watch it: check daily and add new entries to Production as ideas (not for Facebook; use Quick add)
       </label>
     </>
   );
@@ -154,6 +156,8 @@ export async function SourcesSection() {
     .filter((e) => e.dismissed_at)
     .sort((a, b) => b.dismissed_at!.localeCompare(a.dismissed_at!));
   const sourceName = new Map((sources ?? []).map((s) => [s.id, s.name]));
+  // Quick add starts on the first Facebook source.
+  const quickSource = (sources ?? []).find((s) => isFacebook(s.url));
 
   return (
     <div className="mt-6 max-w-4xl">
@@ -165,6 +169,46 @@ export async function SourcesSection() {
       </p>
 
       <details className="mt-4 rounded-xl border border-border bg-surface">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-accent">Quick add a post</summary>
+        <form action={quickAddPost} className="flex flex-col gap-3 border-t border-border px-4 py-4">
+          <p className="text-xs text-ink-soft">
+            For a post the site can&rsquo;t read itself, like one in a private Facebook group: paste it here and it
+            becomes an idea in Production.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className={labelClass}>
+              From
+              <select name="source_id" defaultValue={quickSource?.id ?? ""} className={inputClass}>
+                <option value="">Not from a source</option>
+                {(sources ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={labelClass}>
+              Link to the post
+              <input name="link" type="url" placeholder="https://www.facebook.com/groups/..." className={inputClass} />
+            </label>
+          </div>
+          <label className={labelClass}>
+            The post
+            <textarea name="post" required rows={5} placeholder="Paste the post (or the question) here" className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Idea title (optional)
+            <input name="title" placeholder="Uses the post's first line if empty" className={inputClass} />
+          </label>
+          <div>
+            <button type="submit" className={buttonClass}>
+              Add idea
+            </button>
+          </div>
+        </form>
+      </details>
+
+      <details className="mt-3 rounded-xl border border-border bg-surface">
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-accent">+ Add a source</summary>
         <form action={addSource} className="flex flex-col gap-3 border-t border-border px-4 py-4">
           {sourceFields()}
@@ -195,18 +239,20 @@ export async function SourcesSection() {
                   </a>
                   {s.notes && <p className="text-xs text-ink-soft">{s.notes}</p>}
                   <p className="mt-0.5 text-xs text-ink-faint">
-                    {s.watch ? "Watching" : "Not watching"}
+                    {isFacebook(s.url) ? "Quick add only" : s.watch ? "Watching" : "Not watching"}
                     {s.last_checked_at && ` \u00b7 checked ${when(s.last_checked_at)}`}
                     {` \u00b7 ${list.length} entries, ${added} in Production`}
                   </p>
                   {s.last_error && <p className="mt-0.5 text-xs font-semibold text-red-600">{s.last_error}</p>}
                 </div>
-                <form action={checkSourceNow}>
-                  <input type="hidden" name="id" value={s.id} />
-                  <button type="submit" className={smallButton}>
-                    Check now
-                  </button>
-                </form>
+                {!isFacebook(s.url) && (
+                  <form action={checkSourceNow}>
+                    <input type="hidden" name="id" value={s.id} />
+                    <button type="submit" className={smallButton}>
+                      Check now
+                    </button>
+                  </form>
+                )}
               </div>
 
               {list.length > 0 && (
