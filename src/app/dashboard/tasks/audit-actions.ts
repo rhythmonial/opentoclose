@@ -7,7 +7,7 @@ import { CLIENT_TEXT_FIELDS, type ChecklistItem, type ChecklistStep } from "@/li
 import type { Json } from "@/lib/supabase/types";
 
 type TextField = "client_label" | (typeof CLIENT_TEXT_FIELDS)[number];
-export type NewItemType = "check" | "yesno" | "textarea" | "text";
+export type NewItemType = "check" | "select" | "multiselect" | "textarea";
 
 export type AuditEdit =
   | { kind: "renameStep"; stepKey: string; value: string }
@@ -18,13 +18,17 @@ export type AuditEdit =
   | { kind: "noApproval"; itemKey: string; value: boolean }
   | { kind: "addPillar"; title: string }
   | { kind: "addSection"; stepKey: string; title: string }
-  | { kind: "addItem"; sectionId: string; label: string; type: NewItemType; report: string }
+  | { kind: "addItem"; sectionId: string; label: string; type: NewItemType; report: string; options: string[] }
+  | { kind: "options"; itemKey: string; options: string[] }
   | { kind: "move"; target: "step" | "section" | "item"; id: string; dir: "up" | "down" }
   | { kind: "moveTo"; target: "section" | "item"; id: string; to: string }
   | { kind: "delete"; target: "step" | "section" | "item"; id: string };
 
 const clip = (v: unknown, n = 20000) => String(v ?? "").replace(/\r\n/g, "\n").slice(0, n);
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+// A dropdown's choices: trimmed, no blanks or repeats.
+const cleanOptions = (list: unknown) =>
+  [...new Set((Array.isArray(list) ? list : []).map((o) => clip(o, 200).trim()).filter(Boolean))].slice(0, 200);
 const originalItem = (key: string) =>
   ORIGINAL_CHECKLIST.flatMap((s) => s.sections.flatMap((sec) => sec.items)).find((i) => i.key === key);
 const swap = <T,>(list: T[], i: number, dir: "up" | "down") => {
@@ -127,13 +131,21 @@ export async function editAuditChecklist(edit: AuditEdit): Promise<{ ok: boolean
       if (!label) return { ok: false, error: "Give the item a name." };
       const key = newId("c");
       const report = clip(edit.report);
+      const options = cleanOptions(edit.options);
       const item: ChecklistItem =
-        edit.type === "yesno"
-          ? { key, type: "yesno", label, reportYes: report, reportNo: "" }
-          : edit.type === "textarea" || edit.type === "text"
-            ? { key, type: edit.type, label }
+        edit.type === "select" || edit.type === "multiselect"
+          ? { key, type: edit.type, label, options }
+          : edit.type === "textarea"
+            ? { key, type: "textarea", label }
             : { key, type: "check", label, report };
       found.sec.items.push(item);
+      break;
+    }
+    case "options": {
+      const found = findItem(edit.itemKey);
+      if (!found) return { ok: false, error: "That item is gone." };
+      if (!("options" in found.item)) return { ok: false, error: "That item has no choices." };
+      found.item.options = cleanOptions(edit.options);
       break;
     }
     case "move": {

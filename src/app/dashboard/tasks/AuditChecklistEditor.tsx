@@ -21,8 +21,8 @@ const FACTS = new Set(["select", "multiselect", "number", "checklist"]);
 const TYPE_LABELS: Record<string, string> = {
   text: "Text",
   textarea: "Notes",
-  select: "Pick one",
-  multiselect: "Pick any",
+  select: "Dropdown",
+  multiselect: "Dropdown (pick any)",
   checklist: "Checklist",
   number: "Number",
   check: "Checkbox",
@@ -31,12 +31,12 @@ const TYPE_LABELS: Record<string, string> = {
   duplicates: "Duplicates",
   prefixes: "Prefixes",
 };
-const NEW_TYPES: { value: NewItemType; label: string }[] = [
-  { value: "check", label: "Checkbox (a to-do when checked)" },
-  { value: "yesno", label: "Yes / No" },
-  { value: "textarea", label: "Notes (what you type shows)" },
-  { value: "text", label: "Short text (what you type shows)" },
+const NEW_TYPES: { value: "check" | "dropdown" | "textarea"; label: string }[] = [
+  { value: "check", label: "Checkbox" },
+  { value: "dropdown", label: "Dropdown" },
+  { value: "textarea", label: "Notes" },
 ];
+const HAS_OPTIONS = new Set(["select", "multiselect", "checklist"]);
 const fieldLabel = (f: (typeof CLIENT_TEXT_FIELDS)[number], type: string) =>
   f === "report"
     ? type === "duplicates" || type === "prefixes"
@@ -314,11 +314,13 @@ function AddForm({
   label: string;
   placeholder: string;
   withItemFields?: boolean;
-  onAdd: (v: { name: string; type: NewItemType; report: string }) => Promise<boolean>;
+  onAdd: (v: { name: string; type: NewItemType; report: string; options: string[] }) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [type, setType] = useState<NewItemType>("check");
+  const [type, setType] = useState<"check" | "dropdown" | "textarea">("check");
+  const [multi, setMulti] = useState(false);
+  const [options, setOptions] = useState("");
   const [report, setReport] = useState("");
   if (!open) {
     return (
@@ -333,9 +335,11 @@ function AddForm({
       onSubmit={async (e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        if (await onAdd({ name, type, report })) {
+        const t: NewItemType = type === "dropdown" ? (multi ? "multiselect" : "select") : type;
+        if (await onAdd({ name, type: t, report, options: options.split("\n") })) {
           setName("");
           setReport("");
+          setOptions("");
           setOpen(false);
         }
       }}
@@ -343,7 +347,7 @@ function AddForm({
       <div className="flex flex-wrap items-center gap-2">
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} className={`${smallInput} min-w-[200px] flex-1`} />
         {withItemFields && (
-          <select value={type} onChange={(e) => setType(e.target.value as NewItemType)} aria-label="Item type" className={smallInput}>
+          <select value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Item type" className={smallInput}>
             {NEW_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -352,14 +356,32 @@ function AddForm({
           </select>
         )}
       </div>
-      {withItemFields && (type === "check" || type === "yesno") && (
+      {withItemFields && type === "check" && (
         <textarea
           value={report}
           onChange={(e) => setReport(e.target.value)}
           rows={2}
-          placeholder={type === "yesno" ? "What the client's report says if yes (optional)" : "What the client's report says when it's checked (optional)"}
+          placeholder="What the client's report says when it's checked (optional)"
           className={`${smallInput} resize-y`}
         />
+      )}
+      {withItemFields && type === "dropdown" && (
+        <>
+          <textarea
+            value={options}
+            onChange={(e) => setOptions(e.target.value)}
+            rows={4}
+            placeholder={"The choices, one per line"}
+            className={`${smallInput} resize-y`}
+          />
+          <label className="flex items-center gap-2 text-xs text-ink-soft">
+            <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} />
+            Allow picking more than one
+          </label>
+        </>
+      )}
+      {withItemFields && type === "textarea" && (
+        <p className="text-xs text-ink-faint">A blank box on the audit form. What you type there shows in the client&rsquo;s report.</p>
       )}
       <div className="flex items-center gap-2">
         <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
@@ -406,6 +428,67 @@ function NoApprovalToggle({ item, run }: { item: ChecklistItem; run: (e: AuditEd
   );
 }
 
+// A dropdown's choices: rename one in its box, move it, remove it, or add
+// one. Each change saves the whole list.
+function OptionsEditor({ item, run }: { item: ChecklistItem & { options: string[] }; run: (e: AuditEdit) => Promise<boolean> }) {
+  const [list, setList] = useState(item.options);
+  const [draft, setDraft] = useState("");
+  const save = async (next: string[]) => {
+    setList(next);
+    await run({ kind: "options", itemKey: item.key, options: next });
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+        Choices <span className="normal-case tracking-normal">({list.length})</span>
+      </span>
+      <ul className="flex flex-col gap-1">
+        {list.map((o, i) => (
+          <li key={`${i}:${o}`} className="flex items-center gap-1.5">
+            <input
+              defaultValue={o}
+              aria-label={`Choice ${i + 1}`}
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (v && v !== o) void save(list.map((x, j) => (j === i ? v : x)));
+                else e.target.value = o;
+              }}
+              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())}
+              className={`${smallInput} min-w-0 flex-1`}
+            />
+            <button type="button" disabled={i === 0} onClick={() => void save(list.map((x, j) => (j === i - 1 ? list[i] : j === i ? list[i - 1] : x)))} aria-label={`Move ${o} up`} className={ctrl}>
+              <Arrow dir="up" />
+            </button>
+            <button type="button" disabled={i === list.length - 1} onClick={() => void save(list.map((x, j) => (j === i + 1 ? list[i] : j === i ? list[i + 1] : x)))} aria-label={`Move ${o} down`} className={ctrl}>
+              <Arrow dir="down" />
+            </button>
+            <button type="button" onClick={() => void save(list.filter((_, j) => j !== i))} title={`Remove ${o}`} aria-label={`Remove ${o}`} className={`${ctrl} hover:border-danger hover:text-danger`}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = draft.trim();
+          if (!v || list.includes(v)) return;
+          setDraft("");
+          void save([...list, v]);
+        }}
+      >
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a choice" className={`${smallInput} min-w-0 flex-1`} />
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Add
+        </button>
+      </form>
+    </div>
+  );
+}
+
 // An item (like a lesson): its name in the row, and when opened, the
 // client's version and descriptions.
 function ItemRow({
@@ -440,6 +523,7 @@ function ItemRow({
           {client === null && <span className="text-[11px] font-normal text-ink-faint">Not in the client&rsquo;s report</span>}
         </summary>
         <div className="mt-3 flex flex-col gap-3">
+          {HAS_OPTIONS.has(item.type) && "options" in item && <OptionsEditor item={item} run={run} />}
           {client !== null && (
             <ClientText
               key={`cl:${client}`}
@@ -550,7 +634,7 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
                               label="Add an item"
                               placeholder="Item name (as it shows on the audit form)"
                               withItemFields
-                              onAdd={({ name: label, type, report }) => run({ kind: "addItem", sectionId: sec.id!, label, type, report })}
+                              onAdd={({ name: label, type, report, options }) => run({ kind: "addItem", sectionId: sec.id!, label, type, report, options })}
                             />
                           </div>
                         </div>
