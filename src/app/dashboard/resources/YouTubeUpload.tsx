@@ -21,6 +21,97 @@ function tagList(hashtags: string[]) {
   return out;
 }
 
+// The video goes up in 16 MB pieces. If a piece stalls (no progress for a
+// minute) or the connection drops, it asks YouTube how much arrived and
+// carries on from there, up to 6 times in a row before giving up.
+const CHUNK = 16 * 1024 * 1024; // must be a multiple of 256 KB
+const STALL_MS = 60_000;
+
+type Step = { done: true; id: string } | { done: false; next: number };
+
+function readAnswer(xhr: XMLHttpRequest): Step {
+  if (xhr.status === 308) {
+    // "Range: bytes=0-12345" is what YouTube has so far.
+    const last = xhr.getResponseHeader("Range")?.match(/-(\d+)$/)?.[1];
+    return { done: false, next: last ? Number(last) + 1 : 0 };
+  }
+  let body: { id?: string; error?: { message?: string } } = {};
+  try {
+    body = JSON.parse(xhr.responseText);
+  } catch {}
+  if (xhr.status >= 200 && xhr.status < 300 && body.id) return { done: true, id: body.id };
+  throw new Error(body.error?.message ?? `YouTube answered ${xhr.status}.`);
+}
+
+function putRange(
+  location: string,
+  range: string,
+  body: Blob | null,
+  type: string,
+  onProgress?: (loaded: number) => void,
+): Promise<Step> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", location);
+    xhr.setRequestHeader("Content-Range", range);
+    if (body) xhr.setRequestHeader("Content-Type", type);
+    let lastMove = Date.now();
+    const watch = window.setInterval(() => {
+      if (Date.now() - lastMove > STALL_MS) xhr.abort();
+    }, 5000);
+    const finish = () => window.clearInterval(watch);
+    xhr.upload.onprogress = (e) => {
+      lastMove = Date.now();
+      onProgress?.(e.loaded);
+    };
+    xhr.onload = () => {
+      finish();
+      try {
+        resolve(readAnswer(xhr));
+      } catch (err) {
+        reject(err);
+      }
+    };
+    xhr.onerror = () => {
+      finish();
+      reject(new Error("The connection dropped."));
+    };
+    xhr.onabort = () => {
+      finish();
+      reject(new Error("The upload stalled."));
+    };
+    xhr.send(body);
+  });
+}
+
+async function sendResumable(location: string, blob: Blob, type: string, onProgress: (sent: number) => void) {
+  const total = blob.size;
+  let start = 0;
+  let failures = 0;
+  for (;;) {
+    try {
+      const end = Math.min(start + CHUNK, total);
+      const step = await putRange(location, `bytes ${start}-${end - 1}/${total}`, blob.slice(start, end), type, (loaded) =>
+        onProgress(start + loaded),
+      );
+      if (step.done) return step.id;
+      start = step.next;
+      failures = 0;
+    } catch (err) {
+      failures++;
+      if (failures > 6) throw new Error(`${err instanceof Error ? err.message : "The upload failed."} Try again.`);
+      await new Promise((r) => window.setTimeout(r, 2000 * failures));
+      // Ask how much arrived, then carry on from there.
+      try {
+        const status = await putRange(location, `bytes */${total}`, null, type);
+        if (status.done) return status.id;
+        start = status.next;
+      } catch {}
+    }
+    onProgress(start);
+  }
+}
+
 export function YouTubeUpload({
   videoId,
   configured,
@@ -110,25 +201,9 @@ export function YouTubeUpload({
         throw new Error(body.error?.message ?? `YouTube answered ${init.status}.`);
       }
 
-      const youtubeId = await new Promise<string>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("PUT", location);
-        xhr.setRequestHeader("Content-Type", type);
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) setStep(`Uploading to YouTube... ${Math.round((e.loaded / e.total) * 100)}%`);
-        };
-        xhr.onload = () => {
-          try {
-            const body = JSON.parse(xhr.responseText) as { id?: string; error?: { message?: string } };
-            if (xhr.status >= 200 && xhr.status < 300 && body.id) resolve(body.id);
-            else reject(new Error(body.error?.message ?? `YouTube answered ${xhr.status}.`));
-          } catch {
-            reject(new Error(`YouTube answered ${xhr.status}.`));
-          }
-        };
-        xhr.onerror = () => reject(new Error("The upload was cut off. Try again."));
-        xhr.send(blob);
-      });
+      const youtubeId = await sendResumable(location, blob, type, (sent) =>
+        setStep(`Uploading to YouTube... ${Math.floor((sent / blob.size) * 100)}%`),
+      );
 
       setStep("Saving...");
       await recordYouTubePost(videoId, youtubeId, schedule ? schedule.slice(0, 10) : null);
