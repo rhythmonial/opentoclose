@@ -181,7 +181,7 @@ export async function ProductionSection({
     const published = v.resource_item_id ? resourceById.get(v.resource_item_id) : undefined;
     return (
       <div className="border-t border-border-soft bg-bg px-5 py-4">
-        <form action={saveVideo} className="flex flex-col gap-3">
+        <form id={`video-form-${v.id}`} action={saveVideo} className="flex flex-col gap-3">
           <input type="hidden" name="id" value={v.id} />
           <label className={`${labelClass} max-w-xs`}>
             Status
@@ -294,31 +294,24 @@ export async function ProductionSection({
             </>
           ))}
 
-          <div className="flex items-center gap-2">
-            <button type="submit" className={buttonClass}>
-              Save
-            </button>
-          </div>
-        </form>
-        <form action={deleteVideo} className="mt-2">
-          <input type="hidden" name="id" value={v.id} />
-          <ConfirmSubmitButton
-            confirmMessage={`Delete "${v.title}", its posts and any uploaded file? If it's published, it also comes out of the Resource Center. This cannot be undone.`}
-            className="text-xs font-semibold text-danger"
-          >
-            Delete video
-          </ConfirmSubmitButton>
         </form>
 
-        <h3 className="mt-5 text-[13px] font-bold text-ink">
-          5. Posted: where it goes
-          {v.status === "posted" && (
-            <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>
-          )}
-        </h3>
-        <p className="text-xs text-ink-faint">
-          One entry per platform. Add a posted date when it&rsquo;s live, then update the numbers whenever you check.
-        </p>
+        {/* Posted has its own forms (one per platform), so it sits after the
+            item's form; Save below still submits that form. */}
+        <details
+          open={v.status === "posted"}
+          className={`mt-3 rounded-xl border bg-surface px-4 py-3 ${v.status === "posted" ? "border-accent" : "border-border"}`}
+        >
+          <summary className="cursor-pointer text-[13px] font-bold text-ink">
+            5. {STATUS_LABELS.posted}
+            {v.status === "posted" && (
+              <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>
+            )}
+          </summary>
+          <p className="mt-2 text-xs text-ink-faint">
+            Where it goes: post it, then add one entry per platform with its posted date, and update the numbers whenever
+            you check.
+          </p>
         <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
           {v.kind === "video" && (
             <YouTubeUpload
@@ -423,6 +416,22 @@ export async function ProductionSection({
             );
           })}
         </div>
+        </details>
+
+        <div className="mt-4 flex items-center gap-2">
+          <button type="submit" form={`video-form-${v.id}`} className={buttonClass}>
+            Save
+          </button>
+        </div>
+        <form action={deleteVideo} className="mt-2">
+          <input type="hidden" name="id" value={v.id} />
+          <ConfirmSubmitButton
+            confirmMessage={`Delete "${v.title}", its posts and any uploaded file? If it's published, it also comes out of the Resource Center. This cannot be undone.`}
+            className="text-xs font-semibold text-danger"
+          >
+            Delete video
+          </ConfirmSubmitButton>
+        </form>
       </div>
     );
   }
