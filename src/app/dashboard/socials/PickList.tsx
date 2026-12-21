@@ -5,19 +5,24 @@ import { CopyButton } from "@/components/CopyButton";
 
 // A multiple select for a video's captions or hashtags: tick any from the
 // ones used before, or add a new one (which is then saved with the video and
-// offered on the next). Submits each ticked one as `name`.
+// offered on the next). Submits each ticked one as `name`. With `single`,
+// ticking one unticks the rest (the call to action).
 export function PickList({
   name,
   label,
   options,
   selected,
   hashtags = false,
+  single = false,
+  placeholder = "Write a new caption",
 }: {
   name: string;
   label: string;
   options: string[];
   selected: string[];
   hashtags?: boolean;
+  single?: boolean;
+  placeholder?: string;
 }) {
   const [all, setAll] = useState(() => Array.from(new Set([...selected, ...options])));
   const [picked, setPicked] = useState(() => new Set(selected));
@@ -33,7 +38,7 @@ export function PickList({
       : [draft.trim()].filter(Boolean);
     if (items.length === 0) return;
     setAll((cur) => Array.from(new Set([...items, ...cur])));
-    setPicked((cur) => new Set([...cur, ...items]));
+    setPicked((cur) => new Set(single ? items.slice(0, 1) : [...cur, ...items]));
     setDraft("");
   }
 
@@ -43,7 +48,8 @@ export function PickList({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-ink-soft">
-          {label} <span className="font-normal text-ink-faint">({chosen.length} picked)</span>
+          {label}
+          {!single && <span className="font-normal text-ink-faint"> ({chosen.length} picked)</span>}
         </span>
         {chosen.length > 0 && <CopyButton text={chosen.join(hashtags ? " " : "\n\n")} />}
       </div>
@@ -60,7 +66,7 @@ export function PickList({
                     checked={picked.has(o)}
                     onChange={(e) =>
                       setPicked((cur) => {
-                        const next = new Set(cur);
+                        const next = new Set(single ? [] : cur);
                         if (e.target.checked) next.add(o);
                         else next.delete(o);
                         return next;
@@ -97,7 +103,7 @@ export function PickList({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={2}
-            placeholder="Write a new caption"
+            placeholder={placeholder}
             className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent"
           />
         )}

@@ -8,6 +8,7 @@ import { RESOURCE_CATEGORIES } from "@/lib/resourceCategories";
 import { PickList } from "@/app/dashboard/socials/PickList";
 import { FileUpload } from "./FileUpload";
 import { isS3Key, viewUrl } from "@/lib/s3";
+import { siteOrigin } from "@/lib/site-origin";
 import {
   addLeadFromPost,
   addVideo,
@@ -64,6 +65,16 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
       ...snippets.filter((sn) => sn.kind === "caption").map((sn) => sn.body.trim()),
     ]),
   ).filter(Boolean);
+  // Calls to action: the services first, then any written by hand before.
+  const origin = await siteOrigin();
+  const ctaOptions = Array.from(
+    new Set([
+      `Book a $55 OTC Audit: ${origin}/audit`,
+      `Get your new OTC account set up for you: ${origin}/new-setup`,
+      `Get your existing OTC setup cleaned up: ${origin}/existing-setup`,
+      ...videos.map((v) => v.cta ?? "").filter(Boolean),
+    ]),
+  );
   const hashtagOptions = Array.from(
     new Set([
       ...videos.flatMap((v) => v.hashtags ?? []),
@@ -98,14 +109,16 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
     const n = VIDEO_STATUSES.indexOf(key) + 1;
     const here = v.status === key;
     return (
-      <fieldset className={`rounded-xl border bg-surface p-4 ${here ? "border-accent" : "border-border"}`}>
-        <legend className="px-1 text-[13px] font-bold text-ink">
+      // Only the current stage starts open; the others fold to their name
+      // (their fields still save with the rest).
+      <details open={here} className={`rounded-xl border bg-surface px-4 py-3 ${here ? "border-accent" : "border-border"}`}>
+        <summary className="cursor-pointer text-[13px] font-bold text-ink">
           {n}. {STATUS_LABELS[key]}
           {here && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>}
-        </legend>
-        <p className="mb-3 text-xs text-ink-faint">{blurb}</p>
+        </summary>
+        <p className="mb-3 mt-2 text-xs text-ink-faint">{blurb}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{fields}</div>
-      </fieldset>
+      </details>
     );
   };
 
@@ -177,7 +190,7 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
             </>
           ))}
 
-          {stage(v, "planning", "The hook and the script.", (
+          {stage(v, "planning", "The hook, the script and the call to action.", (
             <>
               <label className={`${labelClass} sm:col-span-2`}>
                 Hook (the first line)
@@ -187,6 +200,16 @@ export async function ProductionSection({ openVideo, postedOpen }: { openVideo?:
                 Script
                 <textarea name="script" rows={8} defaultValue={v.script ?? ""} className={inputClass} />
               </label>
+              <div className="sm:col-span-2">
+                <PickList
+                  name="cta"
+                  label="Call to action"
+                  options={ctaOptions}
+                  selected={v.cta ? [v.cta] : []}
+                  single
+                  placeholder="Write your own call to action"
+                />
+              </div>
             </>
           ))}
 

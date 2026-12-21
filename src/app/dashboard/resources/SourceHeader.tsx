@@ -35,8 +35,9 @@ export function SourceHeader({
             onClick={toggle}
             aria-expanded={open}
             title={open ? "Close edit" : "Edit source"}
-            className={`flex h-[28px] w-[28px] items-center justify-center rounded-lg border ${
-              open ? "border-accent text-accent" : "border-border text-ink-faint hover:border-accent hover:text-accent"
+            // Same height and color as the Check now button beside it.
+            className={`flex h-[26px] w-[26px] items-center justify-center rounded-lg border ${
+              open ? "border-accent text-accent" : "border-border text-ink-soft hover:border-accent hover:text-accent"
             }`}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

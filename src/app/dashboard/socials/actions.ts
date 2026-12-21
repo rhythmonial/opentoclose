@@ -136,6 +136,7 @@ export async function saveVideo(formData: FormData) {
       posting_date: ymd(formData, "posting_date"),
       captions: formData.getAll("captions").map((c) => String(c).trim()).filter(Boolean).slice(0, 50),
       hashtags: formData.getAll("hashtags").map((c) => String(c).trim()).filter(Boolean).slice(0, 100),
+      cta: orNull(text(formData, "cta")),
       notes: orNull(text(formData, "notes")),
       source_url: sourceUrl,
       updated_at: new Date().toISOString(),
