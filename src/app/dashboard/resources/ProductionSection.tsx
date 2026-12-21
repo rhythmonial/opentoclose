@@ -15,15 +15,9 @@ import { PostKit } from "./PostKit";
 import { YouTubeUpload } from "./YouTubeUpload";
 import { SaveButton } from "./SaveButton";
 import { siteOrigin } from "@/lib/site-origin";
-import {
-  addLeadFromPost,
-  addVideo,
-  deletePost,
-  deleteVideo,
-  savePost,
-  saveVideo,
-  setVideoStatus,
-} from "@/app/dashboard/socials/actions";
+import { addVideo, deleteVideo, logPost, saveVideo, setVideoStatus } from "@/app/dashboard/socials/actions";
+import { ContactPicker } from "@/components/ContactPicker";
+import { contactOptions } from "@/lib/customViewers";
 
 type Video = Tables<"social_videos">;
 type Post = Tables<"social_posts">;
@@ -52,14 +46,13 @@ export async function ProductionSection({
   youtubeNotice?: string;
 }) {
   const supabase = await createClient();
-  const [{ data: videoRows }, { data: postRows }, { data: snippetRows }, { data: socialLeads }, { data: resourceRows }, { data: accounts }] =
+  const [{ data: videoRows }, { data: postRows }, { data: snippetRows }, { data: resourceRows }, contacts] =
     await Promise.all([
       supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
       supabase.from("social_posts").select("*"),
       supabase.from("social_snippets").select("*").order("created_at", { ascending: false }),
-      supabase.from("leads").select("id, social_post_id").not("social_post_id", "is", null),
-      supabase.from("resource_items").select("id, category, body, client_account_id"),
-      supabase.from("client_accounts").select("id, name").order("name"),
+      supabase.from("resource_items").select("id, category, body, contact_ids"),
+      contactOptions(supabase),
     ]);
   const videos: Video[] = videoRows ?? [];
   // Private S3 uploads get a short-lived link so staff can check them.
@@ -120,10 +113,6 @@ export async function ProductionSection({
         .filter((t) => t.startsWith("#") && t.length > 1),
     ]),
   );
-  const leadsByPost = new Map<string, number>();
-  for (const l of socialLeads ?? []) {
-    if (l.social_post_id) leadsByPost.set(l.social_post_id, (leadsByPost.get(l.social_post_id) ?? 0) + 1);
-  }
   const postsByVideo = new Map<string, Post[]>();
   for (const p of posts) postsByVideo.set(p.video_id, [...(postsByVideo.get(p.video_id) ?? []), p]);
   const titleById = new Map(videos.map((v) => [v.id, v.title]));
@@ -138,6 +127,7 @@ export async function ProductionSection({
     { label: "Planning", statuses: ["planning"], empty: "Nothing in planning." },
     { label: "Prepping", statuses: ["prepping"], empty: "Nothing in prep." },
     { label: "Finalizing", statuses: ["finalizing"], empty: "Nothing being finalized." },
+    { label: "Posting", statuses: ["posting"], empty: "Nothing being posted." },
   ];
 
   // One stage's fields in the expanded view; the item's current stage stands out.
@@ -154,6 +144,23 @@ export async function ProductionSection({
         </summary>
         <p className="mb-3 mt-2 text-xs text-ink-faint">{blurb}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{fields}</div>
+      </details>
+    );
+  };
+
+  // Posting and Posted: like a stage, but outside the item's form (they have
+  // forms of their own).
+  const sideStage = (v: Video, key: VideoStatus, blurb: string, content: React.ReactNode) => {
+    const n = VIDEO_STATUSES.indexOf(key) + 1;
+    const here = v.status === key;
+    return (
+      <details open={here} className={`mt-3 rounded-xl border bg-surface px-4 py-3 ${here ? "border-accent" : "border-border"}`}>
+        <summary className="cursor-pointer text-[13px] font-bold text-ink">
+          {n}. {STATUS_LABELS[key]}
+          {here && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>}
+        </summary>
+        <p className="mb-3 mt-2 text-xs text-ink-faint">{blurb}</p>
+        {content}
       </details>
     );
   };
@@ -186,17 +193,6 @@ export async function ProductionSection({
             the fields show what's saved instead of what the page first had. */}
         <form key={v.updated_at} id={`video-form-${v.id}`} action={saveVideo} className="flex flex-col gap-3">
           <input type="hidden" name="id" value={v.id} />
-          <input type="hidden" name="status_before" value={v.status} />
-          <label className={`${labelClass} max-w-xs`}>
-            Status
-            <select name="status" defaultValue={v.status} className={inputClass}>
-              {VIDEO_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </label>
 
           {stage(v, "idea", "What it is and when it goes out.", (
             <>
@@ -246,6 +242,7 @@ export async function ProductionSection({
                   options={ctaOptions}
                   selected={v.cta ? [v.cta] : []}
                   single
+                  addLabel="Add a new CTA"
                   placeholder="Write your own call to action"
                 />
               </div>
@@ -259,7 +256,14 @@ export async function ProductionSection({
                 <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} viewLink={fileLinks.get(v.id)} accept={v.kind === "video" ? "video/*" : undefined} />
               </div>
               <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
-              <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />
+              <PickList
+                name="hashtags"
+                label="Hashtags"
+                options={hashtagOptions}
+                selected={v.hashtags ?? []}
+                hashtags
+                addLabel="Add new hashtags"
+              />
             </>
           ))}
 
@@ -276,20 +280,15 @@ export async function ProductionSection({
                   ))}
                 </select>
               </label>
-              <label className={labelClass}>
-                Client (for Custom only)
-                <select name="resource_client" defaultValue={published?.client_account_id ?? ""} className={inputClass}>
-                  <option value="">Pick a client</option>
-                  {(accounts ?? []).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ContactPicker
+                name="resource_contacts"
+                contacts={contacts}
+                selected={published?.contact_ids ?? []}
+                label="Contacts (for Custom only)"
+              />
               <p className="text-xs font-normal text-ink-faint sm:col-span-2">
                 Training, Replay or FAQ shows it to every client in their Resource Center right away. Custom shows it only to
-                the client picked, under Your Videos.
+                the contacts picked, under Your Videos, when they sign in with that email.
               </p>
               <label className={`${labelClass} sm:col-span-2`}>
                 Resource Center description (clients see this; for an FAQ, the answer)
@@ -300,127 +299,102 @@ export async function ProductionSection({
 
         </form>
 
-        {/* Posted has its own forms (one per platform), so it sits after the
+        {/* Posting and Posted have their own forms, so they sit after the
             item's form; Save below still submits that form. */}
-        <details
-          open={v.status === "posted"}
-          className={`mt-3 rounded-xl border bg-surface px-4 py-3 ${v.status === "posted" ? "border-accent" : "border-border"}`}
-        >
-          <summary className="cursor-pointer text-[13px] font-bold text-ink">
-            5. {STATUS_LABELS.posted}
-            {v.status === "posted" && (
-              <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Current</span>
-            )}
-          </summary>
-          <p className="mt-2 text-xs text-ink-faint">
-            Where it goes: post it, then add one entry per platform with its posted date, and update the numbers whenever
-            you check.
-          </p>
-        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {v.kind === "video" && (
-            <YouTubeUpload
-              videoId={v.id}
-              configured={youtubeConfigured()}
-              channel={ytConnection ? (ytConnection.account_name ?? "Your channel") : null}
-              connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/resources?view=production&video=${v.id}`)}`}
-              file={files.get(v.id)?.url ? { url: files.get(v.id)!.url, name: files.get(v.id)!.name } : null}
-              defaultTitle={v.title}
-              defaultDescription={composePost(v.captions?.[0] ?? "", v.cta, v.hashtags ?? [])}
-              hashtags={v.hashtags ?? []}
-              defaultSchedule={v.posting_date && v.posting_date > new Date().toISOString().slice(0, 10) ? `${v.posting_date}T09:00` : ""}
-              postedUrl={mine.find((p) => p.platform === "youtube")?.post_url ?? null}
-            />
-          )}
-          <PostKit
-            captions={v.captions ?? []}
-            cta={v.cta}
-            hashtags={v.hashtags ?? []}
-            download={files.get(v.id)?.download ? { href: files.get(v.id)!.download, name: files.get(v.id)!.name } : null}
-            groupUrl={groupUrl}
-          />
-        </div>
-        <div className="mt-3 flex flex-col gap-3">
-          {PLATFORMS.map((platform) => {
-            const p = mine.find((m) => m.platform === platform);
-            return (
-              <details key={platform} open={Boolean(p)} className="rounded-xl border border-border bg-surface">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">
-                  {PLATFORM_LABELS[platform]}
-                  <span className="ml-2 text-xs font-normal text-ink-faint">
-                    {p?.posted_date
-                      ? `Posted ${shortDate(p.posted_date)}`
-                      : p?.planned_date
-                        ? `Planned ${shortDate(p.planned_date)}`
-                        : platform === "instagram"
-                          ? "Optional: reuse it as a Reel"
-                          : "Not planned"}
-                  </span>
-                </summary>
-                <form action={savePost} className="grid grid-cols-2 gap-3 border-t border-border-soft px-4 py-3 sm:grid-cols-6">
-                  <input type="hidden" name="video_id" value={v.id} />
-                  <input type="hidden" name="platform" value={platform} />
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Planned
-                    <input name="planned_date" type="date" defaultValue={p?.planned_date ?? ""} className={inputClass} />
-                  </label>
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Posted
-                    <input name="posted_date" type="date" defaultValue={p?.posted_date ?? ""} className={inputClass} />
-                  </label>
-                  <label className={`${labelClass} col-span-2`}>
-                    Link to the post
-                    <input name="post_url" type="url" defaultValue={p?.post_url ?? ""} placeholder="https://" className={inputClass} />
-                  </label>
-                  {(["views", "likes", "comments", "shares", "clicks"] as const).map((k) => (
-                    <label key={k} className={labelClass}>
-                      {k[0].toUpperCase() + k.slice(1)}
-                      <input name={k} type="number" min={0} defaultValue={p?.[k] ?? 0} className={inputClass} />
-                    </label>
+        {sideStage(v, "posting", "Post it: upload to YouTube, use the post kit for Facebook, then log where it went.", (
+          <>
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {v.kind === "video" && (
+                <YouTubeUpload
+                  videoId={v.id}
+                  configured={youtubeConfigured()}
+                  channel={ytConnection ? (ytConnection.account_name ?? "Your channel") : null}
+                  connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/resources?view=production&video=${v.id}`)}`}
+                  file={files.get(v.id)?.url ? { url: files.get(v.id)!.url, name: files.get(v.id)!.name } : null}
+                  defaultTitle={v.title}
+                  defaultDescription={composePost({
+                title: v.title,
+                body: published?.body ?? null,
+                caption: v.captions?.[0] ?? "",
+                cta: v.cta,
+                hashtags: v.hashtags ?? [],
+              })}
+                  hashtags={v.hashtags ?? []}
+                  defaultSchedule={v.posting_date && v.posting_date > new Date().toISOString().slice(0, 10) ? `${v.posting_date}T09:00` : ""}
+                  postedUrl={mine.find((p) => p.platform === "youtube")?.post_url ?? null}
+                />
+              )}
+              <PostKit
+                title={v.title}
+                body={published?.body ?? null}
+                captions={v.captions ?? []}
+                cta={v.cta}
+                hashtags={v.hashtags ?? []}
+                download={files.get(v.id)?.download ? { href: files.get(v.id)!.download, name: files.get(v.id)!.name } : null}
+                groupUrl={groupUrl}
+              />
+            </div>
+            <form action={logPost} className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
+              <input type="hidden" name="video_id" value={v.id} />
+              <span className="w-full text-sm font-bold text-ink">Log where it was posted</span>
+              <label className={labelClass}>
+                Where
+                <select name="platform" defaultValue="facebook" className={inputClass}>
+                  {PLATFORMS.map((p) => (
+                    <option key={p} value={p}>
+                      {PLATFORM_LABELS[p]}
+                    </option>
                   ))}
-                  <div className="flex items-end gap-2">
-                    <button type="submit" className={buttonClass}>
-                      Save
-                    </button>
-                  </div>
-                </form>
-                {p && (
-                  <div className="border-t border-border-soft px-4 py-3">
-                    <div className="text-xs font-semibold text-ink-soft">
-                      Leads from this post: {leadsByPost.get(p.id) ?? 0}
-                    </div>
-                    <form action={addLeadFromPost} className="mt-2 flex flex-wrap items-end gap-2">
-                      <input type="hidden" name="post_id" value={p.id} />
-                      <label className={labelClass}>
-                        Name
-                        <input name="name" required className={inputClass} />
-                      </label>
-                      <label className={labelClass}>
-                        Email
-                        <input name="email" type="email" required className={inputClass} />
-                      </label>
-                      <label className={labelClass}>
-                        Phone
-                        <input name="phone" className={inputClass} />
-                      </label>
-                      <button type="submit" className={buttonClass}>
-                        Add lead
-                      </button>
-                    </form>
-                  </div>
-                )}
-                {p && (
-                  <form action={deletePost} className="px-4 pb-3">
-                    <input type="hidden" name="id" value={p.id} />
-                    <button type="submit" className="text-xs font-semibold text-danger">
-                      Remove from {PLATFORM_LABELS[platform]}
-                    </button>
-                  </form>
-                )}
-              </details>
+                </select>
+              </label>
+              <label className={labelClass}>
+                Date
+                <input name="posted_date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className={inputClass} />
+              </label>
+              <label className={`${labelClass} min-w-[220px] flex-1`}>
+                Link to the post
+                <input name="post_url" type="url" placeholder="https://" className={inputClass} />
+              </label>
+              <button type="submit" className={buttonClass}>
+                Log it
+              </button>
+              <p className="w-full text-xs font-normal text-ink-faint">
+                Logging a post marks this Posted. Update its numbers on the{" "}
+                <Link href="/dashboard/resources?view=published#posts" className="font-semibold text-accent">
+                  Published tab
+                </Link>
+                .
+              </p>
+            </form>
+          </>
+        ))}
+
+        {sideStage(v, "posted", "Where it went, when, and the link.", (
+          (() => {
+            const out = mine.filter((p) => p.posted_date || p.post_url);
+            return out.length === 0 ? (
+              <p className="text-sm text-ink-soft">Not posted anywhere yet.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border-soft rounded-lg border border-border bg-surface">
+                {out.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                    <span>
+                      <span className="font-semibold text-ink">{PLATFORM_LABELS[p.platform as Platform]}</span>
+                      <span className="ml-2 text-ink-soft">{p.posted_date ? `Posted ${shortDate(p.posted_date)}` : "Date not logged"}</span>
+                    </span>
+                    {p.post_url ? (
+                      <a href={p.post_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent">
+                        Open post &#8599;
+                      </a>
+                    ) : (
+                      <span className="text-xs text-ink-faint">No link</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             );
-          })}
-        </div>
-        </details>
+          })()
+        ))}
 
         <div className="mt-4 flex items-center gap-2">
           <SaveButton formId={`video-form-${v.id}`} savedAt={v.updated_at} className={buttonClass} />

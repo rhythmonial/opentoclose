@@ -143,6 +143,9 @@ export function YouTubeUpload({
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Once it's on YouTube (just now, or the link under Posted), the button
+  // turns into a green "Uploaded".
+  const uploadedUrl = done ?? postedUrl;
 
   // Leaving the page mid-upload would stop it.
   useEffect(() => {
@@ -251,19 +254,22 @@ export function YouTubeUpload({
             Connect YouTube
           </a>
         </div>
+      ) : uploadedUrl && !step ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-success px-3.5 py-2 text-sm font-semibold text-white">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            Uploaded
+          </span>
+          <a href={uploadedUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent">
+            Open on YouTube &#8599;
+          </a>
+        </div>
       ) : !file ? (
         <p className="text-xs text-ink-faint">Upload the video file in Prepping first.</p>
       ) : (
         <>
-          {postedUrl && (
-            <p className="text-xs text-ink-faint">
-              Already on YouTube:{" "}
-              <a href={postedUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent">
-                open it
-              </a>
-              . Uploading again makes a second copy.
-            </p>
-          )}
           <label className={labelClass}>
             Title ({title.length}/100)
             <input value={title} onChange={(e) => setTitle(clean(e.target.value, 100))} className={inputClass} />
@@ -307,15 +313,6 @@ export function YouTubeUpload({
             {step && <span className="text-xs font-semibold text-ink-soft">{step} Keep this page open.</span>}
           </div>
           {error && <p className="text-xs font-semibold text-danger">{error}</p>}
-          {done && (
-            <p className="text-xs font-semibold text-success">
-              Uploaded.{" "}
-              <a href={done} target="_blank" rel="noopener noreferrer" className="text-accent">
-                Open it on YouTube
-              </a>{" "}
-              (YouTube may still be processing it).
-            </p>
-          )}
         </>
       )}
     </div>

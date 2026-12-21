@@ -1,10 +1,11 @@
-export const VIDEO_STATUSES = ["idea", "planning", "prepping", "finalizing", "posted"] as const;
+export const VIDEO_STATUSES = ["idea", "planning", "prepping", "finalizing", "posting", "posted"] as const;
 export type VideoStatus = (typeof VIDEO_STATUSES)[number];
 export const STATUS_LABELS: Record<VideoStatus, string> = {
   idea: "Idea",
   planning: "Planning",
   prepping: "Prepping",
   finalizing: "Finalizing",
+  posting: "Posting",
   posted: "Posted",
 };
 

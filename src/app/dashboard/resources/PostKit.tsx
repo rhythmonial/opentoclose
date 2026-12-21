@@ -7,12 +7,16 @@ import { composePost } from "@/lib/postText";
 // For places the site can't post to (a Facebook profile or group): the post
 // text ready to copy, the file to download, and a link to the group.
 export function PostKit({
+  title,
+  body,
   captions,
   cta,
   hashtags,
   download,
   groupUrl,
 }: {
+  title: string;
+  body: string | null;
   captions: string[];
   cta: string | null;
   hashtags: string[];
@@ -20,11 +24,12 @@ export function PostKit({
   groupUrl: string | null;
 }) {
   const [pick, setPick] = useState(0);
-  const [text, setText] = useState(() => composePost(captions[0] ?? "", cta, hashtags));
+  const compose = (i: number) => composePost({ title, body, caption: captions[i] ?? "", cta, hashtags });
+  const [text, setText] = useState(() => compose(0));
 
   function choose(i: number) {
     setPick(i);
-    setText(composePost(captions[i] ?? "", cta, hashtags));
+    setText(compose(i));
   }
 
   return (
@@ -56,7 +61,7 @@ export function PostKit({
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={6}
-        placeholder="Pick captions, a call to action and hashtags above to fill this in."
+        placeholder="Fills in from the title, Resource Center description, caption, call to action and hashtags."
         className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent"
       />
       <div className="flex flex-wrap items-center gap-2">

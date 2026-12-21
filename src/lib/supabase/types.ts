@@ -2109,7 +2109,8 @@ export type Database = {
         Row: {
           body: string | null
           category: string
-          client_account_id: string | null
+          contact_ids: string[]
+          viewer_emails: string[]
           created_at: string
           file_key: string | null
           id: string
@@ -2120,7 +2121,8 @@ export type Database = {
         Insert: {
           body?: string | null
           category: string
-          client_account_id?: string | null
+          contact_ids?: string[]
+          viewer_emails?: string[]
           created_at?: string
           file_key?: string | null
           id?: string
@@ -2131,7 +2133,8 @@ export type Database = {
         Update: {
           body?: string | null
           category?: string
-          client_account_id?: string | null
+          contact_ids?: string[]
+          viewer_emails?: string[]
           created_at?: string
           file_key?: string | null
           id?: string

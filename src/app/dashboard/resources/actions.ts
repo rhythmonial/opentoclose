@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { customViewers } from "@/lib/customViewers";
 
 const CATEGORIES = ["training", "replay", "faq", "custom"];
-const UUID = /^[0-9a-f-]{36}$/i;
 
 function revalidate() {
   revalidatePath("/dashboard/resources");
@@ -14,12 +14,10 @@ function revalidate() {
 function readFields(formData: FormData) {
   const url = String(formData.get("url") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
-  const client = String(formData.get("client_account_id") ?? "");
   return {
     title: String(formData.get("title") ?? "").trim(),
     url: url || null,
     body: body || null,
-    client_account_id: UUID.test(client) ? client : null,
   };
 }
 
@@ -27,10 +25,11 @@ export async function addResourceItem(formData: FormData) {
   const category = String(formData.get("category") ?? "");
   const fields = readFields(formData);
   if (!CATEGORIES.includes(category) || !fields.title) return;
-  // Custom videos belong to one client; the others are for everyone.
-  if (category === "custom" ? !fields.client_account_id : fields.client_account_id) return;
 
   const supabase = await createClient();
+  // Custom videos are for the contacts picked; the others are for everyone.
+  const viewers = category === "custom" ? await customViewers(supabase, formData) : null;
+  if (viewers && viewers.viewer_emails.length === 0) return;
   const { data: last } = await supabase
     .from("resource_items")
     .select("sort_order")
@@ -42,6 +41,7 @@ export async function addResourceItem(formData: FormData) {
   await supabase.from("resource_items").insert({
     category,
     ...fields,
+    ...(viewers ?? {}),
     sort_order: (last?.sort_order ?? 0) + 1,
   });
 
@@ -50,14 +50,15 @@ export async function addResourceItem(formData: FormData) {
 
 export async function updateResourceItem(formData: FormData) {
   const id = String(formData.get("id") ?? "");
-  const { client_account_id, ...fields } = readFields(formData);
+  const fields = readFields(formData);
   if (!fields.title) return;
 
   const supabase = await createClient();
-  // Only a Custom video changes whose it is.
+  // Only a Custom video changes who it's for (and needs at least one).
+  const viewers = formData.has("contacts_field") ? await customViewers(supabase, formData) : null;
   await supabase
     .from("resource_items")
-    .update(client_account_id ? { ...fields, client_account_id } : fields)
+    .update(viewers && viewers.viewer_emails.length > 0 ? { ...fields, ...viewers } : fields)
     .eq("id", id);
 
   revalidate();

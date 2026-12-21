@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { MarkdownTextarea } from "@/components/MarkdownTextarea";
+import { ContactPicker } from "@/components/ContactPicker";
+import { contactOptions } from "@/lib/customViewers";
 import {
   RESOURCE_CATEGORIES,
   type ResourceCategory,
@@ -53,25 +55,12 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
     .select("*")
     .eq("category", category)
     .order("sort_order");
-  // Custom videos are for one client each: pick whose.
-  const { data: accounts } =
-    category === "custom"
-      ? await supabase.from("client_accounts").select("id, name").order("name")
-      : { data: [] };
-  const clientSelect = (value?: string | null, form?: string) => (
-    <label className="flex flex-col gap-1.5 sm:col-span-2">
-      <span className="text-xs font-medium text-ink-soft">Client (only they see it)</span>
-      <select name="client_account_id" form={form} required defaultValue={value ?? ""} className={inputClass}>
-        <option value="" disabled>
-          Pick a client
-        </option>
-        {(accounts ?? []).map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-    </label>
+  // Custom videos are for the contacts picked.
+  const contacts = category === "custom" ? await contactOptions(supabase) : [];
+  const clientSelect = (value?: string[]) => (
+    <div className="sm:col-span-2">
+      <ContactPicker name="contact_ids" contacts={contacts} selected={value ?? []} />
+    </div>
   );
 
   return (
@@ -130,7 +119,7 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
                   className={inputClass}
                 />
               </label>
-              {category === "custom" && clientSelect(item.client_account_id)}
+              {category === "custom" && clientSelect(item.contact_ids)}
               <label className="flex flex-col gap-1.5 sm:col-span-2">
                 <span className="text-xs font-medium text-ink-soft">
                   {hints.body}

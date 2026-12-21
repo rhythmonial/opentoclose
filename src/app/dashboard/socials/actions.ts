@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isYmd } from "@/lib/audits";
 import { PLATFORMS, VIDEO_STATUSES } from "@/lib/socials";
 import { deleteFile, isS3Key } from "@/lib/s3";
+import { customViewers } from "@/lib/customViewers";
 
 
 async function dev() {
@@ -32,7 +33,6 @@ const refresh = () => {
 const KINDS = ["video", "document", "link"];
 const kindOf = (f: FormData) => (KINDS.includes(text(f, "kind")) ? text(f, "kind") : "video");
 const RESOURCE_CATEGORIES = ["training", "replay", "faq", "custom"];
-const UUID = /^[0-9a-f-]{36}$/i;
 const FILES = "resource-files";
 
 // Deletes an uploaded file from wherever it lives.
@@ -60,7 +60,7 @@ export async function saveVideo(formData: FormData) {
   const id = text(formData, "id");
   const title = text(formData, "title");
   if (!supabase || !id || !title) return;
-  const status = text(formData, "status");
+  // Status isn't set here: it's the select beside the title (or posting).
   const { data: before } = await supabase
     .from("social_videos")
     .select("file_path, resource_item_id")
@@ -76,9 +76,9 @@ export async function saveVideo(formData: FormData) {
   // Published to the Resource Center: keep its resource in step (title, link,
   // description, tab); "Not published" takes it out.
   const category = text(formData, "resource_category");
-  // A Custom video is for one client; without one picked it isn't published.
-  const client = UUID.test(text(formData, "resource_client")) ? text(formData, "resource_client") : null;
-  const publish = RESOURCE_CATEGORIES.includes(category) && (category !== "custom" || client);
+  // A Custom video is for the contacts picked; without one it isn't published.
+  const viewers = category === "custom" ? await customViewers(supabase, formData, "resource_contacts") : null;
+  const publish = RESOURCE_CATEGORIES.includes(category) && (!viewers || viewers.viewer_emails.length > 0);
   let resourceId = before.resource_item_id;
   if (publish) {
     const fields = {
@@ -86,7 +86,8 @@ export async function saveVideo(formData: FormData) {
       url: sourceUrl,
       body: orNull(text(formData, "resource_body")),
       category,
-      client_account_id: category === "custom" ? client : null,
+      contact_ids: viewers?.contact_ids ?? [],
+      viewer_emails: viewers?.viewer_emails ?? [],
       // A private S3 file is played through a link the page signs.
       file_key: filePath && isS3Key(filePath) ? filePath : null,
     };
@@ -129,11 +130,7 @@ export async function saveVideo(formData: FormData) {
       kind: kindOf(formData),
       file_path: filePath,
       resource_item_id: resourceId,
-      // Only when it was changed here, so a page that's out of date can't
-      // undo a status set elsewhere (like posting it under Posted).
-      ...((VIDEO_STATUSES as readonly string[]).includes(status) && status !== text(formData, "status_before")
-        ? { status }
-        : {}),
+
       topic: orNull(text(formData, "topic")),
       hook: orNull(text(formData, "hook")),
       script: orNull(text(formData, "script").slice(0, 50000)),
@@ -202,6 +199,23 @@ export async function savePost(formData: FormData) {
   if (postedDate) {
     await supabase.from("social_videos").update({ status: "posted", updated_at: new Date().toISOString() }).eq("id", videoId);
   }
+  refresh();
+}
+
+// Posting > "Log where it was posted": records the platform, date and link
+// (keeping any numbers already there) and marks the item posted.
+export async function logPost(formData: FormData) {
+  const supabase = await dev();
+  const videoId = text(formData, "video_id");
+  const platform = text(formData, "platform");
+  const postedDate = ymd(formData, "posted_date");
+  if (!supabase || !videoId || !postedDate || !(PLATFORMS as readonly string[]).includes(platform)) return;
+  const url = orNull(text(formData, "post_url"));
+  await supabase.from("social_posts").upsert(
+    { video_id: videoId, platform, posted_date: postedDate, ...(url ? { post_url: url } : {}) },
+    { onConflict: "video_id,platform" },
+  );
+  await supabase.from("social_videos").update({ status: "posted", updated_at: new Date().toISOString() }).eq("id", videoId);
   refresh();
 }
 
