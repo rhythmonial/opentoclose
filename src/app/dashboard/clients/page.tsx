@@ -512,6 +512,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <h2 className="inline font-display text-lg font-bold text-ink">
               Existing OTC Setups ({activeRows.length})
             </h2>
+            {/* Copies the Existing OTC Setup page's link (to send people). */}
+            <span className="ml-1.5 inline-block align-middle" title="Copy the Existing OTC Setup page link">
+              <CopyIcon text={`${await siteOrigin()}/existing-setup`} />
+            </span>
             <p className="mt-1 text-sm text-ink-soft">
               Clients who signed up from the audit. Active and paused by plan. Won and Lost clients are on the Leads tab in Contacts.
             </p>
@@ -589,6 +593,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <h2 className="inline font-display text-lg font-bold text-ink">
               New OTC Setups ({foundingApps?.length ?? 0})
             </h2>
+            {/* Copies the New OTC Setup page's link (to send people). */}
+            <span className="ml-1.5 inline-block align-middle" title="Copy the New OTC Setup page link">
+              <CopyIcon text={`${await siteOrigin()}/new-setup`} />
+            </span>
             <p className="mt-1 text-sm text-ink-soft">
               Applications from the founding group form. Click one to see their answers. Won
               moves them to won leads on the Contacts Leads tab (and Clients once they sign up);

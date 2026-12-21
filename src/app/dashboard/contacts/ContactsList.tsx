@@ -115,6 +115,21 @@ export function ContactsList({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
+  const [addMenu, setAddMenu] = useState(false);
+  const addRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!addMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (!addRef.current?.contains(e.target as Node)) setAddMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAddMenu(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [addMenu]);
   const [shown, setShown] = useState(PAGE);
   const [bulkTag, setBulkTag] = useState("");
   const [busy, setBusy] = useState(false);
@@ -250,7 +265,54 @@ export function ContactsList({
   };
 
   return (
-    <div className="mt-6 flex flex-col gap-4">
+    <div className="mt-4 flex flex-col gap-4">
+      {/* The title line, with + to add a contact or import a list. */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-ink-soft">Everyone on your list: subscribers, leads, clients and past clients.</p>
+        <div className="relative shrink-0" ref={addRef}>
+          <button
+            type="button"
+            aria-label="Add a contact or import a list"
+            aria-haspopup="menu"
+            aria-expanded={addMenu}
+            title="Add contact or import"
+            onClick={() => setAddMenu((v) => !v)}
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-xl font-semibold leading-none text-white"
+          >
+            +
+          </button>
+          {addMenu && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-30 mt-2 min-w-[160px] overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAddMenu(false);
+                  setEditing("new");
+                }}
+                className="block w-full px-3.5 py-2 text-left text-sm font-medium text-ink hover:bg-bg"
+              >
+                Add contact
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAddMenu(false);
+                  setImporting(true);
+                }}
+                className="block w-full px-3.5 py-2 text-left text-sm font-medium text-ink hover:bg-bg"
+              >
+                Import
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* By stage (click to filter). */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[{ key: "", plural: "All contacts" }, ...CONTACT_STAGES].map((st) => {
@@ -359,16 +421,6 @@ export function ContactsList({
             </select>
           </>
         )}
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft/40"
-        >
-          Add contact
-        </button>
-        <button type="button" onClick={() => setImporting(true)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">
-          Import
-        </button>
       </div>
 
       {/* With some chosen: tag, set a stage, unsubscribe or delete them. */}

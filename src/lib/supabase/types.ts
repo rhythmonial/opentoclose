@@ -873,6 +873,8 @@ export type Database = {
           topic: string | null
           hook: string | null
           caption: string | null
+          captions: string[]
+          hashtags: string[]
           notes: string | null
           source_url: string | null
           created_at: string
@@ -885,6 +887,8 @@ export type Database = {
           topic?: string | null
           hook?: string | null
           caption?: string | null
+          captions?: string[]
+          hashtags?: string[]
           notes?: string | null
           source_url?: string | null
           created_at?: string
@@ -897,6 +901,8 @@ export type Database = {
           topic?: string | null
           hook?: string | null
           caption?: string | null
+          captions?: string[]
+          hashtags?: string[]
           notes?: string | null
           source_url?: string | null
           created_at?: string

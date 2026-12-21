@@ -12,6 +12,8 @@ const PUBLIC_PATHS = [
   "/founding",
   "/invite",
   "/audit",
+  "/new-setup",
+  "/existing-setup",
   "/alumni",
   "/consultants",
   "/api/stripe/webhook",

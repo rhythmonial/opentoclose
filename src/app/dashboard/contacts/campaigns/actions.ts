@@ -280,3 +280,47 @@ export async function deleteCampaign(id: string) {
   await supabase.from("email_campaigns").delete().eq("id", id).in("status", ["draft", "scheduled", "canceled"]);
   redirect("/dashboard/contacts/campaigns");
 }
+
+// A new draft campaign for everyone who opened this one: they're tagged
+// "opened-<campaign name>", and the draft goes to that tag.
+export async function createCampaignForOpeners(formData: FormData) {
+  const id = String(formData.get("campaign_id") ?? "");
+  if (!UUID.test(id)) return;
+  const supabase = await staff();
+  const { data: c } = await supabase.from("email_campaigns").select("name").eq("id", id).maybeSingle();
+  if (!c) return;
+
+  const contactIds: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from("email_sends")
+      .select("contact_id")
+      .eq("campaign_id", id)
+      .not("opened_at", "is", null)
+      .not("contact_id", "is", null)
+      .order("created_at")
+      .range(from, from + 999);
+    contactIds.push(...(data ?? []).map((r) => r.contact_id as string));
+    if (!data || data.length < 1000) break;
+  }
+  if (contactIds.length === 0) return;
+
+  const slug = c.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  const tag = `opened-${slug || "campaign"}`;
+  for (let i = 0; i < contactIds.length; i += 150) {
+    const { error } = await supabase.rpc("email_contacts_tag", { ids: contactIds.slice(i, i + 150), tag, add: true });
+    if (error) throw new Error(error.message);
+  }
+
+  const { data } = await supabase
+    .from("email_campaigns")
+    .insert({ name: `Follow-up: ${c.name}`.slice(0, 200), tags: [tag] })
+    .select("id")
+    .single();
+  revalidatePath("/dashboard/contacts");
+  if (data) redirect(`/dashboard/contacts/campaigns/${data.id}`);
+}

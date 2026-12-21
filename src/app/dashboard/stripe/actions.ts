@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createPaymentLink, deactivatePaymentLink } from "@/lib/paymentLinks";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type Result = { ok: boolean; error?: string; url?: string };
 
@@ -51,6 +52,21 @@ export async function turnOffInvoiceLink(stripeLinkId: string): Promise<Result> 
   if (!(await requireDev())) return { ok: false, error: "Only staff can do that." };
   if (!/^plink_[A-Za-z0-9]+$/.test(stripeLinkId)) return { ok: false, error: "Unknown link." };
   await deactivatePaymentLink(stripeLinkId);
+  revalidatePath("/dashboard/stripe");
+  return { ok: true };
+}
+
+// Removes a turned-off link from the list. Stripe keeps its own record; a
+// link that still takes payments has to be turned off first.
+export async function deleteInvoiceLink(stripeLinkId: string): Promise<Result> {
+  if (!(await requireDev())) return { ok: false, error: "Only staff can do that." };
+  if (!/^plink_[A-Za-z0-9]+$/.test(stripeLinkId)) return { ok: false, error: "Unknown link." };
+  const db = createAdminClient();
+  const { data: link } = await db.from("payment_links").select("active").eq("stripe_link_id", stripeLinkId).maybeSingle();
+  if (!link) return { ok: false, error: "That link is already gone." };
+  if (link.active) return { ok: false, error: "Turn the link off before deleting it." };
+  const { error } = await db.from("payment_links").delete().eq("stripe_link_id", stripeLinkId);
+  if (error) return { ok: false, error: error.message };
   revalidatePath("/dashboard/stripe");
   return { ok: true };
 }

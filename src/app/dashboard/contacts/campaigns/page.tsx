@@ -31,6 +31,7 @@ export default async function CampaignsPage() {
     .order("created_at", { ascending: false });
   // How many each went to.
   const counts = new Map<string, number>();
+  const opened = new Map<string, number>();
   await Promise.all(
     (campaigns ?? [])
       .filter((c) => c.status !== "draft")
@@ -41,6 +42,12 @@ export default async function CampaignsPage() {
           .eq("campaign_id", c.id)
           .in("status", ["sent", "delivered", "bounced", "complained"]);
         counts.set(c.id, count ?? 0);
+        const { count: openCount } = await supabase
+          .from("email_sends")
+          .select("id", { count: "exact", head: true })
+          .eq("campaign_id", c.id)
+          .not("opened_at", "is", null);
+        opened.set(c.id, openCount ?? 0);
       }),
   );
   const when = (d: string | null) =>
@@ -70,6 +77,7 @@ export default async function CampaignsPage() {
               <th className="px-3 py-2 font-semibold">Campaign</th>
               <th className="px-3 py-2 font-semibold">Status</th>
               <th className="px-3 py-2 font-semibold">Sent to</th>
+              <th className="px-3 py-2 font-semibold">Opens</th>
               <th className="px-3 py-2 font-semibold">Date</th>
             </tr>
           </thead>
@@ -86,6 +94,19 @@ export default async function CampaignsPage() {
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLE[c.status] ?? ""}`}>{c.status}</span>
                 </td>
                 <td className="px-3 py-2 text-ink">{c.status === "draft" ? "" : (counts.get(c.id) ?? 0).toLocaleString()}</td>
+                <td className="px-3 py-2">
+                  {c.status === "draft" ? null : (opened.get(c.id) ?? 0) > 0 ? (
+                    <Link
+                      href={`/dashboard/contacts/campaigns/${c.id}/opens`}
+                      className="font-semibold text-accent hover:underline"
+                      title="See who opened it"
+                    >
+                      {(opened.get(c.id) ?? 0).toLocaleString()}
+                    </Link>
+                  ) : (
+                    <span className="text-ink-faint">0</span>
+                  )}
+                </td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-faint">
                   {c.status === "draft" ? `Edited ${when(c.updated_at)}` : when(c.finished_at ?? c.started_at)}
                 </td>
@@ -93,7 +114,7 @@ export default async function CampaignsPage() {
             ))}
             {(campaigns ?? []).length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-sm text-ink-faint">
+                <td colSpan={5} className="px-3 py-8 text-center text-sm text-ink-faint">
                   No campaigns yet.
                 </td>
               </tr>

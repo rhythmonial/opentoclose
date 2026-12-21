@@ -5,20 +5,19 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { UrlDetails } from "@/components/UrlDetails";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
-import { CopyButton } from "@/components/CopyButton";
+import { PickList } from "./PickList";
 import { easternYmd } from "@/lib/audits";
 import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platform, type VideoStatus } from "@/lib/socials";
 import {
   addLeadFromPost,
   addMember,
-  addSnippet,
   addVideo,
   deleteGroupDay,
   deleteMember,
   deletePost,
-  deleteSnippet,
   deleteVideo,
   makeLeadFromMember,
+  planPost,
   saveGroupDay,
   savePost,
   saveVideo,
@@ -55,7 +54,7 @@ export default async function SocialsPage({
   searchParams: Promise<{ tab?: string; video?: string; posted?: string; month?: string }>;
 }) {
   const { tab: tabParam, video: openVideo, posted: postedOpen, month: monthParam } = await searchParams;
-  const tab = tabParam === "group" || tabParam === "calendar" || tabParam === "library" ? tabParam : "videos";
+  const tab = tabParam === "group" || tabParam === "calendar" ? tabParam : "videos";
   const supabase = await createClient();
   const {
     data: { user },
@@ -76,6 +75,23 @@ export default async function SocialsPage({
     supabase.from("leads").select("id, social_post_id").not("social_post_id", "is", null),
   ]);
   const snippets: Snippet[] = snippetRows ?? [];
+  // Captions and hashtags used before (and any saved in the old library), to
+  // pick from on each video.
+  const captionOptions = Array.from(
+    new Set([
+      ...(videoRows ?? []).flatMap((v) => v.captions ?? []),
+      ...snippets.filter((sn) => sn.kind === "caption").map((sn) => sn.body.trim()),
+    ]),
+  ).filter(Boolean);
+  const hashtagOptions = Array.from(
+    new Set([
+      ...(videoRows ?? []).flatMap((v) => v.hashtags ?? []),
+      ...snippets
+        .filter((sn) => sn.kind === "hashtags")
+        .flatMap((sn) => sn.body.split(/[\s,]+/))
+        .filter((t) => t.startsWith("#") && t.length > 1),
+    ]),
+  );
   const members: Member[] = memberRows ?? [];
   const leadsByPost = new Map<string, number>();
   for (const l of socialLeads ?? []) {
@@ -180,21 +196,10 @@ export default async function SocialsPage({
             Hook (the first line)
             <input name="hook" defaultValue={v.hook ?? ""} className={inputClass} />
           </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Caption and hashtags
-            <textarea name="caption" rows={3} defaultValue={v.caption ?? ""} className={inputClass} />
-            {snippets.length > 0 && (
-              <span className="mt-1 flex flex-wrap items-center gap-1.5 font-normal">
-                <span className="text-ink-faint">Saved:</span>
-                {snippets.map((sn) => (
-                  <span key={sn.id} className="flex items-center gap-1">
-                    <span className="text-ink-soft">{sn.title}</span>
-                    <CopyButton text={sn.body} />
-                  </span>
-                ))}
-              </span>
-            )}
-          </label>
+          <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
+            <PickList name="captions" label="Captions" options={captionOptions} selected={v.captions ?? []} />
+            <PickList name="hashtags" label="Hashtags" options={hashtagOptions} selected={v.hashtags ?? []} hashtags />
+          </div>
           <label className={`${labelClass} sm:col-span-2`}>
             Video file or folder link
             <input name="source_url" type="url" defaultValue={v.source_url ?? ""} placeholder="https://" className={inputClass} />
@@ -399,7 +404,42 @@ export default async function SocialsPage({
           </Link>
         </div>
       </div>
-      <p className="mt-1 text-xs text-ink-faint">Solid is posted, outlined is planned. Click one to open the video.</p>
+      <form action={planPost} className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
+        <label className={`${labelClass} min-w-[200px] flex-1`}>
+          Add to the calendar
+          <select name="video_id" required defaultValue="" className={inputClass}>
+            <option value="" disabled>
+              Pick a video
+            </option>
+            {videos.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={labelClass}>
+          Platform
+          <select name="platform" className={inputClass}>
+            {PLATFORMS.map((pl) => (
+              <option key={pl} value={pl}>
+                {PLATFORM_LABELS[pl]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={labelClass}>
+          Date
+          <input name="planned_date" type="date" required defaultValue={month === today.slice(0, 7) ? today : monthStart} className={inputClass} />
+        </label>
+        <button type="submit" className={buttonClass}>
+          Add
+        </button>
+        {videos.length === 0 && <p className="basis-full text-xs text-ink-faint">Add a video idea on the Videos tab first.</p>}
+      </form>
+      <p className="mt-2 text-xs text-ink-faint">
+        Solid is posted, outlined is planned. Click one to open the video. You can also set a planned date inside any video, under Where it goes.
+      </p>
       <div className="mt-3 overflow-x-auto">
         <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
@@ -488,64 +528,6 @@ export default async function SocialsPage({
     </div>
   );
 
-  // --- Captions and hashtags ---
-  const library = (
-    <div className="mt-6 flex flex-col gap-6">
-      <form action={addSnippet} className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-4">
-        <label className={labelClass}>
-          Type
-          <select name="kind" className={inputClass}>
-            <option value="caption">Caption</option>
-            <option value="hashtags">Hashtags</option>
-          </select>
-        </label>
-        <label className={`${labelClass} sm:col-span-3`}>
-          Name
-          <input name="title" required placeholder="e.g. Audit offer, TC tips set" className={inputClass} />
-        </label>
-        <label className={`${labelClass} sm:col-span-4`}>
-          Text
-          <textarea name="body" required rows={3} className={inputClass} />
-        </label>
-        <div className="sm:col-span-4">
-          <button type="submit" className={buttonClass}>
-            Save
-          </button>
-        </div>
-      </form>
-      {(["caption", "hashtags"] as const).map((kind) => {
-        const list = snippets.filter((sn) => sn.kind === kind);
-        return (
-          <section key={kind}>
-            <h2 className="font-display text-lg font-bold text-ink">
-              {kind === "caption" ? "Captions" : "Hashtag sets"} <span className="text-sm font-normal text-ink-faint">({list.length})</span>
-            </h2>
-            <ul className="mt-2 overflow-hidden rounded-xl border border-border bg-surface">
-              {list.map((sn) => (
-                <li key={sn.id} className="flex items-start justify-between gap-3 border-b border-border-soft px-5 py-3 last:border-0">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-ink">{sn.title}</div>
-                    <div className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink-soft">{sn.body}</div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <CopyButton text={sn.body} />
-                    <form action={deleteSnippet}>
-                      <input type="hidden" name="id" value={sn.id} />
-                      <button type="submit" className="text-xs font-semibold text-danger">
-                        Delete
-                      </button>
-                    </form>
-                  </div>
-                </li>
-              ))}
-              {list.length === 0 && <li className="px-5 py-6 text-sm text-ink-soft">None saved yet.</li>}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
-
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Socials</h1>
@@ -561,13 +543,10 @@ export default async function SocialsPage({
         {tabLink("videos", "Videos")}
         {tabLink("calendar", "Calendar")}
         {tabLink("group", "Facebook group")}
-        {tabLink("library", "Captions & hashtags")}
       </nav>
 
       {tab === "calendar" ? (
         calendar
-      ) : tab === "library" ? (
-        library
       ) : tab === "videos" ? (
         <div className="mt-6 flex flex-col gap-6">
           <form action={addVideo} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">

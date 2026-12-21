@@ -67,9 +67,6 @@ export default async function LeadsPage({
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
       <ContactsTabs active="contacts" />
-      <p className="mt-4 text-sm text-ink-soft">
-        Everyone on your list: subscribers, leads, clients and past clients.
-      </p>
       <ContactsList
         contacts={contacts}
         links={links ?? []}

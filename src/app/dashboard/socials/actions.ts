@@ -51,7 +51,8 @@ export async function saveVideo(formData: FormData) {
       status: (VIDEO_STATUSES as readonly string[]).includes(status) ? status : "idea",
       topic: orNull(text(formData, "topic")),
       hook: orNull(text(formData, "hook")),
-      caption: orNull(text(formData, "caption")),
+      captions: formData.getAll("captions").map((c) => String(c).trim()).filter(Boolean).slice(0, 50),
+      hashtags: formData.getAll("hashtags").map((c) => String(c).trim()).filter(Boolean).slice(0, 100),
       notes: orNull(text(formData, "notes")),
       source_url: orNull(text(formData, "source_url")),
       updated_at: new Date().toISOString(),
@@ -107,6 +108,21 @@ export async function savePost(formData: FormData) {
   refresh();
 }
 
+// Puts a video on the calendar: sets just the planned date for a platform
+// (a post that already exists keeps its link and numbers).
+export async function planPost(formData: FormData) {
+  const supabase = await dev();
+  const videoId = text(formData, "video_id");
+  const platform = text(formData, "platform");
+  const plannedDate = ymd(formData, "planned_date");
+  if (!supabase || !videoId || !plannedDate || !(PLATFORMS as readonly string[]).includes(platform)) return;
+  await supabase.from("social_posts").upsert(
+    { video_id: videoId, platform, planned_date: plannedDate },
+    { onConflict: "video_id,platform" },
+  );
+  refresh();
+}
+
 export async function deletePost(formData: FormData) {
   const supabase = await dev();
   const id = text(formData, "id");
@@ -138,25 +154,6 @@ export async function deleteGroupDay(formData: FormData) {
   const id = text(formData, "id");
   if (!supabase || !id) return;
   await supabase.from("social_group_log").delete().eq("id", id);
-  refresh();
-}
-
-// Saved captions and hashtag sets.
-export async function addSnippet(formData: FormData) {
-  const supabase = await dev();
-  const kind = text(formData, "kind") === "hashtags" ? "hashtags" : "caption";
-  const title = text(formData, "title");
-  const body = text(formData, "body");
-  if (!supabase || !title || !body) return;
-  await supabase.from("social_snippets").insert({ kind, title, body });
-  refresh();
-}
-
-export async function deleteSnippet(formData: FormData) {
-  const supabase = await dev();
-  const id = text(formData, "id");
-  if (!supabase || !id) return;
-  await supabase.from("social_snippets").delete().eq("id", id);
   refresh();
 }
 

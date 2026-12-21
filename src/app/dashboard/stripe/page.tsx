@@ -16,7 +16,7 @@ const day = (unix: number) =>
 // Stripe: invoice links (payment links to paste into emails; made by hand
 // here, for audit upsells, and the standard hourly and bundle ones) and the
 // payments received, newest first, 50 at a time.
-export default async function StripePage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
+export default async function StripePage({ searchParams }: { searchParams: Promise<{ after?: string; links?: string; new?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -25,7 +25,7 @@ export default async function StripePage({ searchParams }: { searchParams: Promi
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (profile?.role !== "dev") redirect("/dashboard");
 
-  const { after } = await searchParams;
+  const { after, links: linksParam, new: newParam } = await searchParams;
   const { data: links } = await supabase.from("payment_links").select("*").order("created_at", { ascending: false }).limit(200);
 
   let charges: Stripe.Charge[] = [];
@@ -44,10 +44,7 @@ export default async function StripePage({ searchParams }: { searchParams: Promi
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Stripe</h1>
-      <p className="mt-1.5 text-sm text-ink-soft">Invoice links to paste into emails, and the payments you&rsquo;ve received.</p>
-
-      <InvoiceLinks links={links ?? []} />
+      <InvoiceLinks links={links ?? []} linksOpen={linksParam === "open"} newOpen={newParam === "open"} />
 
       <section className="mt-10">
         <h2 className="font-display text-lg font-bold text-ink">Payments received</h2>
