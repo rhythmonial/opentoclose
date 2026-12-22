@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PRICE_OFFER_LABELS } from "@/lib/pricing";
+import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { ABBREVIATION_TO_FULL } from "@/lib/usStates";
 import { formatPhone } from "@/lib/phone";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
@@ -228,6 +230,19 @@ export default async function ClientDetailPage({
       : !!brokerageKey && (l.brokerage ?? "").trim().toLowerCase() === brokerageKey,
   );
 
+  // Brokerages to pick from: every one on an account or a saved form.
+  const { data: brokerageRows } = canDelete
+    ? await supabase.from("client_accounts").select("brokerage").not("brokerage", "is", null)
+    : { data: [] };
+  const brokerageOptions = [
+    ...new Map(
+      [...(brokerageRows ?? []).map((r) => r.brokerage), ...(libraryAll ?? []).map((l) => l.brokerage)]
+        .map((b) => (b ?? "").trim())
+        .filter(Boolean)
+        .map((b) => [b.toLowerCase(), b] as const),
+    ).values(),
+  ].sort((a, b) => a.localeCompare(b));
+
   const purchasedStepIds = new Set(
     (stepPurchases ?? []).map((p) => p.step_id).filter(Boolean),
   );
@@ -258,6 +273,24 @@ export default async function ClientDetailPage({
   };
   const hoursUsed = (hoursLog ?? []).reduce((sum, h) => sum + Number(h.hours), 0);
   const engagementType = (initiation?.engagement_type ?? "free") as EngagementType;
+  // An existing setup's plan is the hours they bought from their audit.
+  const hoursBought = Number(account.hours_purchased);
+  const bundles = hoursBought > 0 && hoursBought % UPSELL_BUNDLE.hours === 0 ? hoursBought / UPSELL_BUNDLE.hours : 0;
+  const planLabel =
+    account.setup_path === "existing"
+      ? bundles === 1
+        ? "10-hour bundle"
+        : bundles > 1
+          ? `${bundles} 10-hour bundles`
+          : hoursBought > 0
+            ? `Pay as you go (${hoursBought} hours)`
+            : "No hours yet"
+      : ENGAGEMENT_LABEL[engagementType];
+  // The title: the person (owner, else whoever the audit was for), with the
+  // business after it.
+  const ownerPerson = owner ? memberDetails(owner) : null;
+  const clientName =
+    [ownerPerson?.first, ownerPerson?.last].filter(Boolean).join(" ").trim() || linkedAudit?.name?.trim() || "";
   // Staff always see the full task list for a client regardless of plan;
   // free clients follow the DIY rules.
   const ownershipPlan: PlanType = engagementType === "custom" ? "custom" : "diy";
@@ -307,7 +340,10 @@ export default async function ClientDetailPage({
         <div>
           <div className="flex items-center gap-3">
             <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-              {account.name}
+              {clientName || account.name}
+              {clientName && clientName !== account.name && (
+                <span className="ml-2 text-lg font-normal text-ink-soft sm:text-xl">({account.name})</span>
+              )}
             </h1>
             {canDelete && (
               <form action={deleteClientAccount}>
@@ -340,14 +376,16 @@ export default async function ClientDetailPage({
           <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-soft">
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase font-caption tracking-wide ${
-                engagementType === "diy"
+                account.setup_path === "existing"
+                  ? "bg-accent-soft text-accent"
+                  : engagementType === "diy"
                   ? "bg-warning-soft text-warning"
                   : engagementType === "free"
                     ? "bg-border-soft text-ink-faint"
                     : "bg-accent-soft text-accent"
               }`}
             >
-              {ENGAGEMENT_LABEL[engagementType]}
+              {planLabel}
             </span>
           </p>
         </div>
@@ -440,111 +478,6 @@ export default async function ClientDetailPage({
         )}
         </div>
       </div>
-
-      {/* Special pricing for their next checkout. */}
-      <form
-        action={updatePriceOffer}
-        className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm"
-      >
-        <input type="hidden" name="account_id" value={account.id} />
-        <label htmlFor="price_offer" className="font-semibold text-ink">
-          Pricing
-        </label>
-        <select
-          id="price_offer"
-          name="price_offer"
-          defaultValue={account.comped ? "comped" : (account.price_offer ?? "")}
-          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="">Not offered the Setup</option>
-          {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-          <option value="comped">Demo account (never billed)</option>
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-          Save
-        </button>
-        <span className="text-xs text-ink-faint">Used at their next checkout.</span>
-      </form>
-
-      {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
-      <form
-        action={updateSetupPath}
-        className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm"
-      >
-        <input type="hidden" name="account_id" value={account.id} />
-        <label htmlFor="setup_path" className="font-semibold text-ink">
-          Setup type
-        </label>
-        <select
-          id="setup_path"
-          name="setup_path"
-          defaultValue={account.setup_path === "existing" ? "existing" : "custom"}
-          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="custom">New Setup (founding member)</option>
-          <option value="existing">Existing Setup (from an audit)</option>
-        </select>
-        <label htmlFor="audit_id" className="font-semibold text-ink">
-          Audit
-        </label>
-        <select
-          id="audit_id"
-          name="audit_id"
-          defaultValue={linkedAudit?.id ?? ""}
-          className="max-w-[260px] rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="">None</option>
-          {(auditChoices ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.team_name || a.name}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-          Save
-        </button>
-        <span className="text-xs text-ink-faint">
-          Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
-        </span>
-      </form>
-
-      {canDelete && (
-        <form
-          action={updateAccountDetails}
-          className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm"
-        >
-          <input type="hidden" name="account_id" value={account.id} />
-          <label htmlFor="acct_state" className="font-semibold text-ink">
-            State
-          </label>
-          <input
-            id="acct_state"
-            name="state"
-            defaultValue={account.state ?? ""}
-            maxLength={2}
-            placeholder="TX"
-            className="w-14 rounded-md border border-border bg-bg px-2 py-1 text-sm uppercase text-ink"
-          />
-          <label htmlFor="acct_brokerage" className="font-semibold text-ink">
-            Brokerage
-          </label>
-          <input
-            id="acct_brokerage"
-            name="brokerage"
-            defaultValue={account.brokerage ?? ""}
-            placeholder="e.g. Keller Williams"
-            className="w-56 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-          />
-          <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-            Save
-          </button>
-          <span className="text-xs text-ink-faint">Picks which saved documents apply to their contracts.</span>
-        </form>
-      )}
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-surface p-5">
@@ -665,6 +598,92 @@ export default async function ClientDetailPage({
         otcPassword={otcCredentials?.password ?? null}
       />
 
+      <details open className="mt-4 rounded-xl border border-border bg-surface">
+        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
+          <span className="text-[15px] font-bold text-ink">Plan details</span>
+          <span className="text-xs text-ink-faint">{planLabel}</span>
+        </summary>
+        <div className="border-t border-border-soft">
+      {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
+      <form action={updateSetupPath} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
+        <input type="hidden" name="account_id" value={account.id} />
+        <label htmlFor="setup_path" className="font-semibold text-ink">
+          Setup type
+        </label>
+        <select
+          id="setup_path"
+          name="setup_path"
+          defaultValue={account.setup_path === "existing" ? "existing" : "custom"}
+          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="custom">New Setup (founding member)</option>
+          <option value="existing">Existing Setup (from an audit)</option>
+        </select>
+        <label htmlFor="audit_id" className="font-semibold text-ink">
+          Audit
+        </label>
+        <select
+          id="audit_id"
+          name="audit_id"
+          defaultValue={linkedAudit?.id ?? ""}
+          className="max-w-[260px] rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="">None</option>
+          {(auditChoices ?? []).map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.team_name || a.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Save
+        </button>
+        <span className="text-xs text-ink-faint">
+          Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
+        </span>
+      </form>
+      {/* What they're offered next: for an existing setup, hours once the
+          setup is done; for a new setup, founding pricing (or a demo
+          account that's never billed). */}
+      <form action={updatePriceOffer} className="flex flex-wrap items-center gap-2 border-t border-border-soft px-5 py-3 text-sm">
+        <input type="hidden" name="account_id" value={account.id} />
+        <label htmlFor="price_offer" className="font-semibold text-ink">
+          {account.setup_path === "existing" ? "Offer after setup" : "Pricing"}
+        </label>
+        <select
+          id="price_offer"
+          name="price_offer"
+          defaultValue={account.comped ? "comped" : (account.price_offer ?? "")}
+          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          {account.setup_path === "existing" ? (
+            <>
+              <option value="">Not offered yet</option>
+              <option value="hourly">Pay as you go (${UPSELL_HOURLY_RATE}/hour)</option>
+              <option value="bundle">10-hour bundle (${UPSELL_BUNDLE.price.toLocaleString("en-US")})</option>
+            </>
+          ) : (
+            <>
+              <option value="">Not offered the Setup</option>
+              {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+              <option value="comped">Demo account (never billed)</option>
+            </>
+          )}
+        </select>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Save
+        </button>
+        <span className="text-xs text-ink-faint">
+          {account.setup_path === "existing" ? "What we offer them once this setup is done." : "Used at their next checkout."}
+        </span>
+      </form>
+        </div>
+      </details>
+
       <details open={Boolean(libmsg || libok) || undefined} className="mt-4 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">
@@ -685,6 +704,53 @@ export default async function ClientDetailPage({
             {libmsg ?? libok}
           </div>
         )}
+      {canDelete && (
+        <form
+          action={updateAccountDetails}
+          className="flex flex-wrap items-center gap-2 border-t border-border-soft px-5 py-3 text-sm"
+        >
+          <input type="hidden" name="account_id" value={account.id} />
+          <label htmlFor="acct_state" className="font-semibold text-ink">
+            State
+          </label>
+          <select
+            id="acct_state"
+            name="state"
+            defaultValue={(account.state ?? "").toUpperCase()}
+            className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+          >
+            <option value="">Choose a state</option>
+            {Object.entries(ABBREVIATION_TO_FULL)
+              .sort((a, b) => a[1].localeCompare(b[1]))
+              .map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+          </select>
+          <label htmlFor="acct_brokerage" className="font-semibold text-ink">
+            Brokerage
+          </label>
+          <input
+            id="acct_brokerage"
+            name="brokerage"
+            defaultValue={account.brokerage ?? ""}
+            list="brokerage-options"
+            autoComplete="off"
+            placeholder="Type to search or add one"
+            className="w-56 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+          />
+          <datalist id="brokerage-options">
+            {brokerageOptions.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
+          <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+            Save
+          </button>
+          <span className="text-xs text-ink-faint">Picks which saved documents apply to their contracts.</span>
+        </form>
+      )}
         {contractDocs && contractDocs.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-border-soft px-5 py-4">
             {/* Each opens on its page in Upload Your Contracts (/doc1, /doc2…). */}

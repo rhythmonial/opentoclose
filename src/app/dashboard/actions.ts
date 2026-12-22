@@ -159,7 +159,7 @@ export async function updatePriceOffer(formData: FormData) {
   await supabase
     .from("client_accounts")
     .update({
-      price_offer: offer === "founding" ? offer : null,
+      price_offer: offer === "founding" || offer === "hourly" || offer === "bundle" ? offer : null,
       comped: offer === "comped",
     })
     .eq("id", accountId);

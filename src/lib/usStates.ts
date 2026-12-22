@@ -11,7 +11,7 @@ export const US_STATES = [
   "District of Columbia",
 ];
 
-const ABBREVIATION_TO_FULL: Record<string, string> = {
+export const ABBREVIATION_TO_FULL: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas",
   CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
   FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
