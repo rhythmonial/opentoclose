@@ -1,0 +1,169 @@
+import ReactMarkdown from "react-markdown";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cleanReport } from "@/lib/auditReport";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
+import { reportTodos } from "@/lib/reportChecklist";
+import { HEALTH_STEP_KEY, healthFields, healthStart } from "@/lib/healthNumbers";
+import { sampleValues } from "@/lib/sampleAudit";
+import { UrlDetails } from "@/components/UrlDetails";
+
+const md =
+  "text-sm leading-relaxed text-ink-soft [&_p]:mt-1.5 first:[&_p]:mt-0 [&_strong]:font-bold [&_strong]:text-ink [&_a]:font-semibold [&_a]:text-accent [&_a]:underline [&_ul]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-0.5";
+
+// An existing setup's page: no lessons to work through, just what their
+// audit found, laid out by pillar and section, and whether our team has
+// done each item. `accountId` null shows a sample (staff previewing).
+export async function ExistingSetupChecklist({ accountId, open }: { accountId: string | null; open: string[] }) {
+  const db = createAdminClient();
+  const checklist = await loadAuditChecklist();
+  const [{ data: audit }, { data: checks }] = accountId
+    ? await Promise.all([
+        db
+          .from("audit_requests")
+          .select("id, report, report_completed_at")
+          .eq("client_account_id", accountId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        db
+          .from("client_setup_checks")
+          .select("step_key, checked, skipped, notes")
+          .eq("client_account_id", accountId)
+          .in("step_key", ["report_checklist", HEALTH_STEP_KEY]),
+      ])
+    : [{ data: null }, { data: [] }];
+
+  if (accountId && !audit) {
+    return <p className="text-sm text-ink-soft">Your checklist shows here once your audit is in.</p>;
+  }
+
+  const values = audit ? cleanReport(audit.report).checklist : sampleValues(checklist);
+  const plan = (checks ?? []).find((c) => c.step_key === "report_checklist");
+  const done = new Set(plan?.checked ?? []);
+  const skipped = new Set(plan?.skipped ?? []);
+  const notes = (plan?.notes ?? {}) as Record<string, string>;
+  const numbers = ((checks ?? []).find((c) => c.step_key === HEALTH_STEP_KEY)?.notes ?? {}) as Record<string, string>;
+  const health = healthFields(checklist, values);
+  const pillars = reportTodos(values, checklist);
+
+  const onPlan = (keys: string[]) => keys.filter((k) => !skipped.has(k));
+  const allKeys = onPlan(pillars.flatMap((p) => p.sections.flatMap((s) => s.todos.map((t) => t.key))));
+  const doneCount = allKeys.filter((k) => done.has(k)).length;
+  const pct = allKeys.length ? Math.round((doneCount / allKeys.length) * 100) : 0;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="rounded-xl border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-sm font-bold text-ink">
+            {doneCount} of {allKeys.length} done
+          </span>
+          {audit?.report_completed_at && (
+            <a href={`/audit/report/${audit.id}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent hover:underline">
+              Open your audit report
+            </a>
+          )}
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-border-soft">
+          <div className="h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-ink-faint">
+          Everything your audit found, as we work through it. Items are checked off as our team finishes them.
+        </p>
+      </div>
+
+      {pillars.map((pillar) => {
+        const keys = onPlan(pillar.sections.flatMap((s) => s.todos.map((t) => t.key)));
+        const pillarDone = keys.filter((k) => done.has(k)).length;
+        const showHealth = pillar.key === "health" && health.some((f) => healthStart(f, numbers) || numbers[`end:${f.key}`]);
+        return (
+          <UrlDetails key={pillar.key} param={`pillar-${pillar.key}`} open={open.includes(`pillar-${pillar.key}`)} className="rounded-xl border border-border bg-surface p-5">
+            <summary className="flex cursor-pointer items-center justify-between gap-4">
+              <h3 className="font-display text-base font-bold text-ink">{pillar.title}</h3>
+              <span className={`text-xs font-semibold ${keys.length && pillarDone === keys.length ? "text-success" : "text-ink-faint"}`}>
+                {pillarDone} / {keys.length} done
+              </span>
+            </summary>
+            <div className="mt-4 flex flex-col gap-5">
+              {showHealth && (
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                      <th className="py-1.5 pr-3">Health analysis</th>
+                      <th className="py-1.5 pr-3">Before</th>
+                      <th className="py-1.5">After</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {health.map((f) => {
+                      const fmt = (v: string | undefined) => (v?.trim() ? `${v}${f.percent ? "%" : ""}` : "—");
+                      return (
+                        <tr key={f.key} className="border-t border-border-soft">
+                          <td className="py-1.5 pr-3 font-semibold text-ink">{f.label}</td>
+                          <td className="py-1.5 pr-3 text-ink-soft">{fmt(healthStart(f, numbers))}</td>
+                          <td className="py-1.5 text-ink-soft">{fmt(numbers[`end:${f.key}`])}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              {pillar.sections.map((sec, i) => {
+                const heading = [sec.group, sec.title].filter(Boolean).join(" \u203a ");
+                return (
+                  <div key={`${sec.lessonKey}-${i}`}>
+                    {heading && heading !== pillar.title && (
+                      <h4 className="mb-2 text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">{heading}</h4>
+                    )}
+                    <ul className="flex flex-col gap-3">
+                      {sec.todos.map((t) => {
+                        const isDone = done.has(t.key);
+                        const off = skipped.has(t.key);
+                        return (
+                          <li key={t.key} className={`flex gap-3 ${off ? "opacity-60" : ""}`}>
+                            <span
+                              aria-label={off ? "Not part of this setup" : isDone ? "Done" : "Not done yet"}
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
+                                isDone && !off ? "border-success bg-success text-white" : "border-border bg-bg text-transparent"
+                              }`}
+                            >
+                              &#10003;
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className={`text-sm font-semibold text-ink ${off ? "line-through" : ""}`}>
+                                {t.label}
+                                {off && <span className="ml-2 text-[11px] font-normal text-ink-faint">Not part of this setup</span>}
+                              </div>
+                              {t.text && (
+                                <div className={`mt-0.5 ${md} ${off ? "line-through" : ""}`}>
+                                  <ReactMarkdown>{t.text}</ReactMarkdown>
+                                </div>
+                              )}
+                              {t.list.length > 0 && (
+                                <ul className={`mt-1 list-disc pl-5 text-sm text-ink-soft ${off ? "line-through" : ""}`}>
+                                  {t.list.map((x) => (
+                                    <li key={x}>{x}</li>
+                                  ))}
+                                </ul>
+                              )}
+                              {notes[t.key]?.trim() && (
+                                <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-bg px-3 py-2 text-sm text-ink-soft">
+                                  <span className="font-semibold text-ink">Note: </span>
+                                  {notes[t.key]}
+                                </p>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </UrlDetails>
+        );
+      })}
+    </div>
+  );
+}

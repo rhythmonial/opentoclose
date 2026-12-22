@@ -18,6 +18,7 @@ import { getHourlyRate } from "@/lib/hourlyRate";
 import { BuyHoursButton } from "@/components/BuyHoursButton";
 import { getSandboxTier, SANDBOX_LABEL } from "@/lib/devSandbox";
 import { progressOwnerId } from "@/lib/accountOwner";
+import { ExistingSetupChecklist } from "./ExistingSetupChecklist";
 
 
 // Every step is required: red until it's done, then the neutral grey row.
@@ -40,6 +41,7 @@ export default async function PortalPage({
 }) {
   // Set when Stripe Checkout sends them back after paying for a plan (or
   // for more hours).
+  const allParams = (await searchParams) as Record<string, string | undefined>;
   const { paid, hours: hoursBought, asked, coupon, locked, as: asParam, path: pathParam } = await searchParams;
   const supabase = await createClient();
   const {
@@ -288,7 +290,7 @@ export default async function PortalPage({
 
       {/* No paid plan yet (and not just after a free month, which has its
           own prompt). */}
-      {!isStaff && !hasPaidPlan && !freeMonth.endedOn && !paid && (
+      {!isStaff && setupPath !== "existing" && !hasPaidPlan && !freeMonth.endedOn && !paid && (
         <div className="mx-4 mt-4 flex flex-col gap-2 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-3 text-sm text-accent sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-12">
           <span className="font-semibold">
             {locked
@@ -374,6 +376,13 @@ export default async function PortalPage({
 
       <div className="flex flex-col gap-6 px-4 pb-10 pt-6 sm:px-6 sm:pt-7 lg:flex-row lg:gap-8 lg:px-12 lg:pb-12">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {setupPath === "existing" ? (
+            <ExistingSetupChecklist
+              accountId={profile?.client_account_id ?? null}
+              open={Object.keys(allParams).filter((k) => k.startsWith("pillar-") && allParams[k] === "open")}
+            />
+          ) : (
+          <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-ink-soft">
             <span className="flex items-center gap-1.5">
               <span className="h-3 w-3 -translate-y-0.5 rounded border border-navy bg-danger/5" />
@@ -619,6 +628,8 @@ export default async function PortalPage({
             <p className="text-sm text-ink-soft">
               No setup steps configured yet for this path.
             </p>
+          )}
+          </>
           )}
         </div>
 
