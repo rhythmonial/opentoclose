@@ -25,6 +25,10 @@ import {
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount } from "./actions";
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
+import { addAuditMembers } from "@/lib/auditClient";
+import { loadAuditChecklist } from "@/lib/auditChecklistServer";
+import { reportTodos } from "@/lib/reportChecklist";
+import { cleanReport } from "@/lib/auditReport";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { diffBlanks, matchDocs } from "@/lib/docMatch";
 import type { ContractBlank } from "@/lib/contractBlanks";
@@ -90,7 +94,7 @@ export default async function ClientDetailPage({
     notFound();
   }
 
-  const [{ data: members }, { data: steps }, { data: auditChoices }] = await Promise.all([
+  const [{ data: loadedMembers }, { data: steps }, { data: auditChoices }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, role, email, name, first_name, last_name, phone, first_login_at")
@@ -109,6 +113,43 @@ export default async function ClientDetailPage({
       .order("created_at", { ascending: false }),
   ]);
   const linkedAudit = (auditChoices ?? []).find((a) => a.client_account_id === id) ?? null;
+
+  // An existing setup with no one on its team yet: bring in the audit's
+  // people (whoever asked for it, and the team owner).
+  let members = loadedMembers;
+  if (canDelete && account.setup_path === "existing" && linkedAudit && (members ?? []).length === 0) {
+    await addAuditMembers(createAdminClient(), id, linkedAudit.id);
+    ({ data: members } = await supabase
+      .from("profiles")
+      .select("id, role, email, name, first_name, last_name, phone, first_login_at")
+      .eq("client_account_id", id)
+      .order("created_at"));
+  }
+
+  // An existing setup's lessons show what their audit report says for that
+  // part of the setup (struck through when it's off the plan).
+  const reportBySection = new Map<string, { key: string; label: string; text: string; list: string[]; skipped: boolean }[]>();
+  if (account.setup_path === "existing" && linkedAudit) {
+    const admin = createAdminClient();
+    const [{ data: auditRow }, { data: planChecks }, checklist] = await Promise.all([
+      admin.from("audit_requests").select("report").eq("id", linkedAudit.id).single(),
+      admin.from("client_setup_checks").select("skipped").eq("client_account_id", id).eq("step_key", "report_checklist").maybeSingle(),
+      loadAuditChecklist(),
+    ]);
+    const skipped = new Set(planChecks?.skipped ?? []);
+    for (const step of reportTodos(cleanReport(auditRow?.report).checklist, checklist))
+      for (const sec of step.sections) {
+        if (!sec.target) continue;
+        const k = sec.target.section ? `s:${sec.target.section.toLowerCase()}` : `p:${(sec.target.pillar ?? "").toLowerCase()}`;
+        const list = reportBySection.get(k) ?? [];
+        list.push(...sec.todos.map((t) => ({ ...t, skipped: skipped.has(t.key) })));
+        reportBySection.set(k, list);
+      }
+  }
+  const reportFor = (st: { phase: string | null; section: string }) => [
+    ...(reportBySection.get(`s:${st.section.trim().toLowerCase()}`) ?? []),
+    ...(reportBySection.get(`p:${(st.phase ?? "").trim().toLowerCase()}`) ?? []),
+  ];
 
   const owner = (members ?? []).find((m) => m.role === "client_owner") ?? members?.[0];
   // Who's been sent an invite (people added from our end haven't).
@@ -520,12 +561,17 @@ export default async function ClientDetailPage({
       <details className="mt-6 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
-          {canDelete && <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />}
         </summary>
+        <div className="border-t border-border-soft px-5 py-3">
+        {canDelete && (
+          <div className="mb-2 flex justify-end">
+            <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />
+          </div>
+        )}
         {(members ?? []).length === 0 ? (
-          <p className="border-t border-border-soft px-5 py-4 text-sm text-ink-soft">No team members yet.</p>
+          <p className="text-sm text-ink-soft">No team members yet.</p>
         ) : (
-          <div className="overflow-x-auto border-t border-border-soft px-5 py-3">
+          <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
@@ -583,6 +629,7 @@ export default async function ClientDetailPage({
             </table>
           </div>
         )}
+        </div>
       </details>
 
       {initiation?.upgrade_requested_at && owner && (
@@ -1072,11 +1119,41 @@ export default async function ClientDetailPage({
                                         [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5
                                         [&_li]:mt-1 first:[&>*]:mt-0"
                                     >
-                                      {step.instructions ? (
+                                      {step.instructions && (
                                         <ReactMarkdown>
                                           {step.instructions}
                                         </ReactMarkdown>
-                                      ) : (
+                                      )}
+                                      {reportFor(step).length > 0 && (
+                                        <div className={step.instructions ? "mt-4" : ""}>
+                                          <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                                            From their audit report
+                                          </div>
+                                          <ul className="mt-2 flex flex-col gap-2.5 [&_li]:mt-0" style={{ listStyle: "none", paddingLeft: 0 }}>
+                                            {reportFor(step).map((t) => (
+                                              <li key={t.key} className={t.skipped ? "opacity-60" : ""}>
+                                                <div className={`font-semibold text-ink ${t.skipped ? "line-through" : ""}`}>
+                                                  {t.label}
+                                                  {t.skipped && <span className="ml-2 text-[11px] font-normal text-ink-faint no-underline">Not part of the plan</span>}
+                                                </div>
+                                                {t.text && (
+                                                  <div className={t.skipped ? "line-through" : ""}>
+                                                    <ReactMarkdown>{t.text}</ReactMarkdown>
+                                                  </div>
+                                                )}
+                                                {t.list.length > 0 && (
+                                                  <ul className={t.skipped ? "line-through" : ""}>
+                                                    {t.list.map((x) => (
+                                                      <li key={x}>{x}</li>
+                                                    ))}
+                                                  </ul>
+                                                )}
+                                              </li>
+                                            ))}
+                                          </ul>
+                                        </div>
+                                      )}
+                                      {!step.instructions && reportFor(step).length === 0 && (
                                         <p className="text-ink-faint">
                                           No instructions added for this step
                                           yet.

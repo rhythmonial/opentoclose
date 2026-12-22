@@ -7,7 +7,7 @@ import { addTeamMember } from "./actions";
 
 const input = "w-full rounded-md border border-border bg-bg px-2.5 py-1.5 text-sm text-ink outline-none focus:border-accent";
 
-// The + in Team Members' header: adds someone to the team from our end
+// The + inside Team Members: adds someone to the team from our end
 // (no email goes to them). The form opens over the page, outside the
 // <summary>, so typing in it doesn't open or close the section.
 export function AddTeamMemberButton({ accountId, hasOwner }: { accountId: string; hasOwner: boolean }) {
@@ -30,11 +30,12 @@ export function AddTeamMemberButton({ accountId, hasOwner }: { accountId: string
           setError("");
           setOpen(true);
         }}
-        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface text-ink-soft hover:border-accent hover:text-accent"
+        className="flex h-7 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink-soft hover:border-accent hover:text-accent"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 5v14M5 12h14" />
         </svg>
+        Add
       </button>
       {open &&
         createPortal(
