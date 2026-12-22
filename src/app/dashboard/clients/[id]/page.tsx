@@ -356,6 +356,13 @@ export default async function ClientDetailPage({
     }
     return { done, total };
   };
+  // The tile: an existing setup counts its report items, as the checklist's
+  // progress bar does; other setups count lessons.
+  const tasksProgress = (() => {
+    if (account.setup_path !== "existing") return progressOf(steps ?? []);
+    const items = [...reportByLesson.values()].flat().filter((r) => !r.skipped);
+    return { done: items.filter((r) => r.checked).length, total: items.length };
+  })();
   const latestSubmissionByStep = new Map(
     (submissions ?? []).map((s) => [s.step_id, s]),
   );
@@ -496,21 +503,6 @@ export default async function ClientDetailPage({
               </a>
             )}
           </div>
-          <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-soft">
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase font-caption tracking-wide ${
-                account.setup_path === "existing"
-                  ? "bg-accent-soft text-accent"
-                  : engagementType === "diy"
-                  ? "bg-warning-soft text-warning"
-                  : engagementType === "free"
-                    ? "bg-border-soft text-ink-faint"
-                    : "bg-accent-soft text-accent"
-              }`}
-            >
-              {planLabel}
-            </span>
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <TechSupportButton
@@ -618,9 +610,9 @@ export default async function ClientDetailPage({
         <div className="rounded-xl border border-border bg-surface p-5">
           <div className="text-sm text-ink-soft">Tasks complete</div>
           <div className="mt-1 font-display text-xl font-bold text-ink">
-            {progressOf(steps ?? []).done}
+            {tasksProgress.done}
             {" / "}
-            {progressOf(steps ?? []).total}
+            {tasksProgress.total}
           </div>
         </div>
       </div>
@@ -628,79 +620,6 @@ export default async function ClientDetailPage({
       {/* Everything about the client, out of the way of their setup. */}
       <UrlDetails param="client-details" open={isOpen("client-details") || Boolean(libmsg || libok)} className="mt-9">
         <summary className="cursor-pointer font-display text-lg font-bold text-ink">Client Details</summary>
-      <details className="mt-3 rounded-xl border border-border bg-surface">
-        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
-          <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
-        </summary>
-        <div className="border-t border-border-soft px-5 py-3">
-        {canDelete && (
-          <div className="mb-2 flex justify-end">
-            <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />
-          </div>
-        )}
-        {(members ?? []).length === 0 ? (
-          <p className="text-sm text-ink-soft">No team members yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                  <th className="py-1.5 pr-5">Role</th>
-                  <th className="py-1.5 pr-5">First name</th>
-                  <th className="py-1.5 pr-5">Last name</th>
-                  <th className="py-1.5 pr-5">Email</th>
-                  <th className="py-1.5 pr-5">Phone</th>
-                  <th className="py-1.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {(members ?? []).map((member) => {
-                  const person = memberDetails(member);
-                  return (
-                    <tr key={member.id}>
-                      <td className="py-1.5 pr-5 font-semibold text-ink">
-                        {ROLE_LABEL[member.role] ?? member.role}
-                      </td>
-                      <td className="py-1.5 pr-5 text-ink">{person.first || "—"}</td>
-                      <td className="py-1.5 pr-5 text-ink">{person.last || "—"}</td>
-                      <td className="py-1.5 pr-5 text-ink-soft">
-                        {member.email ? (
-                          <a href={`mailto:${member.email}`} className="hover:text-accent">
-                            {member.email}
-                          </a>
-                        ) : (
-                          "Pending"
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap py-1.5 pr-5 text-ink-soft">
-                        {person.phone ? (
-                          <a href={`tel:${person.phone.replace(/\D/g, "")}`} className="hover:text-accent">
-                            {formatPhone(person.phone)}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="py-1.5 text-right">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold font-caption tracking-wide ${
-                            member.first_login_at
-                              ? "bg-success-soft text-success"
-                              : "bg-accent-soft text-accent"
-                          }`}
-                        >
-                          {(member.first_login_at ? "active" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        </div>
-      </details>
 
       {initiation?.upgrade_requested_at && owner && (
         <div className="mt-5 flex flex-col items-start gap-3 rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -816,6 +735,80 @@ export default async function ClientDetailPage({
           {account.setup_path === "existing" ? "What we offer them once this setup is done." : "Used at their next checkout."}
         </span>
       </form>
+        </div>
+      </details>
+
+      <details className="mt-4 rounded-xl border border-border bg-surface">
+        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
+          <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
+        </summary>
+        <div className="border-t border-border-soft px-5 py-3">
+        {canDelete && (
+          <div className="mb-2 flex justify-end">
+            <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />
+          </div>
+        )}
+        {(members ?? []).length === 0 ? (
+          <p className="text-sm text-ink-soft">No team members yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                  <th className="py-1.5 pr-5">Role</th>
+                  <th className="py-1.5 pr-5">First name</th>
+                  <th className="py-1.5 pr-5">Last name</th>
+                  <th className="py-1.5 pr-5">Email</th>
+                  <th className="py-1.5 pr-5">Phone</th>
+                  <th className="py-1.5" />
+                </tr>
+              </thead>
+              <tbody>
+                {(members ?? []).map((member) => {
+                  const person = memberDetails(member);
+                  return (
+                    <tr key={member.id}>
+                      <td className="py-1.5 pr-5 font-semibold text-ink">
+                        {ROLE_LABEL[member.role] ?? member.role}
+                      </td>
+                      <td className="py-1.5 pr-5 text-ink">{person.first || "—"}</td>
+                      <td className="py-1.5 pr-5 text-ink">{person.last || "—"}</td>
+                      <td className="py-1.5 pr-5 text-ink-soft">
+                        {member.email ? (
+                          <a href={`mailto:${member.email}`} className="hover:text-accent">
+                            {member.email}
+                          </a>
+                        ) : (
+                          "Pending"
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-1.5 pr-5 text-ink-soft">
+                        {person.phone ? (
+                          <a href={`tel:${person.phone.replace(/\D/g, "")}`} className="hover:text-accent">
+                            {formatPhone(person.phone)}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-1.5 text-right">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold font-caption tracking-wide ${
+                            member.first_login_at
+                              ? "bg-success-soft text-success"
+                              : "bg-accent-soft text-accent"
+                          }`}
+                        >
+                          {(member.first_login_at ? "active" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
         </div>
       </details>
 
