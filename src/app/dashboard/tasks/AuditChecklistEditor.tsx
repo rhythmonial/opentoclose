@@ -289,7 +289,11 @@ function Controls({
       </button>
       <button
         type="button"
-        onClick={() => window.confirm(`Delete the ${kind} "${name}"${kind === "item" ? "" : " and everything in it"}? Audits already filled in keep their answers, but it won't show on the form or reports.`) && onDelete()}
+        onClick={() =>
+          window.confirm(
+            `Delete the ${kind} "${name}"${kind === "item" ? "" : " and everything in it, its lessons too"}? Audits already filled in keep their answers, but it won't show on the form or reports.${kind === "item" ? "" : " Deleted lessons can be restored from Recently deleted."}`,
+          ) && onDelete()
+        }
         title={`Delete ${name}`}
         aria-label={`Delete ${name}`}
         className={`${ctrl} hover:border-danger hover:text-danger`}
@@ -564,7 +568,18 @@ function ItemRow({
 // are pillars, their sections are sections, and their items open in place.
 // Pillars, sections and items can be added, moved and deleted. What's open
 // is kept in the address (?audit-<pillar>, ?as-<section>, ?ai-<item>).
-export function AuditChecklistEditor({ checklist, open }: { checklist: ChecklistStep[]; open: string[] }) {
+// Existing Setups' builder: the audit's pillars and sections, each section
+// with its lesson (instructions, video, published) above its audit items.
+export function AuditChecklistEditor({
+  checklist,
+  open,
+  lessons = {},
+}: {
+  checklist: ChecklistStep[];
+  open: string[];
+  // Each section's lesson panel, by section id.
+  lessons?: Record<string, React.ReactNode>;
+}) {
   const { run, pending } = useEdit();
   const isOpen = (k: string) => open.includes(k);
   const pillarOptions = checklist.map((s, i) => ({ value: s.key, label: `${i + 1}. ${s.title}` }));
@@ -612,7 +627,14 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
                           />
                           <span className="ml-1.5 text-[10px] font-normal normal-case text-ink-faint">({sec.items.length})</span>
                         </summary>
-                        <div className="mt-2 flex flex-col gap-2">
+                        {lessons[sec.id!] && (
+                          <div className="mt-2">
+                            <div className="mb-1 text-[10px] font-bold uppercase font-caption tracking-wide text-ink-faint">Lesson</div>
+                            {lessons[sec.id!]}
+                          </div>
+                        )}
+                        <div className="mt-3 flex flex-col gap-2">
+                          <div className="text-[10px] font-bold uppercase font-caption tracking-wide text-ink-faint">Audit items</div>
                           {sec.items.map((item, ii) => (
                             <ItemRow
                               key={item.key}
@@ -624,7 +646,7 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
                               run={run}
                             />
                           ))}
-                          {sec.items.length === 0 && <p className="text-xs text-ink-faint">No items yet.</p>}
+                          {sec.items.length === 0 && <p className="text-xs text-ink-faint">None: this section is only a lesson, and isn&rsquo;t on the audit form.</p>}
                           <div>
                             <AddForm
                               label="Add an item"

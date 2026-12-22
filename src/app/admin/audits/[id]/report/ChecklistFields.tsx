@@ -73,9 +73,13 @@ export function ChecklistFields({
   checklist?: ChecklistStep[];
   onChange: (key: string, value: string | boolean | string[]) => void;
 }) {
+  // Sections with no items are lesson-only (Existing Setups): not on the form.
+  const shown = checklist
+    .map((step) => ({ ...step, sections: step.sections.filter((sec) => sec.items.length > 0) }))
+    .filter((step) => step.sections.length > 0);
   return (
     <div className="flex flex-col gap-6">
-      {checklist.map((step, i) => (
+      {shown.map((step, i) => (
         <section key={step.key} className="rounded-xl border border-border bg-surface">
           <h2 className="rounded-t-xl bg-navy px-5 py-3 font-display text-lg font-bold text-white">
             <span className="text-gold">Step {i + 1}</span> &middot; {step.title}

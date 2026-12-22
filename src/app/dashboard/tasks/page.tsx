@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { UrlDetails } from "@/components/UrlDetails";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { AuditChecklistEditor } from "./AuditChecklistEditor";
+import { lessonKeyFor } from "@/lib/reportChecklist";
 import { createClient } from "@/lib/supabase/server";
 import { StaffToggle } from "@/components/StaffToggle";
 import { LessonPanel } from "@/components/LessonPanel";
@@ -86,6 +87,24 @@ export default async function TasksPage({
     .order("changed_at", { ascending: false })
     .limit(200);
   const liveIds = new Set((steps ?? []).map((s) => s.id));
+
+  // Existing Setups: each audit section's lesson (untitled sections share
+  // their pillar's), and the lessons tied to no section.
+  const existingSteps = (steps ?? []).filter((s) => s.path === "existing");
+  const existingByKey = new Map(existingSteps.map((s) => [s.key, s]));
+  const lessonsBySection: Record<string, React.ReactNode> = {};
+  const mirrored = new Set<string>();
+  for (const step of auditChecklist)
+    step.sections.forEach((sec, i) => {
+      const key = lessonKeyFor(step.key, sec, i);
+      const lesson = existingByKey.get(key);
+      if (!lesson || mirrored.has(key)) return;
+      mirrored.add(key);
+      lessonsBySection[sec.id ?? `${step.key}:${i}`] = (
+        <StepEditPanel step={lesson} resources={resourcesByStep.get(lesson.id) ?? []} sectionTargets={[]} />
+      );
+    });
+  const otherExisting = existingSteps.filter((s) => !mirrored.has(s.key));
   const seen = new Set<string>();
   const recentlyDeleted = (deletions ?? []).filter((d) => {
     if (liveIds.has(d.row_id) || seen.has(d.row_id)) return false;
@@ -123,7 +142,6 @@ export default async function TasksPage({
       {(
         [
           { path: "custom", title: "New Setups", blurb: "This is the checklist new setups see in their portal." },
-          { path: "existing", title: "Existing Setups", blurb: "This is the checklist for existing setups (clients who signed up from the audit)." },
         ] as const
       ).map(({ path, title, blurb }) => {
         const pathSteps = (steps ?? []).filter((s) => s.path === path);
@@ -164,20 +182,6 @@ export default async function TasksPage({
 
         return (
           <Fragment key={path}>
-          {path === "existing" && (
-            <UrlDetails param="setups-audit" open={isOpen("setups-audit")} className="mt-6">
-              <summary className="cursor-pointer font-display text-lg font-bold text-ink">
-                Audit Setups{" "}
-                <span className="text-sm font-normal text-ink-faint">({auditChecklist.length} pillars)</span>
-              </summary>
-              <p className="mt-1 text-sm text-ink-soft">
-                Everything on the audit form, laid out like the lessons. Add, move, rename and delete pillars, sections and
-                items, and open an item to edit the client&rsquo;s version and its description. Changes save as you go and show on
-                the audit form, reports, presentations and Report Checklist. Clear a box to go back to the original.
-              </p>
-              <AuditChecklistEditor checklist={auditChecklist} open={openAudit} />
-            </UrlDetails>
-          )}
           <UrlDetails param={`setups-${path}`} open={isOpen(`setups-${path}`)} className="mt-6">
             <summary className="cursor-pointer font-display text-lg font-bold text-ink">
               {title}{" "}
@@ -413,6 +417,35 @@ export default async function TasksPage({
           </Fragment>
         );
       })}
+
+      {/* Existing Setups: one builder for the audit and the lessons. Each
+          audit section is a lesson; lessons not tied to a section (like
+          Getting Started's Report Checklist) sit above the pillars. */}
+      <UrlDetails param="setups-existing" open={isOpen("setups-existing")} className="mt-6">
+        <summary className="cursor-pointer font-display text-lg font-bold text-ink">
+          Existing Setups{" "}
+          <span className="text-sm font-normal text-ink-faint">({auditChecklist.length + (otherExisting.length ? 1 : 0)} pillars)</span>
+        </summary>
+        <p className="mt-1 text-sm text-ink-soft">
+          The checklist for existing setups (clients who signed up from the audit), built from the audit. Each section is a
+          lesson for the client&rsquo;s setup page, and its audit items are what&rsquo;s on the audit form, reports and Report
+          Checklist. A section with no items is only a lesson. Changes save as you go; clear a box to go back to the original.
+        </p>
+        {otherExisting.length > 0 && (
+          <details className="mt-3 rounded-xl border border-border-soft bg-bg p-4">
+            <summary className="cursor-pointer font-display text-base font-bold text-ink">
+              {otherExisting[0].phase || "General"}{" "}
+              <span className="ml-1 text-xs font-normal text-ink-faint">({otherExisting.length})</span>
+            </summary>
+            <div className="mt-3 flex flex-col gap-2">
+              {otherExisting.map((step) => (
+                <StepEditPanel key={step.id} step={step} resources={resourcesByStep.get(step.id) ?? []} sectionTargets={[]} />
+              ))}
+            </div>
+          </details>
+        )}
+        <AuditChecklistEditor checklist={auditChecklist} open={openAudit} lessons={lessonsBySection} />
+      </UrlDetails>
 
       <details className="mt-8 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
