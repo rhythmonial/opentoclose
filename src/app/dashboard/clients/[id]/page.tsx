@@ -25,6 +25,7 @@ import {
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./actions";
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
+import { UrlDetails } from "@/components/UrlDetails";
 import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { reportTodos, type ReportTodo, type ReportTodoStep } from "@/lib/reportChecklist";
@@ -74,10 +75,13 @@ export default async function ClientDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ticket?: string; libmsg?: string; libok?: string }>;
+  searchParams: Promise<{ error?: string; ticket?: string; libmsg?: string; libok?: string } & Record<string, string | undefined>>;
 }) {
   const { id } = await params;
-  const { error, ticket: openedTicket, libmsg, libok } = await searchParams;
+  const allParams = await searchParams;
+  const { error, ticket: openedTicket, libmsg, libok } = allParams;
+  // Which collapsible parts are open (?<param>=open), so a reload keeps them.
+  const isOpen = (k: string) => allParams[k] === "open";
   const supabase = await createClient();
   const {
     data: { user },
@@ -621,7 +625,10 @@ export default async function ClientDetailPage({
         </div>
       </div>
 
-      <details className="mt-6 rounded-xl border border-border bg-surface">
+      {/* Everything about the client, out of the way of their setup. */}
+      <UrlDetails param="client-details" open={isOpen("client-details") || Boolean(libmsg || libok)} className="mt-9">
+        <summary className="cursor-pointer font-display text-lg font-bold text-ink">Client Details</summary>
+      <details className="mt-3 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
         </summary>
@@ -1045,6 +1052,7 @@ export default async function ClientDetailPage({
         )}
       </details>
 
+      </UrlDetails>
 
       <section className="mt-9">
         <div className="flex items-center justify-between gap-4">
@@ -1088,19 +1096,35 @@ export default async function ClientDetailPage({
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-border-soft">
                   <div className="h-full rounded-full bg-success" style={{ width: `${items.length ? Math.round((doneCount / items.length) * 100) : 0}%` }} />
                 </div>
-                {howTo(intro)}
+                {intro && (
+                  <UrlDetails param="setup-instructions" open={isOpen("setup-instructions")} className="mt-4 rounded-lg border border-border-soft px-4 py-2.5">
+                    <summary className="cursor-pointer text-sm font-bold text-ink">Instructions</summary>
+                    {howTo(intro)}
+                  </UrlDetails>
+                )}
                 {reportSteps.map((pillar) => {
                   const pillarItems = pillar.sections.flatMap((sec) => reportByLesson.get(sec.lessonKey) ?? []);
                   const seen = new Set<string>();
                   return (
-                    <div key={pillar.key} className="mt-6 border-t border-border-soft pt-4">
-                      <div className="flex items-baseline justify-between gap-3">
+                    <UrlDetails key={pillar.key} param={`pillar-${pillar.key}`} open={isOpen(`pillar-${pillar.key}`)} className="mt-3 rounded-lg border border-border-soft px-4 py-3">
+                      <summary className="flex cursor-pointer items-center justify-between gap-3">
                         <h3 className="font-display text-base font-bold text-ink">{pillar.title}</h3>
-                        <span className="text-xs font-semibold text-ink-faint">
+                        <span className="flex items-center gap-2 text-xs font-semibold text-ink-faint">
                           {new Set(pillarItems.filter((r) => r.checked && !r.skipped).map((r) => r.todo.key)).size} /{" "}
                           {new Set(pillarItems.filter((r) => !r.skipped).map((r) => r.todo.key)).size} done
+                          {(() => {
+                            // Pre-launch: items we can do without affecting their work.
+                            const left = new Set(
+                              pillarItems.filter((r) => r.todo.noApproval && !r.checked && !r.skipped).map((r) => r.todo.key),
+                            ).size;
+                            return left > 0 ? (
+                              <span title="Pre-launch items left: ones we can do without affecting their work" className="rounded-full bg-gold px-2 py-0.5 font-caption text-[10px] font-bold text-navy">
+                                {left} pre-launch
+                              </span>
+                            ) : null;
+                          })()}
                         </span>
-                      </div>
+                      </summary>
                       {pillar.key === "health" && health.length > 0 && (
                         <div className="mt-3">
                           <HealthNumbers accountId={account.id} fields={health} initial={healthValues} />
@@ -1137,7 +1161,7 @@ export default async function ClientDetailPage({
                           </div>
                         );
                       })}
-                    </div>
+                    </UrlDetails>
                   );
                 })}
               </div>

@@ -86,10 +86,10 @@ export function ReportTodoItem({
             {todo.label}
             {isStaff && todo.noApproval && (
               <span
-                title="We can do this without the client's approval"
+                title="Pre-launch: we can do this without affecting their work"
                 className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[10px] font-semibold text-accent"
               >
-                No approval needed
+                Pre-launch
               </span>
             )}
           </div>
