@@ -64,7 +64,6 @@ export function HealthNumbers({
         <thead>
           <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
             <th className="py-1.5 pr-3">Field</th>
-            <th className="py-1.5 pr-3">Audit</th>
             <th className="w-28 py-1.5 pr-3">Start</th>
             <th className="w-28 py-1.5">End</th>
           </tr>
@@ -73,7 +72,6 @@ export function HealthNumbers({
           {fields.map((f) => (
             <tr key={f.key} className="border-t border-border-soft">
               <td className="py-1.5 pr-3 font-semibold text-ink">{f.label}</td>
-              <td className="py-1.5 pr-3 text-ink-soft">{f.audit ? `${f.audit}${f.percent ? "%" : ""}` : "—"}</td>
               <td className="py-1.5 pr-3">{box(f, "start")}</td>
               <td className="py-1.5">{box(f, "end")}</td>
             </tr>

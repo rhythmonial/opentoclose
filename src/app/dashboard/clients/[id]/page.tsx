@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PRICE_OFFER_LABELS } from "@/lib/pricing";
-import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { UPSELL_BUNDLE } from "@/lib/audits";
 import { ABBREVIATION_TO_FULL } from "@/lib/usStates";
 import { formatPhone } from "@/lib/phone";
 import { notFound } from "next/navigation";
@@ -696,13 +696,13 @@ export default async function ClientDetailPage({
           Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
         </span>
       </form>
-      {/* What they're offered next: for an existing setup, hours once the
-          setup is done; for a new setup, founding pricing (or a demo
-          account that's never billed). */}
+      {/* New setups: founding pricing (or a demo account that's never
+          billed), used at their next checkout. */}
+      {account.setup_path !== "existing" && (
       <form action={updatePriceOffer} className="flex flex-wrap items-center gap-2 border-t border-border-soft px-5 py-3 text-sm">
         <input type="hidden" name="account_id" value={account.id} />
         <label htmlFor="price_offer" className="font-semibold text-ink">
-          {account.setup_path === "existing" ? "Offer after setup" : "Pricing"}
+          Pricing
         </label>
         <select
           id="price_offer"
@@ -710,31 +710,22 @@ export default async function ClientDetailPage({
           defaultValue={account.comped ? "comped" : (account.price_offer ?? "")}
           className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
         >
-          {account.setup_path === "existing" ? (
-            <>
-              <option value="">Not offered yet</option>
-              <option value="hourly">Pay as you go (${UPSELL_HOURLY_RATE}/hour)</option>
-              <option value="bundle">10-hour bundle (${UPSELL_BUNDLE.price.toLocaleString("en-US")})</option>
-            </>
-          ) : (
-            <>
-              <option value="">Not offered the Setup</option>
-              {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-              <option value="comped">Demo account (never billed)</option>
-            </>
-          )}
+          <option value="">Not offered the Setup</option>
+          {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+          <option value="comped">Demo account (never billed)</option>
         </select>
         <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
           Save
         </button>
         <span className="text-xs text-ink-faint">
-          {account.setup_path === "existing" ? "What we offer them once this setup is done." : "Used at their next checkout."}
+          Used at their next checkout.
         </span>
       </form>
+      )}
         </div>
       </details>
 
