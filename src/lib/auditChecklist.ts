@@ -1334,7 +1334,7 @@ const REPORT_LABELS: Record<string, string | null> = {
   file_sorting_alphabetical: "Change how your files are sorted",
   file_role_recommendations: "Update your file roles",
   intake_validation_disabled: "Enable intake form stage validation",
-  not_account_owner: "Have the account owner run the health analysis",
+  not_account_owner: "Run the Health Analysis",
   health_score: "Your health score",
   health_status: "Your health status",
   open_properties: "Open properties",

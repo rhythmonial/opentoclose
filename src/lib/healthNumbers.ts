@@ -33,9 +33,13 @@ export function healthFields(checklist: ChecklistStep[], values: ChecklistValues
   return filled.length ? filled : all;
 }
 
-// Each field counts once, done when its End is in.
+// A field's Start: what was entered, else the audit's number.
+export const healthStart = (f: HealthField, numbers: Record<string, string>) => numbers[`start:${f.key}`] ?? f.audit;
+
+// Each field counts once, done when its End is in. (Start is prefilled
+// from the audit, so it doesn't start the lesson.)
 export function healthProgress(fields: HealthField[], numbers: Record<string, string>) {
-  const started = fields.some((f) => numbers[`start:${f.key}`]?.trim() || numbers[`end:${f.key}`]?.trim());
+  const started = fields.some((f) => numbers[`end:${f.key}`]?.trim());
   const done = fields.filter((f) => numbers[`end:${f.key}`]?.trim()).length;
   return { started, done, total: fields.length };
 }

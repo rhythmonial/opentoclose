@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { setHealthNumber } from "@/app/configurator/_setup/actions";
-import type { HealthField } from "@/lib/healthNumbers";
+import { healthStart, type HealthField } from "@/lib/healthNumbers";
 
 const cell = "w-full min-w-0 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink outline-none focus:border-accent";
 
@@ -19,13 +19,17 @@ export function HealthNumbers({
   initial: Record<string, string>;
 }) {
   const router = useRouter();
-  const [values, setValues] = useState(initial);
+  // Start boxes open with the audit's numbers until one is entered.
+  const shown = (f: HealthField, which: "start" | "end", from: Record<string, string>) =>
+    which === "start" ? healthStart(f, from) : (from[`end:${f.key}`] ?? "");
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(fields.flatMap((f) => (["start", "end"] as const).map((w) => [`${w}:${f.key}`, shown(f, w, initial)]))),
+  );
   const [error, setError] = useState("");
 
-  const save = async (field: string, which: "start" | "end", value: string) => {
-    const id = `${which}:${field}`;
-    if ((initial[id] ?? "") === value.trim()) return;
-    const r = await setHealthNumber(accountId, field, which, value);
+  const save = async (f: HealthField, which: "start" | "end", value: string) => {
+    if (shown(f, which, initial).trim() === value.trim()) return;
+    const r = await setHealthNumber(accountId, f.key, which, value);
     if (!r.ok) return setError(r.error ?? "Couldn't save.");
     setError("");
     router.refresh();
@@ -36,7 +40,7 @@ export function HealthNumbers({
     const props = {
       value: values[id] ?? "",
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => setValues({ ...values, [id]: e.target.value }),
-      onBlur: (e: React.FocusEvent<HTMLInputElement>) => save(f.key, which, e.target.value),
+      onBlur: (e: React.FocusEvent<HTMLInputElement>) => save(f, which, e.target.value),
       "aria-label": `${f.label} ${which}`,
       className: cell,
     };
