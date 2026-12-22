@@ -4,52 +4,33 @@ import { itemOutput } from "@/lib/auditReportPdf";
 
 // Report Checklist (Existing Setups > Getting Started > Account Review): the
 // to-dos from a client's audit report, grouped as the report groups them.
-// Each report section is tied to a pillar or section of the Existing Setups
-// checklist; its to-dos tick themselves once every published lesson there is
-// complete. Names below must match the lesson builder's pillar and section
-// names (renaming one there means renaming it here).
-type Target = { pillar?: string; section?: string };
+// Existing Setups' lessons mirror Audit Setups: one pillar per audit step,
+// one lesson per audit section (sections with no title share one lesson
+// for their step). A report section's to-dos belong to its lesson.
 
-const TARGETS: Record<string, Target> = {
-  account: { section: "Billing & Organization" },
-  integrations: { section: "Integrations" },
-  settings: { section: "Global Settings" },
-  health: { section: "Health Analysis" },
-  "fields:Field Groups": { section: "Field Organization" },
-  "fields:Field Sections": { section: "Field Organization" },
-  "fields:Fields": { section: "Field Setup" },
-  smart_blocks: { section: "Smart Block Plan" },
-  "templates:Task Templates": { section: "Task Templates" },
-  "templates:Email Templates": { section: "Email Templates" },
-  "templates:Document Templates": { section: "Document Templates" },
-  "templates:Date Templates": { section: "Date Templates" },
-  "templates:Text Templates": { section: "Text Templates" },
-  "templates:Message Templates": { section: "Text Templates" },
-  "templates:Field Templates": { section: "Field Templates" },
-  "intake:Templates": { pillar: "Intake Form Setup" },
-  "intake:Buyer Intake Form": { section: "Buyer Form" },
-  "intake:Seller Intake Form": { section: "Seller Form" },
-  "intake:Listing Intake Form": { section: "Listing Form" },
-  "views:Properties View": { section: "Property Views" },
-  "views:Tasks View": { section: "Task Views" },
-  "views:Triggers View": { section: "Trigger Views" },
-  "views:Submissions View": { section: "Submission Views" },
-  "views:Dates View": { section: "Date Views" },
-  "views:Contacts View": { section: "Contacts Views" },
-};
+// The Existing Setups lesson key for an audit section.
+export function lessonKeyFor(stepKey: string, sec: { id?: string; title?: string | null }, index: number): string {
+  const raw = sec.title?.trim() ? (sec.id ?? `${stepKey}:${index}`) : stepKey;
+  return `ex_${raw.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+}
 
-// The built-in sections' targets, by section id.
-const TARGET_BY_ID: Record<string, Target> = Object.fromEntries(
-  AUDIT_CHECKLIST.flatMap((step) =>
-    step.sections.flatMap((sec, i) => {
-      const t = TARGETS[`${step.key}:${sec.title ?? ""}`] ?? TARGETS[step.key];
-      return t ? [[`${step.key}:${i}`, t] as const] : [];
-    }),
-  ),
-);
+// The Existing Setups lessons that match an audit checklist, in order:
+// pillar = step, section = the audit section's group (else its title),
+// lesson = the section's title (else the step's).
+export function existingLessonsFor(checklist: ChecklistStep[]) {
+  const out: { key: string; phase: string; section: string; title: string }[] = [];
+  for (const step of checklist)
+    step.sections.forEach((sec, i) => {
+      const key = lessonKeyFor(step.key, sec, i);
+      if (out.some((l) => l.key === key)) return;
+      const title = sec.title?.trim() || step.title;
+      out.push({ key, phase: step.title, section: sec.group?.trim() || title, title });
+    });
+  return out;
+}
 
 export type ReportTodo = { key: string; label: string; text: string; list: string[]; noApproval: boolean };
-export type ReportTodoSection = { title: string | null; group: string | null; target: Target | null; todos: ReportTodo[] };
+export type ReportTodoSection = { title: string | null; group: string | null; lessonKey: string; todos: ReportTodo[] };
 export type ReportTodoStep = { key: string; title: string; sections: ReportTodoSection[] };
 
 // `checklist` is the audit checklist as edited in Audit Setups; sections are
@@ -73,27 +54,9 @@ export function reportTodos(values: ChecklistValues, checklist: ChecklistStep[] 
         });
       }
       if (todos.length === 0) continue;
-      const target = TARGET_BY_ID[sec.id ?? `${step.key}:${i}`] ?? TARGETS[step.key] ?? null;
-      sections.push({ title: sec.title ?? null, group: sec.group ?? null, target, todos });
+      sections.push({ title: sec.title ?? null, group: sec.group ?? null, lessonKey: lessonKeyFor(step.key, sec, i), todos });
     }
     if (sections.length) steps.push({ key: step.key, title: step.title, sections });
   }
   return steps;
 }
-
-// Whether a pillar or section is complete: it has published lessons and
-// every one is approved.
-export function targetDone(
-  target: Target | null,
-  lessons: { id: string; phase: string | null; section: string; is_published: boolean }[],
-  approved: Set<string>,
-): boolean {
-  if (!target) return false;
-  const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
-  const inTarget = lessons.filter(
-    (l) => l.is_published && (target.section ? same(l.section, target.section) : same(l.phase, target.pillar ?? "")),
-  );
-  return inTarget.length > 0 && inTarget.every((l) => approved.has(l.id));
-}
-
-export const targetName = (t: Target | null) => (t ? (t.section ?? t.pillar ?? "") : "");

@@ -1,5 +1,6 @@
 "use server";
 
+import { syncExistingLessons } from "@/lib/existingLessons";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { loadAuditChecklist, ORIGINAL_CHECKLIST } from "@/lib/auditChecklistServer";
@@ -196,6 +197,7 @@ export async function editAuditChecklist(edit: AuditEdit): Promise<{ ok: boolean
     .from("audit_checklist")
     .upsert({ id: "current", steps: steps as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "id" });
   if (error) return { ok: false, error: error.message };
+  await syncExistingLessons(supabase, steps);
   revalidatePath("/dashboard/tasks");
   return { ok: true };
 }

@@ -2,6 +2,7 @@
 
 import { configuratorAccount } from "@/lib/configuratorAccount";
 import { syncReportLessonStatus } from "@/lib/reportLessonStatus";
+import { HEALTH_STEP_KEY } from "@/lib/healthNumbers";
 
 // Lessons with a checklist.
 const STEPS = new Set(["document_setup", "report_checklist"]);
@@ -80,6 +81,35 @@ export async function setReportNote(accountId: string, key: string, note: string
     { client_account_id: account, step_key: "report_checklist", notes, updated_at: new Date().toISOString() },
     { onConflict: "client_account_id,step_key" },
   );
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+// Health Analysis (staff): saves one Start or End number.
+export async function setHealthNumber(
+  accountId: string,
+  field: string,
+  which: "start" | "end",
+  value: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const { supabase, accountId: account, isStaff } = await staffAccount(accountId);
+  if (!account || !isStaff) return { ok: false, error: "Only staff can fill these in." };
+  if (which !== "start" && which !== "end") return { ok: false, error: "Unknown column." };
+  const id = `${which}:${String(field).slice(0, 100)}`;
+  const { data } = await supabase
+    .from("client_setup_checks")
+    .select("notes")
+    .eq("client_account_id", account)
+    .eq("step_key", HEALTH_STEP_KEY)
+    .maybeSingle();
+  const notes = { ...((data?.notes ?? {}) as Record<string, string>) };
+  const text = String(value).trim().slice(0, 100);
+  if (text) notes[id] = text;
+  else delete notes[id];
+  const { error } = await supabase.from("client_setup_checks").upsert(
+    { client_account_id: account, step_key: HEALTH_STEP_KEY, notes, updated_at: new Date().toISOString() },
+    { onConflict: "client_account_id,step_key" },
+  );
+  if (!error) await syncReportLessonStatus(account);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 

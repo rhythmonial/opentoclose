@@ -27,7 +27,9 @@ import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
-import { reportTodos, type ReportTodo, type ReportTodoSection } from "@/lib/reportChecklist";
+import { reportTodos, type ReportTodo } from "@/lib/reportChecklist";
+import { HEALTH_LESSON_KEY, HEALTH_STEP_KEY, healthFields, healthProgress, type HealthField } from "@/lib/healthNumbers";
+import { HealthNumbers } from "./HealthNumbers";
 import { ReportTodoItem } from "@/app/configurator/report_checklist/ReportTodoItem";
 import { cleanReport } from "@/lib/auditReport";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -128,46 +130,41 @@ export default async function ClientDetailPage({
   }
 
   // An existing setup's lessons show what their audit report says for that
-  // part of the setup (struck through when it's off the plan).
-  type ReportItem = {
-    todo: ReportTodo;
-    target: ReportTodoSection["target"];
-    checked: boolean;
-    skipped: boolean;
-    note: string;
-  };
-  const reportBySection = new Map<string, ReportItem[]>();
+  // part of the setup (struck through when it's off the plan), and Health
+  // Analysis its Start and End numbers.
+  type ReportItem = { todo: ReportTodo; checked: boolean; skipped: boolean; note: string };
+  const reportByLesson = new Map<string, ReportItem[]>();
+  let health: HealthField[] = [];
+  let healthValues: Record<string, string> = {};
   if (account.setup_path === "existing" && linkedAudit) {
     const admin = createAdminClient();
     const [{ data: auditRow }, { data: planChecks }, checklist] = await Promise.all([
       admin.from("audit_requests").select("report").eq("id", linkedAudit.id).single(),
-      admin.from("client_setup_checks").select("checked, skipped, notes").eq("client_account_id", id).eq("step_key", "report_checklist").maybeSingle(),
+      admin
+        .from("client_setup_checks")
+        .select("step_key, checked, skipped, notes")
+        .eq("client_account_id", id)
+        .in("step_key", ["report_checklist", HEALTH_STEP_KEY]),
       loadAuditChecklist(),
     ]);
-    const skipped = new Set(planChecks?.skipped ?? []);
-    const ticked = new Set(planChecks?.checked ?? []);
-    const notes = (planChecks?.notes ?? {}) as Record<string, string>;
-    for (const step of reportTodos(cleanReport(auditRow?.report).checklist, checklist))
+    const plan = (planChecks ?? []).find((c) => c.step_key === "report_checklist");
+    const skipped = new Set(plan?.skipped ?? []);
+    const ticked = new Set(plan?.checked ?? []);
+    const notes = (plan?.notes ?? {}) as Record<string, string>;
+    const values = cleanReport(auditRow?.report).checklist;
+    for (const step of reportTodos(values, checklist))
       for (const sec of step.sections) {
-        if (!sec.target) continue;
-        const k = sec.target.section ? `s:${sec.target.section.toLowerCase()}` : `p:${(sec.target.pillar ?? "").toLowerCase()}`;
-        const list = reportBySection.get(k) ?? [];
+        const list = reportByLesson.get(sec.lessonKey) ?? [];
         list.push(
-          ...sec.todos.map((t) => ({
-            todo: t,
-            target: sec.target,
-            checked: ticked.has(t.key),
-            skipped: skipped.has(t.key),
-            note: notes[t.key] ?? "",
-          })),
+          ...sec.todos.map((t) => ({ todo: t, checked: ticked.has(t.key), skipped: skipped.has(t.key), note: notes[t.key] ?? "" })),
         );
-        reportBySection.set(k, list);
+        reportByLesson.set(sec.lessonKey, list);
       }
+    health = healthFields(checklist, values);
+    healthValues = ((planChecks ?? []).find((c) => c.step_key === HEALTH_STEP_KEY)?.notes ?? {}) as Record<string, string>;
   }
-  const reportFor = (st: { phase: string | null; section: string }) => [
-    ...(reportBySection.get(`s:${st.section.trim().toLowerCase()}`) ?? []),
-    ...(reportBySection.get(`p:${(st.phase ?? "").trim().toLowerCase()}`) ?? []),
-  ];
+  const reportFor = (st: { key: string }) => reportByLesson.get(st.key) ?? [];
+  const healthFor = (st: { key: string }) => (st.key === HEALTH_LESSON_KEY ? health : []);
 
   const owner = (members ?? []).find((m) => m.role === "client_owner") ?? members?.[0];
   // Who's been sent an invite (people added from our end haven't).
@@ -325,14 +322,15 @@ export default async function ClientDetailPage({
   // What's done out of what's to do: for an existing setup, each report
   // item on the plan counts (a lesson without any counts as one); otherwise
   // each lesson.
-  const progressOf = (list: { id: string; phase: string | null; section: string }[]) => {
+  const progressOf = (list: { id: string; key: string }[]) => {
     let done = 0;
     let total = 0;
     for (const st of list) {
       const items = account.setup_path === "existing" ? reportFor(st).filter((r) => !r.skipped) : [];
-      if (items.length) {
-        total += items.length;
-        done += items.filter((r) => r.checked).length;
+      const nums = account.setup_path === "existing" ? healthProgress(healthFor(st), healthValues) : { done: 0, total: 0 };
+      if (items.length || nums.total) {
+        total += items.length + nums.total;
+        done += items.filter((r) => r.checked).length + nums.done;
       } else {
         total += 1;
         if (statusByStepId.get(st.id) === "approved") done += 1;
@@ -1158,13 +1156,15 @@ export default async function ClientDetailPage({
                                           {step.instructions}
                                         </ReactMarkdown>
                                       )}
-                                      {reportFor(step).length > 0 && (
+                                      {healthFor(step).length > 0 && (
                                         <div className={step.instructions ? "mt-4" : ""}>
-                                          <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                                            From their audit report
-                                          </div>
+                                          <HealthNumbers accountId={account.id} fields={healthFor(step)} initial={healthValues} />
+                                        </div>
+                                      )}
+                                      {reportFor(step).length > 0 && (
+                                        <div className={step.instructions || healthFor(step).length ? "mt-4" : ""}>
                                           {/* The same boxes and notes as their Report Checklist. */}
-                                          <ul className="mt-2 flex flex-col gap-3 [&_li]:mt-0" style={{ listStyle: "none", paddingLeft: 0 }}>
+                                          <ul className="flex flex-col gap-3 [&_li]:mt-0" style={{ listStyle: "none", paddingLeft: 0 }}>
                                             {reportFor(step).map((r) => (
                                               <ReportTodoItem
                                                 key={r.todo.key}
@@ -1180,7 +1180,7 @@ export default async function ClientDetailPage({
                                           </ul>
                                         </div>
                                       )}
-                                      {!step.instructions && reportFor(step).length === 0 && (
+                                      {!step.instructions && reportFor(step).length === 0 && healthFor(step).length === 0 && (
                                         <p className="text-ink-faint">
                                           No instructions added for this step
                                           yet.
