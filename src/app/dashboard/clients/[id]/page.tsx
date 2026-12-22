@@ -27,7 +27,7 @@ import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
-import { reportTodos, targetDone, targetName, type ReportTodo, type ReportTodoSection } from "@/lib/reportChecklist";
+import { reportTodos, type ReportTodo, type ReportTodoSection } from "@/lib/reportChecklist";
 import { ReportTodoItem } from "@/app/configurator/report_checklist/ReportTodoItem";
 import { cleanReport } from "@/lib/auditReport";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -322,7 +322,24 @@ export default async function ClientDetailPage({
   );
 
   const statusByStepId = new Map((statuses ?? []).map((s) => [s.step_id, s.status]));
-  const approvedStepIds = new Set((statuses ?? []).filter((s) => s.status === "approved").map((s) => s.step_id));
+  // What's done out of what's to do: for an existing setup, each report
+  // item on the plan counts (a lesson without any counts as one); otherwise
+  // each lesson.
+  const progressOf = (list: { id: string; phase: string | null; section: string }[]) => {
+    let done = 0;
+    let total = 0;
+    for (const st of list) {
+      const items = account.setup_path === "existing" ? reportFor(st).filter((r) => !r.skipped) : [];
+      if (items.length) {
+        total += items.length;
+        done += items.filter((r) => r.checked).length;
+      } else {
+        total += 1;
+        if (statusByStepId.get(st.id) === "approved") done += 1;
+      }
+    }
+    return { done, total };
+  };
   const latestSubmissionByStep = new Map(
     (submissions ?? []).map((s) => [s.step_id, s]),
   );
@@ -570,9 +587,9 @@ export default async function ClientDetailPage({
         <div className="rounded-xl border border-border bg-surface p-5">
           <div className="text-sm text-ink-soft">Tasks complete</div>
           <div className="mt-1 font-display text-xl font-bold text-ink">
-            {(steps ?? []).filter((s) => statusByStepId.get(s.id) === "approved").length}
+            {progressOf(steps ?? []).done}
             {" / "}
-            {(steps ?? []).length}
+            {progressOf(steps ?? []).total}
           </div>
         </div>
       </div>
@@ -1024,9 +1041,7 @@ export default async function ClientDetailPage({
               const sections = Array.from(
                 new Set(phaseSteps.map((s) => s.section)),
               );
-              const completeCount = phaseSteps.filter(
-                (s) => statusByStepId.get(s.id) === "approved",
-              ).length;
+              const phaseProgress = progressOf(phaseSteps);
 
               return (
                 <details
@@ -1048,7 +1063,7 @@ export default async function ClientDetailPage({
                           </span>
                         ) : null;
                       })()}
-                      {completeCount} / {phaseSteps.length} complete
+                      {phaseProgress.done} / {phaseProgress.total} complete
                     </span>
                   </summary>
 
@@ -1156,7 +1171,7 @@ export default async function ClientDetailPage({
                                                 accountId={account.id}
                                                 isStaff
                                                 todo={r.todo}
-                                                autoDone={targetDone(r.target, steps ?? [], approvedStepIds) ? targetName(r.target) : null}
+                                                autoDone={null}
                                                 initialChecked={r.checked}
                                                 initialSkipped={r.skipped}
                                                 initialNote={r.note}
@@ -1183,9 +1198,10 @@ export default async function ClientDetailPage({
 
                                   {(effectiveOwner(step.completed_by, ownershipPlan) ===
                                     "staff" ||
-                                    purchasedStepIds.has(step.id) ||
-                                    // Existing setups: we do the work.
-                                    account.setup_path === "existing") &&
+                                    purchasedStepIds.has(step.id)) &&
+                                    // Existing setups complete themselves as
+                                    // their report items are checked.
+                                    account.setup_path !== "existing" &&
                                     status !== "approved" &&
                                     owner && (
                                       <form

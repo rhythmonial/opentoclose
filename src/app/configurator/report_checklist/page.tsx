@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanReport } from "@/lib/auditReport";
-import { reportTodos, targetDone, targetName } from "@/lib/reportChecklist";
+import { reportTodos } from "@/lib/reportChecklist";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { ReportTodoItem } from "./ReportTodoItem";
 import { loadSetupLesson, SetupShell } from "../_setup/shell";
@@ -19,7 +19,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
     // The audit and progress are read with the admin client: the account
     // here is the signed-in client's own, or one staff picked.
     const db = createAdminClient();
-    const [{ data: audit }, { data: checks }, { data: lessons }, { data: owner }] = await Promise.all([
+    const [{ data: audit }, { data: checks }] = await Promise.all([
       db
         .from("audit_requests")
         .select("id, report, report_completed_at")
@@ -28,13 +28,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
         .limit(1)
         .maybeSingle(),
       db.from("client_setup_checks").select("checked, skipped, notes").eq("client_account_id", accountId).eq("step_key", STEP_KEY).maybeSingle(),
-      db.from("setup_steps").select("id, phase, section, is_published").eq("path", "existing"),
-      db.from("profiles").select("id").eq("client_account_id", accountId).eq("role", "client_owner").limit(1).maybeSingle(),
     ]);
-    const { data: statuses } = owner
-      ? await db.from("client_step_status").select("step_id, status").eq("client_id", owner.id)
-      : { data: [] };
-    const approved = new Set((statuses ?? []).filter((s) => s.status === "approved").map((s) => s.step_id));
     const ticked = new Set(checks?.checked ?? []);
     const skipped = new Set(checks?.skipped ?? []);
     const notes = (checks?.notes ?? {}) as Record<string, string>;
@@ -44,12 +38,11 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
     let done = 0;
     for (const step of steps)
       for (const sec of step.sections) {
-        const auto = targetDone(sec.target, lessons ?? [], approved);
         for (const t of sec.todos) {
           // Struck off the plan: not counted.
           if (skipped.has(t.key)) continue;
           total++;
-          if (auto || ticked.has(t.key)) done++;
+          if (ticked.has(t.key)) done++;
         }
       }
 
@@ -85,7 +78,6 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
             <h2 className="border-b border-border-soft px-5 py-3 font-display text-base font-bold text-ink">{step.title}</h2>
             <div className="flex flex-col divide-y divide-border-soft">
               {step.sections.map((sec, i) => {
-                const auto = targetDone(sec.target, lessons ?? [], approved);
                 const heading = [sec.group, sec.title].filter(Boolean).join(" \u203a ");
                 return (
                   <div key={`${sec.title}-${i}`} className="px-5 py-3">
@@ -99,7 +91,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
                           accountId={accountId}
                           isStaff={isStaff}
                           todo={t}
-                          autoDone={auto ? targetName(sec.target) : null}
+                          autoDone={null}
                           initialChecked={ticked.has(t.key)}
                           initialSkipped={skipped.has(t.key)}
                           initialNote={notes[t.key] ?? ""}

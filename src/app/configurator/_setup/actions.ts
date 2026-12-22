@@ -1,6 +1,7 @@
 "use server";
 
 import { configuratorAccount } from "@/lib/configuratorAccount";
+import { syncReportLessonStatus } from "@/lib/reportLessonStatus";
 
 // Lessons with a checklist.
 const STEPS = new Set(["document_setup", "report_checklist"]);
@@ -34,6 +35,7 @@ export async function setSetupCheck(
     },
     { onConflict: "client_account_id,step_key" },
   );
+  if (!error && stepKey === "report_checklist") await syncReportLessonStatus(account);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
@@ -55,6 +57,7 @@ export async function setReportSkip(accountId: string, key: string, skipped: boo
     { client_account_id: account, step_key: "report_checklist", skipped: [...now], updated_at: new Date().toISOString() },
     { onConflict: "client_account_id,step_key" },
   );
+  if (!error) await syncReportLessonStatus(account);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
