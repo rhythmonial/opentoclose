@@ -35,11 +35,12 @@ export default async function PortalPage({
     coupon?: string;
     locked?: string;
     as?: string;
+    path?: string;
   }>;
 }) {
   // Set when Stripe Checkout sends them back after paying for a plan (or
   // for more hours).
-  const { paid, hours: hoursBought, asked, coupon, locked, as: asParam } = await searchParams;
+  const { paid, hours: hoursBought, asked, coupon, locked, as: asParam, path: pathParam } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -106,7 +107,9 @@ export default async function PortalPage({
   const isOwner = profile?.role === "client_owner";
   const couponApplied = Boolean(coupon) && !isStaff;
 
-  const setupPath = profile?.client_accounts?.setup_path ?? "custom";
+  // Staff previewing can pick the checklist (?path=existing).
+  const setupPath =
+    isStaff && !isSandboxing && pathParam === "existing" ? "existing" : (profile?.client_accounts?.setup_path ?? "custom");
 
   const [
     { data: allSteps },

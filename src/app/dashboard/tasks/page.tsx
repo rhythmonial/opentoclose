@@ -188,6 +188,19 @@ export default async function TasksPage({
               <span className="text-sm font-normal text-ink-faint">
                 ({pathSteps.length} steps)
               </span>
+              <a
+                href="/portal"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="View the setup page as the client sees it"
+                aria-label="View the setup page as the client sees it"
+                className="ml-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface align-middle text-ink-soft hover:text-accent"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </a>
             </summary>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-soft">
@@ -425,6 +438,33 @@ export default async function TasksPage({
         <summary className="cursor-pointer font-display text-lg font-bold text-ink">
           Existing Setups{" "}
           <span className="text-sm font-normal text-ink-faint">({auditChecklist.length + (otherExisting.length ? 1 : 0)} pillars)</span>
+          <a
+            href="/portal?path=existing"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View the setup page as the client sees it"
+            aria-label="View the setup page as the client sees it"
+            className="ml-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface align-middle text-ink-soft hover:text-accent"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+          </a>
+          <a
+            href="/dashboard/tasks/report-preview"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Preview the audit report, with every item filled in"
+            aria-label="Preview the audit report"
+            className="ml-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface align-middle text-ink-soft hover:text-accent"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6" />
+              <path d="M8 13h8M8 17h5" />
+            </svg>
+          </a>
         </summary>
         <p className="mt-1 text-sm text-ink-soft">
           The checklist for existing setups (clients who signed up from the audit), built from the audit. Each section is a
