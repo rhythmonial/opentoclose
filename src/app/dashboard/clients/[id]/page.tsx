@@ -23,11 +23,12 @@ import {
   updatePriceOffer,
   updateSetupPath,
 } from "../../actions";
-import { logHours, logTimedHours, deleteClientAccount } from "./actions";
+import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./actions";
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
-import { reportTodos } from "@/lib/reportChecklist";
+import { reportTodos, targetDone, targetName, type ReportTodo, type ReportTodoSection } from "@/lib/reportChecklist";
+import { ReportTodoItem } from "@/app/configurator/report_checklist/ReportTodoItem";
 import { cleanReport } from "@/lib/auditReport";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { diffBlanks, matchDocs } from "@/lib/docMatch";
@@ -128,21 +129,38 @@ export default async function ClientDetailPage({
 
   // An existing setup's lessons show what their audit report says for that
   // part of the setup (struck through when it's off the plan).
-  const reportBySection = new Map<string, { key: string; label: string; text: string; list: string[]; skipped: boolean }[]>();
+  type ReportItem = {
+    todo: ReportTodo;
+    target: ReportTodoSection["target"];
+    checked: boolean;
+    skipped: boolean;
+    note: string;
+  };
+  const reportBySection = new Map<string, ReportItem[]>();
   if (account.setup_path === "existing" && linkedAudit) {
     const admin = createAdminClient();
     const [{ data: auditRow }, { data: planChecks }, checklist] = await Promise.all([
       admin.from("audit_requests").select("report").eq("id", linkedAudit.id).single(),
-      admin.from("client_setup_checks").select("skipped").eq("client_account_id", id).eq("step_key", "report_checklist").maybeSingle(),
+      admin.from("client_setup_checks").select("checked, skipped, notes").eq("client_account_id", id).eq("step_key", "report_checklist").maybeSingle(),
       loadAuditChecklist(),
     ]);
     const skipped = new Set(planChecks?.skipped ?? []);
+    const ticked = new Set(planChecks?.checked ?? []);
+    const notes = (planChecks?.notes ?? {}) as Record<string, string>;
     for (const step of reportTodos(cleanReport(auditRow?.report).checklist, checklist))
       for (const sec of step.sections) {
         if (!sec.target) continue;
         const k = sec.target.section ? `s:${sec.target.section.toLowerCase()}` : `p:${(sec.target.pillar ?? "").toLowerCase()}`;
         const list = reportBySection.get(k) ?? [];
-        list.push(...sec.todos.map((t) => ({ ...t, skipped: skipped.has(t.key) })));
+        list.push(
+          ...sec.todos.map((t) => ({
+            todo: t,
+            target: sec.target,
+            checked: ticked.has(t.key),
+            skipped: skipped.has(t.key),
+            note: notes[t.key] ?? "",
+          })),
+        );
         reportBySection.set(k, list);
       }
   }
@@ -304,6 +322,7 @@ export default async function ClientDetailPage({
   );
 
   const statusByStepId = new Map((statuses ?? []).map((s) => [s.step_id, s.status]));
+  const approvedStepIds = new Set((statuses ?? []).filter((s) => s.status === "approved").map((s) => s.step_id));
   const latestSubmissionByStep = new Map(
     (submissions ?? []).map((s) => [s.step_id, s]),
   );
@@ -1129,26 +1148,19 @@ export default async function ClientDetailPage({
                                           <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
                                             From their audit report
                                           </div>
-                                          <ul className="mt-2 flex flex-col gap-2.5 [&_li]:mt-0" style={{ listStyle: "none", paddingLeft: 0 }}>
-                                            {reportFor(step).map((t) => (
-                                              <li key={t.key} className={t.skipped ? "opacity-60" : ""}>
-                                                <div className={`font-semibold text-ink ${t.skipped ? "line-through" : ""}`}>
-                                                  {t.label}
-                                                  {t.skipped && <span className="ml-2 text-[11px] font-normal text-ink-faint no-underline">Not part of the plan</span>}
-                                                </div>
-                                                {t.text && (
-                                                  <div className={t.skipped ? "line-through" : ""}>
-                                                    <ReactMarkdown>{t.text}</ReactMarkdown>
-                                                  </div>
-                                                )}
-                                                {t.list.length > 0 && (
-                                                  <ul className={t.skipped ? "line-through" : ""}>
-                                                    {t.list.map((x) => (
-                                                      <li key={x}>{x}</li>
-                                                    ))}
-                                                  </ul>
-                                                )}
-                                              </li>
+                                          {/* The same boxes and notes as their Report Checklist. */}
+                                          <ul className="mt-2 flex flex-col gap-3 [&_li]:mt-0" style={{ listStyle: "none", paddingLeft: 0 }}>
+                                            {reportFor(step).map((r) => (
+                                              <ReportTodoItem
+                                                key={r.todo.key}
+                                                accountId={account.id}
+                                                isStaff
+                                                todo={r.todo}
+                                                autoDone={targetDone(r.target, steps ?? [], approvedStepIds) ? targetName(r.target) : null}
+                                                initialChecked={r.checked}
+                                                initialSkipped={r.skipped}
+                                                initialNote={r.note}
+                                              />
                                             ))}
                                           </ul>
                                         </div>
@@ -1171,7 +1183,9 @@ export default async function ClientDetailPage({
 
                                   {(effectiveOwner(step.completed_by, ownershipPlan) ===
                                     "staff" ||
-                                    purchasedStepIds.has(step.id)) &&
+                                    purchasedStepIds.has(step.id) ||
+                                    // Existing setups: we do the work.
+                                    account.setup_path === "existing") &&
                                     status !== "approved" &&
                                     owner && (
                                       <form
@@ -1296,8 +1310,8 @@ export default async function ClientDetailPage({
                 <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
                   <th className="px-5 py-3">Date</th>
                   <th className="px-5 py-3">Hours</th>
-                  <th className="px-5 py-3">Description</th>
-                  <th className="px-5 py-3">Lessons</th>
+                  <th className="px-5 py-3">Lesson</th>
+                  <th className="w-12 px-5 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -1313,12 +1327,29 @@ export default async function ClientDetailPage({
                     <td className="px-5 py-3 text-ink-soft">
                       {Number(entry.hours).toFixed(1)}
                     </td>
-                    <td className="px-5 py-3 text-ink">{entry.description}</td>
                     <td className="px-5 py-3 text-ink-soft">
                       {((entry.step_ids ?? []) as string[])
                         .map((sid) => stepTitleById.get(sid))
                         .filter(Boolean)
                         .join(", ") || "—"}
+                    </td>
+                    <td className="px-5 py-2 text-right">
+                      <form action={deleteHoursLog}>
+                        <input type="hidden" name="id" value={entry.id} />
+                        <input type="hidden" name="account_id" value={account.id} />
+                        <ConfirmSubmitButton
+                          confirmMessage={`Delete this ${Number(entry.hours).toFixed(1)}-hour entry? Its hours come off what they've used.`}
+                          title="Delete this entry"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-ink-faint hover:border-danger hover:text-danger"
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                          </svg>
+                          <span className="sr-only">Delete entry</span>
+                        </ConfirmSubmitButton>
+                      </form>
                     </td>
                   </tr>
                 ))}

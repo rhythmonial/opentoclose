@@ -168,3 +168,14 @@ export async function addTeamMember(input: {
   revalidatePath("/dashboard/clients");
   return { ok: true };
 }
+
+// Staff: deletes one Work log entry.
+export async function deleteHoursLog(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const accountId = String(formData.get("account_id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("hours_log").delete().eq("id", id);
+  revalidatePath(`/dashboard/clients/${accountId}`);
+  revalidatePath("/dashboard");
+}
