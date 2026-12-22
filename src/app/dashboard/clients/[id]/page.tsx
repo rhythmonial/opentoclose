@@ -502,12 +502,14 @@ export default async function ClientDetailPage({
         </div>
       </div>
 
-      <section className="mt-6">
-        <h2 className="font-display text-lg font-bold text-ink">Team</h2>
+      <details className="mt-6 rounded-xl border border-border bg-surface">
+        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
+          <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
+        </summary>
         {(members ?? []).length === 0 ? (
-          <p className="mt-3 text-sm text-ink-soft">No team members yet.</p>
+          <p className="border-t border-border-soft px-5 py-4 text-sm text-ink-soft">No team members yet.</p>
         ) : (
-          <div className="mt-2 overflow-x-auto">
+          <div className="overflow-x-auto border-t border-border-soft px-5 py-3">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
@@ -565,7 +567,7 @@ export default async function ClientDetailPage({
             </table>
           </div>
         )}
-      </section>
+      </details>
 
       {initiation?.upgrade_requested_at && owner && (
         <div className="mt-5 flex flex-col items-start gap-3 rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -598,7 +600,7 @@ export default async function ClientDetailPage({
         otcPassword={otcCredentials?.password ?? null}
       />
 
-      <details open className="mt-4 rounded-xl border border-border bg-surface">
+      <details className="mt-4 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">Plan details</span>
           <span className="text-xs text-ink-faint">{planLabel}</span>
