@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { formatPhone } from "@/lib/phone";
 
 export async function logHours(formData: FormData) {
   const accountId = String(formData.get("account_id") ?? "");
@@ -99,4 +101,70 @@ export async function deleteClientAccount(formData: FormData) {
   revalidatePath("/dashboard/clients");
   revalidatePath("/dashboard");
   redirect("/dashboard/clients");
+}
+
+// Staff: adds someone to a client's team without emailing them. They get a
+// login (no password yet) on this account: the owner if it has none, else
+// an admin. They can set a password later with Forgot password, or once
+// invites are turned on.
+export async function addTeamMember(input: {
+  accountId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const accountId = String(input.accountId ?? "");
+  const email = String(input.email ?? "").trim().toLowerCase();
+  const firstName = String(input.firstName ?? "").trim().slice(0, 80);
+  const lastName = String(input.lastName ?? "").trim().slice(0, 80);
+  const phone = String(input.phone ?? "").trim().slice(0, 40);
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) return { ok: false, error: "Unknown account." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+  if (!firstName) return { ok: false, error: "Enter their first name." };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Not signed in." };
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (me?.role !== "dev" && me?.role !== "dev_admin") return { ok: false, error: "Staff only." };
+
+  const admin = createAdminClient();
+  const { data: existing } = await admin.from("profiles").select("id, client_account_id").ilike("email", email).maybeSingle();
+  if (existing) {
+    return {
+      ok: false,
+      error: existing.client_account_id === accountId ? "They're already on this team." : "That email already has a login on another account.",
+    };
+  }
+  const { data: owner } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("client_account_id", accountId)
+    .eq("role", "client_owner")
+    .limit(1)
+    .maybeSingle();
+  const { data: account } = await admin.from("client_accounts").select("name").eq("id", accountId).single();
+
+  // No email goes out: the login is made confirmed, with no password.
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: {
+      role: owner ? "client_admin" : "client_owner",
+      client_account_id: accountId,
+      business_name: account?.name,
+    },
+  });
+  if (error || !created.user) return { ok: false, error: error?.message ?? "Couldn't add them." };
+  await admin
+    .from("profiles")
+    .update({ first_name: firstName, last_name: lastName || null, name: [firstName, lastName].filter(Boolean).join(" "), phone: phone ? formatPhone(phone) : null })
+    .eq("id", created.user.id);
+
+  revalidatePath(`/dashboard/clients/${accountId}`);
+  revalidatePath("/dashboard/clients");
+  return { ok: true };
 }

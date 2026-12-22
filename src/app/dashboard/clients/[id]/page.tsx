@@ -24,6 +24,8 @@ import {
   updateSetupPath,
 } from "../../actions";
 import { logHours, logTimedHours, deleteClientAccount } from "./actions";
+import { AddTeamMemberButton } from "./AddTeamMemberButton";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { diffBlanks, matchDocs } from "@/lib/docMatch";
 import type { ContractBlank } from "@/lib/contractBlanks";
 import { applyLibraryDoc, promoteToLibrary, startFromLibraryDoc, updateAccountDetails } from "@/app/dashboard/documents/actions";
@@ -109,6 +111,19 @@ export default async function ClientDetailPage({
   const linkedAudit = (auditChoices ?? []).find((a) => a.client_account_id === id) ?? null;
 
   const owner = (members ?? []).find((m) => m.role === "client_owner") ?? members?.[0];
+  // Who's been sent an invite (people added from our end haven't).
+  const invitedIds = new Set<string>();
+  if (canDelete) {
+    const admin = createAdminClient();
+    await Promise.all(
+      (members ?? [])
+        .filter((m) => !m.first_login_at)
+        .map(async (m) => {
+          const { data } = await admin.auth.admin.getUserById(m.id);
+          if (data.user?.invited_at) invitedIds.add(m.id);
+        }),
+    );
+  }
   const memberIds = (members ?? []).map((m) => m.id);
 
     // Lessons they asked our team to set up: open ones are starred below;
@@ -505,6 +520,7 @@ export default async function ClientDetailPage({
       <details className="mt-6 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
+          {canDelete && <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />}
         </summary>
         {(members ?? []).length === 0 ? (
           <p className="border-t border-border-soft px-5 py-4 text-sm text-ink-soft">No team members yet.</p>
@@ -557,7 +573,7 @@ export default async function ClientDetailPage({
                               : "bg-accent-soft text-accent"
                           }`}
                         >
-                          {(member.first_login_at ? "active" : "invited").toUpperCase()}
+                          {(member.first_login_at ? "active" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
                         </span>
                       </td>
                     </tr>
