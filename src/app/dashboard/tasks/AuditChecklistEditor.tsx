@@ -399,32 +399,28 @@ function AddForm({
 // task we can do without the client's approval.
 function NoApprovalToggle({ item, run }: { item: ChecklistItem; run: (e: AuditEdit) => Promise<boolean> }) {
   const [checked, setChecked] = useState(Boolean(item.noApproval));
+  // A button, not a label and checkbox: inside the row's <summary>, a
+  // click on a label opens or closes the row instead of ticking the box.
   return (
-    <label
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label="No client approval needed"
       title={checked ? "We can do this without the client's approval" : "Mark as a task we can do without the client's approval"}
-      className="ml-1.5 inline-flex cursor-pointer items-center align-middle"
-      onClick={(e) => e.stopPropagation()}
+      onClick={async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = !checked;
+        setChecked(next);
+        if (!(await run({ kind: "noApproval", itemKey: item.key, value: next }))) setChecked(!next);
+      }}
+      className={`ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded border align-middle text-[10px] font-bold leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+        checked ? "border-accent bg-accent text-white" : "border-ink-faint bg-surface hover:border-accent"
+      }`}
     >
-      <input
-        type="checkbox"
-        aria-label="No client approval needed"
-        checked={checked}
-        onChange={async (e) => {
-          const next = e.target.checked;
-          setChecked(next);
-          if (!(await run({ kind: "noApproval", itemKey: item.key, value: next }))) setChecked(!next);
-        }}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden
-        className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] font-bold leading-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40 ${
-          checked ? "border-accent bg-accent text-white" : "border-ink-faint bg-surface"
-        }`}
-      >
-        {checked ? "\u2713" : ""}
-      </span>
-    </label>
+      {checked ? "\u2713" : ""}
+    </button>
   );
 }
 
