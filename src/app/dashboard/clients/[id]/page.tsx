@@ -97,7 +97,7 @@ export default async function ClientDetailPage({
     notFound();
   }
 
-  const [{ data: loadedMembers }, { data: steps }, { data: auditChoices }] = await Promise.all([
+  const [{ data: loadedMembers }, { data: allSteps }, { data: auditChoices }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, role, email, name, first_name, last_name, phone, first_login_at")
@@ -165,6 +165,16 @@ export default async function ClientDetailPage({
   }
   const reportFor = (st: { key: string }) => reportByLesson.get(st.key) ?? [];
   const healthFor = (st: { key: string }) => (st.key === HEALTH_LESSON_KEY ? health : []);
+  // An existing setup skips lessons with nothing in them yet (no
+  // instructions, report items or health numbers).
+  const steps = (allSteps ?? []).filter(
+    (st) =>
+      account.setup_path !== "existing" ||
+      st.step_type !== "lesson" ||
+      Boolean(st.instructions?.trim()) ||
+      reportFor(st).length > 0 ||
+      healthFor(st).length > 0,
+  );
 
   const owner = (members ?? []).find((m) => m.role === "client_owner") ?? members?.[0];
   // Who's been sent an invite (people added from our end haven't).
