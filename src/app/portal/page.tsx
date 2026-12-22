@@ -34,11 +34,12 @@ export default async function PortalPage({
     asked?: string;
     coupon?: string;
     locked?: string;
+    as?: string;
   }>;
 }) {
   // Set when Stripe Checkout sends them back after paying for a plan (or
   // for more hours).
-  const { paid, hours: hoursBought, asked, coupon, locked } = await searchParams;
+  const { paid, hours: hoursBought, asked, coupon, locked, as: asParam } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -49,7 +50,7 @@ export default async function PortalPage({
   }
 
   // Teammates share the owner's progress, setup form and plan.
-  const accountUserId = await progressOwnerId(supabase, user.id);
+  let accountUserId = await progressOwnerId(supabase, user.id);
 
   const { data: realProfile } = await supabase
     .from("profiles")
@@ -57,20 +58,39 @@ export default async function PortalPage({
     .eq("id", user.id)
     .single();
 
-  const isStaff =
+  const realIsStaff =
     realProfile?.role === "dev" || realProfile?.role === "dev_admin";
+
+  // Staff viewing a client's portal as they see it (?as=<account id>): the
+  // account owner's profile, plan and progress, with actions turned off.
+  const viewAs =
+    realIsStaff && /^[0-9a-f-]{36}$/i.test(asParam ?? "")
+      ? await createAdminClient()
+          .from("profiles")
+          .select("*, client_accounts(name, setup_path, hours_purchased, unlock_all)")
+          .eq("client_account_id", asParam!)
+          .order("role", { ascending: false })
+          .order("created_at")
+          .limit(1)
+          .maybeSingle()
+          .then(({ data }) => data)
+      : null;
+  if (viewAs) accountUserId = await progressOwnerId(createAdminClient(), viewAs.id);
+  const isStaff = realIsStaff && !viewAs;
   const sandboxTier = isStaff ? await getSandboxTier() : null;
   const isSandboxing = Boolean(sandboxTier);
 
-  const { data: profile } = isStaff
-    ? { data: null }
-    : await supabase
-        .from("profiles")
-        .select("*, client_accounts(name, setup_path, hours_purchased, unlock_all)")
-        .eq("id", user.id)
-        .single();
+  const { data: profile } = viewAs
+    ? { data: viewAs }
+    : isStaff
+      ? { data: null }
+      : await supabase
+          .from("profiles")
+          .select("*, client_accounts(name, setup_path, hours_purchased, unlock_all)")
+          .eq("id", user.id)
+          .single();
 
-  if (!isStaff && profile && !profile.first_login_at) {
+  if (!isStaff && !viewAs && profile && !profile.first_login_at) {
     await supabase
       .from("profiles")
       .update({ first_login_at: new Date().toISOString() })
@@ -150,7 +170,8 @@ export default async function PortalPage({
   );
 
   // Every plan sees every step, including the ones our team handles.
-  const steps = allSteps ?? [];
+  // (Viewing as a client: only the published ones, as they'd see.)
+  const steps = (allSteps ?? []).filter((s) => !viewAs || s.is_published);
 
   const requestedSteps = new Set((setupRequests ?? []).map((r) => r.step_id));
 
@@ -200,7 +221,7 @@ export default async function PortalPage({
       ? PLAN_PRICES.setup.hours
       : 0
     : Number(profile?.client_accounts?.hours_purchased ?? 0);
-  const hourlyRate = isStaff ? 0 : await getHourlyRate();
+  const hourlyRate = isStaff || viewAs ? 0 : await getHourlyRate();
   const businessName =
     isStaff
       ? isSandboxing
@@ -297,6 +318,17 @@ export default async function PortalPage({
         </div>
       )}
 
+      {viewAs && (
+        <div className="mx-4 mt-4 flex flex-col gap-2 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm text-accent sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-12">
+          <span className="font-semibold">
+            Viewing as {viewAs.client_accounts?.name ?? "this client"} sees it &mdash; actions are off here.
+          </span>
+          <Link href={`/dashboard/clients/${asParam}`} className="shrink-0 font-semibold underline">
+            Back to their page
+          </Link>
+        </div>
+      )}
+
       {isStaff && !isSandboxing && (
         <div className="mx-4 mt-4 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent sm:mx-6 lg:mx-12">
           Previewing the portal as a {engagementType === "custom" ? "Setup" : engagementType === "diy" ? "Monthly" : "Free"} account &mdash; actions are disabled here.
@@ -325,7 +357,7 @@ export default async function PortalPage({
                 purchased={hoursPurchased}
                 used={hoursUsed}
                 hourlyRate={hourlyRate}
-                canBuy={isSandboxing || profile?.role === "client_owner"}
+                canBuy={!viewAs && (isSandboxing || profile?.role === "client_owner")}
                 returnTo="/portal"
               />
             </div>
@@ -594,7 +626,7 @@ export default async function PortalPage({
               Send Josie&rsquo;s team a question any time &mdash; we usually respond within 24
               hours.
             </p>
-            {isStaff ? (
+            {isStaff || viewAs ? (
               <span className="text-xs text-ink-faint">Questions are off in previews.</span>
             ) : (
               <SupportButton

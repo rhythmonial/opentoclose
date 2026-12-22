@@ -472,6 +472,21 @@ export default async function ClientDetailPage({
                 </ConfirmSubmitButton>
               </form>
             )}
+            {canDelete && (members ?? []).length > 0 && (
+              <a
+                href={`/portal?as=${account.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="View as the client sees it"
+                aria-label="View as the client sees it"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-soft hover:text-accent"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </a>
+            )}
           </div>
           <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-soft">
             <span
