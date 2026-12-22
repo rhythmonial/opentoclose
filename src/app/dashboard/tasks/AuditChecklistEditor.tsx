@@ -17,7 +17,6 @@ const ORIGINAL = withSectionIds(AUDIT_CHECKLIST);
 const ORIGINAL_ITEMS = new Map(ORIGINAL.flatMap((s) => s.sections.flatMap((sec) => sec.items.map((i) => [i.key, i] as const))));
 const ORIGINAL_SECTIONS = new Map(ORIGINAL.flatMap((s) => s.sections.map((sec) => [sec.id!, sec] as const)));
 
-const FACTS = new Set(["select", "multiselect", "number", "checklist"]);
 const TYPE_LABELS: Record<string, string> = {
   text: "Text",
   textarea: "Notes",
@@ -519,7 +518,6 @@ function ItemRow({
             <NoApprovalToggle item={item} run={run} />
           </span>
           <span className="rounded-full bg-border-soft px-2 py-0.5 text-[10px] font-semibold text-ink-soft">{TYPE_LABELS[item.type] ?? item.type}</span>
-          {FACTS.has(item.type) && <span className="text-[11px] font-normal text-ink-faint">Fact (not a to-do)</span>}
           {client === null && <span className="text-[11px] font-normal text-ink-faint">Not in the client&rsquo;s report</span>}
         </summary>
         <div className="mt-3 flex flex-col gap-3">
