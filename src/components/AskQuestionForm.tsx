@@ -28,7 +28,10 @@ export function AskQuestionForm({
   lessons,
   defaultStepId,
   returnTo,
+  onBehalfOf,
 }: {
+  // Staff saving a question for this client account (no email is sent).
+  onBehalfOf?: string;
   lessons: LessonChoice[];
   defaultStepId?: string | null;
   // Where to come back to once it's sent (the support page or a lesson).
@@ -39,6 +42,17 @@ export function AskQuestionForm({
   return (
     <form action={createTicket} className="flex flex-col gap-3">
       <input type="hidden" name="return_to" value={returnTo} />
+      {onBehalfOf && (
+        <>
+          <input type="hidden" name="on_behalf_of" value={onBehalfOf} />
+          <p className="rounded-lg bg-accent-soft/40 px-3 py-2 text-xs text-accent">
+            Saved as a question from this client, in their Support. No email goes out.
+          </p>
+        </>
+      )}
+      {lessons.length === 0 ? (
+        <input type="hidden" name="step_id" value="general" />
+      ) : (
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-ink-soft">Lesson you need help with</span>
         <select
@@ -64,6 +78,7 @@ export function AskQuestionForm({
           ))}
         </select>
       </label>
+      )}
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-ink-soft">Subject</span>
         <input name="subject" required maxLength={200} className={input} />

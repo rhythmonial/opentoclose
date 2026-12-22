@@ -71,6 +71,35 @@ export async function createTicket(formData: FormData) {
   const fail = (msg: string) => redirect(`${back}?error=${encodeURIComponent(msg)}`);
 
   const { supabase, userId, isStaff } = await getActor();
+  // Staff writing down a question a client sent another way (from their
+  // portal preview): saved as the client's, and no email goes out.
+  const behalf = String(formData.get("on_behalf_of") ?? "");
+  if (isStaff && UUID.test(behalf)) {
+    const back = `/portal?as=${behalf}`;
+    if (!subject || !message) redirect(`${back}&error=${encodeURIComponent("Please add a subject and the question.")}`);
+    const admin = createAdminClient();
+    const { data: members } = await admin
+      .from("profiles")
+      .select("id, role")
+      .eq("client_account_id", behalf)
+      .order("created_at");
+    const clientId = (members ?? []).find((m) => m.role === "client_owner")?.id ?? members?.[0]?.id;
+    if (!clientId) redirect(`${back}&error=${encodeURIComponent("This client has no one on their team yet.")}`);
+    const { data: ticket } = await admin
+      .from("support_tickets")
+      .insert({ client_id: clientId!, subject, step_id: stepId })
+      .select("id")
+      .single();
+    if (!ticket) redirect(`${back}&error=${encodeURIComponent("Something went wrong. Please try again.")}`);
+    await admin.from("support_messages").insert({
+      ticket_id: ticket!.id,
+      author_id: clientId!,
+      body: message,
+      attachments: cleanAttachments(formData.get("attachments"), userId),
+    });
+    revalidate();
+    redirect(`${back}&asked=1`);
+  }
   if (isStaff) redirect("/dashboard");
   const attachments = cleanAttachments(formData.get("attachments"), userId);
 

@@ -27,7 +27,7 @@ import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
-import { reportTodos, type ReportTodo } from "@/lib/reportChecklist";
+import { reportTodos, type ReportTodo, type ReportTodoStep } from "@/lib/reportChecklist";
 import { HEALTH_LESSON_KEY, HEALTH_STEP_KEY, healthFields, healthProgress, type HealthField } from "@/lib/healthNumbers";
 import { HealthNumbers } from "./HealthNumbers";
 import { ReportTodoItem } from "@/app/configurator/report_checklist/ReportTodoItem";
@@ -135,6 +135,8 @@ export default async function ClientDetailPage({
   type ReportItem = { todo: ReportTodo; checked: boolean; skipped: boolean; note: string };
   const reportByLesson = new Map<string, ReportItem[]>();
   let health: HealthField[] = [];
+  let reportSteps: ReportTodoStep[] = [];
+  let reportAuditId: string | null = null;
   let healthValues: Record<string, string> = {};
   if (account.setup_path === "existing" && linkedAudit) {
     const admin = createAdminClient();
@@ -152,7 +154,9 @@ export default async function ClientDetailPage({
     const ticked = new Set(plan?.checked ?? []);
     const notes = (plan?.notes ?? {}) as Record<string, string>;
     const values = cleanReport(auditRow?.report).checklist;
-    for (const step of reportTodos(values, checklist))
+    reportSteps = reportTodos(values, checklist);
+    reportAuditId = linkedAudit.id;
+    for (const step of reportSteps)
       for (const sec of step.sections) {
         const list = reportByLesson.get(sec.lessonKey) ?? [];
         list.push(
@@ -1055,6 +1059,91 @@ export default async function ClientDetailPage({
             />
           )}
         </div>
+        {account.setup_path === "existing" ? (
+          // Existing setups: their Report Checklist is the whole setup, laid
+          // out by pillar and section, with our setup instructions.
+          (() => {
+            const lessonByKey = new Map((allSteps ?? []).map((st) => [st.key, st]));
+            const items = [...reportByLesson.values()].flat().filter((r) => !r.skipped);
+            const doneCount = items.filter((r) => r.checked).length;
+            const intro = lessonByKey.get("report_checklist")?.instructions?.trim();
+            const howTo = (text: string | null | undefined) =>
+              text?.trim() ? (
+                <div className="mt-1.5 rounded-lg bg-bg px-3 py-2 text-sm leading-relaxed text-ink-soft [&_p]:mt-1.5 first:[&_p]:mt-0 [&_strong]:font-bold [&_strong]:text-ink [&_ol]:mt-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:mt-1 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-0.5 [&_a]:text-accent [&_a]:underline">
+                  <ReactMarkdown>{text}</ReactMarkdown>
+                </div>
+              ) : null;
+            if (!reportAuditId)
+              return <p className="mt-3 text-sm text-ink-soft">Link their audit in Plan details to see their checklist.</p>;
+            return (
+              <div className="mt-3 rounded-xl border border-border bg-surface p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-bold text-ink">
+                    {doneCount} of {items.length} done
+                  </span>
+                  <a href={`/audit/report/${reportAuditId}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent hover:underline">
+                    Open their audit report
+                  </a>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-border-soft">
+                  <div className="h-full rounded-full bg-success" style={{ width: `${items.length ? Math.round((doneCount / items.length) * 100) : 0}%` }} />
+                </div>
+                {howTo(intro)}
+                {reportSteps.map((pillar) => {
+                  const pillarItems = pillar.sections.flatMap((sec) => reportByLesson.get(sec.lessonKey) ?? []);
+                  const seen = new Set<string>();
+                  return (
+                    <div key={pillar.key} className="mt-6 border-t border-border-soft pt-4">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h3 className="font-display text-base font-bold text-ink">{pillar.title}</h3>
+                        <span className="text-xs font-semibold text-ink-faint">
+                          {new Set(pillarItems.filter((r) => r.checked && !r.skipped).map((r) => r.todo.key)).size} /{" "}
+                          {new Set(pillarItems.filter((r) => !r.skipped).map((r) => r.todo.key)).size} done
+                        </span>
+                      </div>
+                      {pillar.key === "health" && health.length > 0 && (
+                        <div className="mt-3">
+                          <HealthNumbers accountId={account.id} fields={health} initial={healthValues} />
+                        </div>
+                      )}
+                      {pillar.sections.map((sec, i) => {
+                        const heading = [sec.group, sec.title].filter(Boolean).join(" \u203a ");
+                        const lesson = lessonByKey.get(sec.lessonKey);
+                        const firstForLesson = !seen.has(sec.lessonKey);
+                        seen.add(sec.lessonKey);
+                        return (
+                          <div key={`${sec.lessonKey}-${i}`} className="mt-4">
+                            {heading && heading !== pillar.title && (
+                              <h4 className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">{heading}</h4>
+                            )}
+                            {firstForLesson && howTo(lesson?.instructions)}
+                            <ul className="mt-2 flex flex-col gap-3">
+                              {sec.todos.map((t) => {
+                                const r = (reportByLesson.get(sec.lessonKey) ?? []).find((x) => x.todo.key === t.key);
+                                return (
+                                  <ReportTodoItem
+                                    key={t.key}
+                                    accountId={account.id}
+                                    isStaff
+                                    todo={t}
+                                    autoDone={null}
+                                    initialChecked={r?.checked ?? false}
+                                    initialSkipped={r?.skipped ?? false}
+                                    initialNote={r?.note ?? ""}
+                                  />
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()
+        ) : (
         <div className="mt-3 flex flex-col gap-3">
           {visiblePhases.map(
             (phase) => {
@@ -1339,6 +1428,7 @@ export default async function ClientDetailPage({
             </p>
           )}
         </div>
+        )}
       </section>
 
       <section className="mt-9">

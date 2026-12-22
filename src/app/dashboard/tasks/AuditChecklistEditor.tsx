@@ -567,7 +567,7 @@ function ItemRow({
 // Pillars, sections and items can be added, moved and deleted. What's open
 // is kept in the address (?audit-<pillar>, ?as-<section>, ?ai-<item>).
 // Existing Setups' builder: the audit's pillars and sections, each section
-// with its lesson (instructions, video, published) above its audit items.
+// with its setup instructions (our team's) above its audit items.
 export function AuditChecklistEditor({
   checklist,
   open,
@@ -575,7 +575,7 @@ export function AuditChecklistEditor({
 }: {
   checklist: ChecklistStep[];
   open: string[];
-  // Each section's lesson panel, by section id.
+  // Each section's setup instructions box, by section id.
   lessons?: Record<string, React.ReactNode>;
 }) {
   const { run, pending } = useEdit();
@@ -627,7 +627,7 @@ export function AuditChecklistEditor({
                         </summary>
                         {lessons[sec.id!] && (
                           <div className="mt-2">
-                            <div className="mb-1 text-[10px] font-bold uppercase font-caption tracking-wide text-ink-faint">Lesson</div>
+                            <div className="mb-1 text-[10px] font-bold uppercase font-caption tracking-wide text-ink-faint">Setup instructions (our team only)</div>
                             {lessons[sec.id!]}
                           </div>
                         )}

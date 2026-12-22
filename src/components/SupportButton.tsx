@@ -11,7 +11,10 @@ export function SupportButton({
   stepId = null,
   returnTo,
   variant = "lesson",
+  onBehalfOf,
 }: {
+  // Staff saving a question for this client account.
+  onBehalfOf?: string;
   lessons: LessonChoice[];
   stepId?: string | null;
   // Where they land after sending (defaults to the lesson).
@@ -89,6 +92,7 @@ export function SupportButton({
             <div className="mt-4">
               <AskQuestionForm
                 lessons={lessons}
+                onBehalfOf={onBehalfOf}
                 defaultStepId={stepId}
                 returnTo={returnTo ?? (stepId ? `/lesson/${stepId}` : "/support")}
               />

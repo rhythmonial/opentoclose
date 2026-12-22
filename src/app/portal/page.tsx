@@ -306,7 +306,12 @@ export default async function PortalPage({
         </div>
       )}
 
-      {asked && !isStaff && (
+      {asked && viewAs && (
+        <div className="mx-4 mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success sm:mx-6 lg:mx-12">
+          Question saved to their Support.
+        </div>
+      )}
+      {asked && !isStaff && !viewAs && (
         <div className="mx-4 mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success sm:mx-6 lg:mx-12">
           Question sent! We usually respond within 24 hours. You&rsquo;ll see our reply in{" "}
           <Link href="/support" className="underline">
@@ -326,7 +331,7 @@ export default async function PortalPage({
       {viewAs && (
         <div className="mx-4 mt-4 flex flex-col gap-2 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm text-accent sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-12">
           <span className="font-semibold">
-            Viewing as {viewAs.client_accounts?.name ?? "this client"} sees it &mdash; actions are off here.
+            Viewing as {viewAs.client_accounts?.name ?? "this client"} sees it. Buying is off; a question you send here is saved as theirs.
           </span>
           <Link href={`/dashboard/clients/${asParam}`} className="shrink-0 font-semibold underline">
             Back to their page
@@ -640,13 +645,14 @@ export default async function PortalPage({
               Send Josie&rsquo;s team a question any time &mdash; we usually respond within 24
               hours.
             </p>
-            {isStaff || viewAs ? (
+            {isStaff ? (
               <span className="text-xs text-ink-faint">Questions are off in previews.</span>
             ) : (
               <SupportButton
                 variant="ask"
                 returnTo="/portal"
-                lessons={(allSteps ?? []).map((st) => ({
+                onBehalfOf={viewAs ? (asParam ?? undefined) : undefined}
+                lessons={(setupPath === "existing" ? [] : (allSteps ?? [])).map((st) => ({
                   id: st.id,
                   title: st.title,
                   phase: st.phase ?? "General",

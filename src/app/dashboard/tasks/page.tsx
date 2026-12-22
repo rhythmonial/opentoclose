@@ -100,9 +100,7 @@ export default async function TasksPage({
       const lesson = existingByKey.get(key);
       if (!lesson || mirrored.has(key)) return;
       mirrored.add(key);
-      lessonsBySection[sec.id ?? `${step.key}:${i}`] = (
-        <StepEditPanel step={lesson} resources={resourcesByStep.get(lesson.id) ?? []} sectionTargets={[]} />
-      );
+      lessonsBySection[sec.id ?? `${step.key}:${i}`] = <SetupInstructionsForm step={lesson} />;
     });
   const otherExisting = existingSteps.filter((s) => !mirrored.has(s.key));
   const seen = new Set<string>();
@@ -479,7 +477,10 @@ export default async function TasksPage({
             </summary>
             <div className="mt-3 flex flex-col gap-2">
               {otherExisting.map((step) => (
-                <StepEditPanel key={step.id} step={step} resources={resourcesByStep.get(step.id) ?? []} sectionTargets={[]} />
+                <div key={step.id}>
+                  <div className="mb-1 text-sm font-bold text-ink">{step.title}</div>
+                  <SetupInstructionsForm step={step} />
+                </div>
               ))}
             </div>
           </details>
@@ -539,6 +540,22 @@ export default async function TasksPage({
         )}
       </details>
     </main>
+  );
+}
+
+// Existing Setups: a section's setup instructions, for our team only (they
+// show on the client's page in the dashboard, never to the client).
+function SetupInstructionsForm({ step }: { step: SetupStep }) {
+  return (
+    <form action={updateStep} className="flex flex-col gap-1.5">
+      <input type="hidden" name="id" value={step.id} />
+      <MarkdownTextarea name="instructions" rows={3} defaultValue={step.instructions ?? ""} placeholder="What our team does for this section" />
+      <div>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 
