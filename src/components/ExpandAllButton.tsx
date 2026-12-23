@@ -4,8 +4,8 @@ import { useRef, useState } from "react";
 
 // The down arrow by a pillar's name in the step builder: opens every
 // section and lesson in the pillar, or closes them again. It works on the
-// <details> marked data-group="pillar" around it and the data-group="item"
-// ones inside. A lesson with unsaved changes stays open.
+// <details> marked data-group="pillar" around it and the "section" and
+// "item" ones inside. A lesson with unsaved changes stays open.
 export function ExpandAllButton({ name }: { name: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -20,7 +20,9 @@ export function ExpandAllButton({ name }: { name: string }) {
         e.stopPropagation();
         const pillar = ref.current?.closest<HTMLDetailsElement>('details[data-group="pillar"]');
         if (!pillar) return;
-        const inner = Array.from(pillar.querySelectorAll<HTMLDetailsElement>('details[data-group="item"]'));
+        const inner = Array.from(
+          pillar.querySelectorAll<HTMLDetailsElement>('details[data-group="section"], details[data-group="item"]'),
+        );
         const open = !pillar.open || inner.some((d) => !d.open);
         pillar.open = true;
         for (const d of inner) {

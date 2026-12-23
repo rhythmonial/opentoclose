@@ -10,7 +10,7 @@ import {
   type ChecklistItem,
   type ChecklistStep,
 } from "@/lib/auditChecklist";
-import { UrlDetails } from "@/components/UrlDetails";
+import { PillarDetails } from "@/components/PillarDetails";
 import { ExpandAllButton } from "@/components/ExpandAllButton";
 import { editAuditChecklist, type AuditEdit, type NewItemType } from "./audit-actions";
 
@@ -471,14 +471,12 @@ function OptionsEditor({ item, run }: { item: ChecklistItem & { options: string[
 // client's version and descriptions.
 function ItemRow({
   item,
-  open,
   first,
   last,
   sectionOptions,
   run,
 }: {
   item: ChecklistItem;
-  open: boolean;
   first: boolean;
   last: boolean;
   sectionOptions: { value: string; label: string }[];
@@ -490,7 +488,7 @@ function ItemRow({
   const fields = CLIENT_TEXT_FIELDS.filter((f) => f in item && typeof (item as Record<string, unknown>)[f] === "string");
   return (
     <div className="relative">
-      <UrlDetails param={`ai-${item.key}`} open={open} className="rounded-lg border border-border bg-surface px-4 py-2 open:pb-4">
+      <details data-group="item" className="rounded-lg border border-border bg-surface px-4 py-2 open:pb-4">
         <summary className="flex cursor-pointer flex-wrap items-center gap-2 pr-56 text-sm font-bold text-ink">
           <span>
             <AuditRename key={item.label} value={item.label} original={orig?.label} onSave={(v) => run({ kind: "renameItem", itemKey: item.key, value: v })} />
@@ -531,7 +529,7 @@ function ItemRow({
             onSave={(v) => run({ kind: "instructions", itemKey: item.key, value: v })}
           />
         </div>
-      </UrlDetails>
+      </details>
       <div className="absolute right-3 top-1.5">
         <Controls
           name={item.label}
@@ -553,9 +551,8 @@ function ItemRow({
 // is kept in the address (?audit-<pillar>, ?as-<section>, ?ai-<item>).
 // Existing Setups' builder: the audit's pillars, sections and items; each
 // item has its client wording and our team's setup instructions.
-export function AuditChecklistEditor({ checklist, open }: { checklist: ChecklistStep[]; open: string[] }) {
+export function AuditChecklistEditor({ checklist }: { checklist: ChecklistStep[] }) {
   const { run, pending } = useEdit();
-  const isOpen = (k: string) => open.includes(k);
   const pillarOptions = checklist.map((s, i) => ({ value: s.key, label: `${i + 1}. ${s.title}` }));
   const allSections = checklist.flatMap((s, si) =>
     s.sections.map((sec) => ({ value: sec.id!, label: `${si + 1}. ${sec.title ?? s.title}` })),
@@ -568,7 +565,7 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
         const origStep = ORIGINAL.find((s) => s.key === step.key);
         return (
           <div key={step.key} className="relative">
-            <UrlDetails group="pillar" param={`audit-${step.key}`} open={isOpen(`audit-${step.key}`)} className="rounded-xl border border-border-soft bg-bg p-4">
+            <PillarDetails className="rounded-xl border border-border-soft bg-bg p-4">
               <summary className="cursor-pointer pr-28 font-display text-base font-bold text-ink">
                 <span className="mr-1 text-ink-faint">{si + 1}.</span>
                 <AuditRename key={step.title} value={step.title} original={origStep?.title} onSave={(v) => run({ kind: "renameStep", stepKey: step.key, value: v })} />
@@ -592,7 +589,7 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
                       </div>
                     )}
                     <div className={`relative ${sec.group ? "pl-3" : ""}`}>
-                      <UrlDetails group="item" param={`as-${sec.id}`} open={isOpen(`as-${sec.id}`)}>
+                      <details data-group="section">
                         <summary className="cursor-pointer pr-60 font-caption text-xs font-bold uppercase leading-7 tracking-wide text-ink-faint">
                           <AuditRename
                             key={name}
@@ -608,7 +605,6 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
                             <ItemRow
                               key={item.key}
                               item={item}
-                              open={isOpen(`ai-${item.key}`)}
                               first={ii === 0}
                               last={ii === sec.items.length - 1}
                               sectionOptions={allSections.filter((o) => o.value !== sec.id)}
@@ -625,7 +621,7 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
                             />
                           </div>
                         </div>
-                      </UrlDetails>
+                      </details>
                       <div className="absolute right-0 top-0">
                         <Controls
                           name={name}
@@ -647,7 +643,7 @@ export function AuditChecklistEditor({ checklist, open }: { checklist: Checklist
               <div className="mt-4">
                 <AddForm label="Add a section" placeholder="Section name" onAdd={({ name }) => run({ kind: "addSection", stepKey: step.key, title: name })} />
               </div>
-            </UrlDetails>
+            </PillarDetails>
             <div className="absolute right-4 top-3.5">
               <Controls
                 name={step.title}

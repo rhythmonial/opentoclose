@@ -4,6 +4,7 @@ import { UrlDetails } from "@/components/UrlDetails";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { AuditChecklistEditor } from "./AuditChecklistEditor";
 import { ExpandAllButton } from "@/components/ExpandAllButton";
+import { PillarDetails } from "@/components/PillarDetails";
 import { lessonKeyFor } from "@/lib/reportChecklist";
 import { createClient } from "@/lib/supabase/server";
 import { StaffToggle } from "@/components/StaffToggle";
@@ -46,7 +47,6 @@ export default async function TasksPage({
   const { error } = params;
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
   const isOpen = (key: string) => params[key] === "open";
-  const openAudit = Object.keys(params).filter((k) => /^(audit|as|ai)-/.test(k) && params[k] === "open");
   const auditChecklist = await loadAuditChecklist();
   const supabase = await createClient();
   const {
@@ -226,10 +226,10 @@ export default async function TasksPage({
                 const phaseIndex = phases.indexOf(phase);
 
                 return (
-                  // Keyed by position so renaming a pillar or section keeps
-                  // it open instead of remounting it.
-                  <div key={phasePosition} className="relative">
-                  <details data-group="pillar" className="rounded-xl border border-border-soft bg-bg p-4">
+                  // Keyed by its first lesson, so renaming or moving a pillar
+                  // or section keeps it open (or closed) as it was.
+                  <div key={phaseSteps[0]?.id ?? phasePosition} className="relative">
+                  <PillarDetails className="rounded-xl border border-border-soft bg-bg p-4">
                     <summary className="cursor-pointer pr-32 font-display text-base font-bold text-ink">
                       <RenameButton
                         kind="pillar"
@@ -261,8 +261,8 @@ export default async function TasksPage({
                       const sectionIndex = pillarSections.indexOf(section);
 
                       return (
-                        <div key={sectionPosition} className="relative mt-4">
-                        <details data-group="item">
+                        <div key={sectionSteps[0]?.id ?? sectionPosition} className="relative mt-4">
+                        <details data-group="section">
                           <summary className="cursor-pointer pr-44 text-xs font-bold uppercase font-caption leading-7 tracking-wide text-ink-faint">
                             <RenameButton
                               kind="section"
@@ -364,7 +364,7 @@ export default async function TasksPage({
                         </div>
                       );
                     })}
-                  </details>
+                  </PillarDetails>
                     <div className="absolute right-4 top-4 flex items-center gap-1.5">
                       <form action={movePillar}>
                         <input type="hidden" name="path" value={path} />
@@ -445,7 +445,7 @@ export default async function TasksPage({
           Checklist. A section with no items is only a lesson. Changes save as you go; clear a box to go back to the original.
         </p>
         {otherExisting.length > 0 && (
-          <details data-group="pillar" className="mt-3 rounded-xl border border-border-soft bg-bg p-4">
+          <PillarDetails className="mt-3 rounded-xl border border-border-soft bg-bg p-4">
             <summary className="cursor-pointer font-display text-base font-bold text-ink">
               {otherExisting[0].phase || "General"}{" "}
               <span className="ml-1 text-xs font-normal text-ink-faint">({otherExisting.length})</span>
@@ -458,9 +458,9 @@ export default async function TasksPage({
                 </div>
               ))}
             </div>
-          </details>
+          </PillarDetails>
         )}
-        <AuditChecklistEditor checklist={auditChecklist} open={openAudit} />
+        <AuditChecklistEditor checklist={auditChecklist} />
       </UrlDetails>
 
       <details className="mt-8 rounded-xl border border-border bg-surface">
