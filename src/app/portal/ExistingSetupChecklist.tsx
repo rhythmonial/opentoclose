@@ -6,7 +6,9 @@ import { reportTodos } from "@/lib/reportChecklist";
 import { HEALTH_STEP_KEY, healthFields, healthStart } from "@/lib/healthNumbers";
 import { sampleValues } from "@/lib/sampleAudit";
 import { UrlDetails } from "@/components/UrlDetails";
-import { INITIATION_STEP_KEY, schedulerUrl } from "@/lib/existingInitiation";
+import { INITIATION_STEP_KEY, schedulerUrl, type InitiationNotes } from "@/lib/existingInitiation";
+import { welcomeLinkUserIds } from "@/lib/accessLinks";
+import { InviteTeammateNow } from "./InviteTeammateNow";
 
 const md =
   "text-sm leading-relaxed text-ink-soft [&_p]:mt-1.5 first:[&_p]:mt-0 [&_strong]:font-bold [&_strong]:text-ink [&_a]:font-semibold [&_a]:text-accent [&_a]:underline [&_ul]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-0.5";
@@ -18,11 +20,16 @@ export async function ExistingSetupChecklist({
   accountId,
   open,
   viewAs = false,
+  viewerId = null,
+  viewerIsOwner = false,
 }: {
   accountId: string | null;
   open: string[];
   // Staff viewing as the client: links keep ?as= so they stay on this client.
   viewAs?: boolean;
+  // Who's looking (the owner can invite the team and hand off the form).
+  viewerId?: string | null;
+  viewerIsOwner?: boolean;
 }) {
   const db = createAdminClient();
   const checklist = await loadAuditChecklist();
@@ -60,8 +67,23 @@ export async function ExistingSetupChecklist({
   const allKeys = onPlan(pillars.flatMap((p) => p.sections.flatMap((s) => s.todos.map((t) => t.key))));
   const doneCount = allKeys.filter((k) => done.has(k)).length;
   const pct = allKeys.length ? Math.round((doneCount / allKeys.length) * 100) : 0;
-  const initiatedAt = ((checks ?? []).find((c) => c.step_key === INITIATION_STEP_KEY)?.notes as Record<string, string> | undefined)
-    ?.submitted_at;
+  const initNotes = ((checks ?? []).find((c) => c.step_key === INITIATION_STEP_KEY)?.notes ?? {}) as InitiationNotes;
+  const initiatedAt = initNotes.submitted_at;
+
+  // The team, for step 1 of the welcome (who's signed up or been invited).
+  const { data: team } = accountId
+    ? await db.from("profiles").select("id, first_name, last_name, name, email, role").eq("client_account_id", accountId)
+    : { data: [] };
+  const linked = await welcomeLinkUserIds(db, (team ?? []).map((m) => m.id));
+  const teamStatus = await Promise.all(
+    (team ?? []).map(async (m) => {
+      const { data } = await db.auth.admin.getUserById(m.id);
+      const status = data.user?.last_sign_in_at ? "signed up" : data.user?.invited_at || linked.has(m.id) ? "invited" : "not invited";
+      return { ...m, display: [m.first_name, m.last_name].filter(Boolean).join(" ") || m.name || m.email || "Team member", status };
+    }),
+  );
+  const others = teamStatus.filter((m) => m.role !== "client_owner");
+  const assignee = initNotes.assigned_to ? teamStatus.find((m) => m.id === initNotes.assigned_to) : null;
   const formHref = accountId ? (viewAs ? `/portal/initiation?as=${accountId}` : "/portal/initiation") : "/portal/initiation";
   const booking = initiatedAt ? await schedulerUrl(db) : null;
 
@@ -84,16 +106,67 @@ export async function ExistingSetupChecklist({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3 rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="text-sm font-bold text-ink">Start here: your Setup Initiation</div>
-            <p className="mt-0.5 text-sm text-ink-soft">
-              Confirm the changes we can make before your 1-on-1, then book a time to meet.
-            </p>
-          </div>
-          <a href={formHref} className="shrink-0 self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
-            Start
-          </a>
+        // Welcome: three steps before we start (the team, the form, the 1-on-1).
+        <div className="rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4">
+          <div className="text-sm font-bold text-ink">Welcome! Three steps to get started</div>
+          <ol className="mt-3 flex flex-col gap-3">
+            <li className="rounded-lg bg-surface px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">
+                  1. Your team <span className="font-normal text-ink-faint">(optional)</span>
+                </span>
+                {viewerIsOwner && (
+                  <a href="/profile" className="text-xs font-semibold text-accent hover:underline">
+                    + Add a team member
+                  </a>
+                )}
+              </div>
+              {others.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-soft">
+                  {viewerIsOwner ? "Add the people on your team who should follow along. You can do this any time." : "No one else yet."}
+                </p>
+              ) : (
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {others.map((m) => (
+                    <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="text-ink">
+                        {m.display}
+                        <span
+                          className={`ml-2 rounded-full px-2 py-0.5 font-caption text-[10px] font-bold uppercase tracking-wide ${
+                            m.status === "signed up" ? "bg-success-soft text-success" : m.status === "invited" ? "bg-accent-soft text-accent" : "bg-bg text-ink-faint"
+                          }`}
+                        >
+                          {m.status}
+                        </span>
+                      </span>
+                      {viewerIsOwner && m.status !== "signed up" && (
+                        <InviteTeammateNow memberId={m.id} disabled={viewAs || !accountId} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+            <li className="flex flex-col gap-2 rounded-lg bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-sm font-semibold text-ink">2. Your Setup Initiation</div>
+                <p className="mt-0.5 text-sm text-ink-soft">
+                  {assignee && assignee.id !== viewerId
+                    ? `Assigned to ${assignee.display}. You'll see their answers once they send it.`
+                    : assignee && assignee.id === viewerId
+                      ? "Handed to you to fill in: confirm the changes we can make before your 1-on-1."
+                      : "Confirm the changes we can make before your 1-on-1, or hand it to a team member."}
+                </p>
+              </div>
+              <a href={formHref} className="shrink-0 self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+                {assignee && assignee.id !== viewerId ? "View" : "Start"}
+              </a>
+            </li>
+            <li className="rounded-lg bg-surface px-4 py-3 opacity-70">
+              <div className="text-sm font-semibold text-ink">3. Book your 1-on-1</div>
+              <p className="mt-0.5 text-sm text-ink-soft">Once the form is sent, you&rsquo;ll pick a time about a week out.</p>
+            </li>
+          </ol>
         </div>
       )}
       <div className="rounded-xl border border-border bg-surface p-5">

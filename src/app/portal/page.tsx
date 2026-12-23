@@ -385,6 +385,8 @@ export default async function PortalPage({
             <ExistingSetupChecklist
               accountId={profile?.client_account_id ?? null}
               viewAs={Boolean(viewAs)}
+              viewerId={viewAs ? null : user.id}
+              viewerIsOwner={profile?.role === "client_owner" && (Boolean(viewAs) || profile?.id === user.id)}
               open={Object.keys(allParams).filter((k) => k.startsWith("pillar-") && allParams[k] === "open")}
             />
           ) : (

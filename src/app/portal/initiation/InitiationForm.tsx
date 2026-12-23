@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import { submitInitiation } from "./actions";
+import { assignInitiation, submitInitiation } from "./actions";
 import type { InitiationAnswer } from "@/lib/existingInitiation";
 
 type Item = { key: string; label: string; text: string; list: string[]; pillar: string };
@@ -11,20 +11,32 @@ type Item = { key: string; label: string; text: string; list: string[]; pillar: 
 const prose =
   "text-sm leading-relaxed text-ink-soft [&_p]:mt-1.5 first:[&_p]:mt-0 [&_strong]:font-bold [&_strong]:text-ink [&_a]:font-semibold [&_a]:text-accent [&_a]:underline [&_ul]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5";
 
-// Each pre-launch item with "Go ahead" or "Let's discuss". Sending it saves
-// their answers and takes them to book their 1-on-1.
+type Teammate = { id: string; name: string };
+
+// Each pre-launch item with "Go ahead" or "Let's discuss" (or Accept all).
+// Sending it saves their answers and takes them to book their 1-on-1. The
+// owner can hand it to a team member instead.
 export function InitiationForm({
   accountId,
   items,
   initial,
   sample,
   isStaff,
+  teammates,
+  canAssign,
+  assignedTo,
+  viewerId,
 }: {
   accountId: string | null;
   items: Item[];
   initial: Record<string, InitiationAnswer>;
   sample: boolean;
   isStaff: boolean;
+  // The rest of the team (not whoever's viewing), for assigning it.
+  teammates: Teammate[];
+  canAssign: boolean;
+  assignedTo: string | null;
+  viewerId: string | null;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState(initial);
@@ -32,6 +44,21 @@ export function InitiationForm({
   const [error, setError] = useState("");
   const left = items.filter((t) => !answers[t.key]).length;
   const pillars = Array.from(new Set(items.map((t) => t.pillar)));
+  const [assigned, setAssigned] = useState(assignedTo);
+  const [pick, setPick] = useState(teammates[0]?.id ?? "");
+  const [assigning, setAssigning] = useState(false);
+  const assignedName = assigned ? (teammates.find((t) => t.id === assigned)?.name ?? "a team member") : "";
+
+  const assign = async (memberId: string | null) => {
+    if (sample) return;
+    setAssigning(true);
+    setError("");
+    const r = await assignInitiation(accountId, memberId);
+    setAssigning(false);
+    if (!r.ok) return setError(r.error ?? "Something went wrong. Please try again.");
+    setAssigned(memberId);
+    router.refresh();
+  };
 
   const send = async () => {
     if (sample) return;
@@ -69,6 +96,60 @@ export function InitiationForm({
 
   return (
     <div className="flex flex-col gap-4">
+      {assigned && assigned === viewerId && (
+        <p className="rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent">
+          This was handed to you to fill in. Your team owner will see what you choose.
+        </p>
+      )}
+      {assigned && assigned !== viewerId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm">
+          <span className="font-semibold text-accent">
+            Assigned to {assignedName}. They were emailed a link, and you&rsquo;ll see their answers here once they send it.
+          </span>
+          {canAssign && (
+            <button type="button" disabled={assigning} onClick={() => assign(null)} className="text-xs font-semibold text-accent underline">
+              Take it back
+            </button>
+          )}
+        </div>
+      )}
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAnswers(Object.fromEntries(items.map((t) => [t.key, "confirm" as const])))}
+            className="rounded-lg border border-success bg-success-soft px-3.5 py-2 text-sm font-semibold text-success hover:bg-success hover:text-white"
+          >
+            Accept all
+          </button>
+          {canAssign && !assigned && teammates.length > 0 && (
+            <span className="ml-auto flex items-center gap-2">
+              {teammates.length > 1 && (
+                <select
+                  value={pick}
+                  onChange={(e) => setPick(e.target.value)}
+                  aria-label="Team member"
+                  className="rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-ink"
+                >
+                  {teammates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                disabled={assigning || sample || !pick}
+                onClick={() => assign(pick)}
+                className="rounded-lg border border-accent px-3.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft disabled:opacity-60"
+              >
+                {assigning ? "Assigning..." : teammates.length > 1 ? "Assign to team member" : `Assign to ${teammates[0].name}`}
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       {pillars.map((pillar) => (
         <section key={pillar} className="rounded-xl border border-border bg-surface p-5">
           <h2 className="font-display text-base font-bold text-ink">{pillar}</h2>

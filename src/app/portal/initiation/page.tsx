@@ -26,6 +26,18 @@ export default async function InitiationPage({ searchParams }: { searchParams: P
     if (account?.setup_path !== "existing") redirect(isStaff ? `/dashboard/clients/${accountId}` : "/portal");
   }
   const init = await loadInitiation(db, accountId);
+  // The team, for the owner to hand the form to one of them.
+  const { data: team } = accountId
+    ? await db.from("profiles").select("id, first_name, last_name, name, email, role").eq("client_account_id", accountId)
+    : { data: [] };
+  const isOwner = profile?.role === "client_owner";
+  const nameOf = (m: { first_name: string | null; last_name: string | null; name: string | null; email: string | null }) =>
+    [m.first_name, m.last_name].filter(Boolean).join(" ") || m.name || m.email || "Team member";
+  const ownerRow = (team ?? []).find((m) => m.role === "client_owner");
+  const teammates = (team ?? [])
+    .filter((m) => m.id !== user.id && m.role !== "client_owner")
+    .map((m) => ({ id: m.id, name: nameOf(m) }));
+  const sentBy = init?.submittedBy ? (team ?? []).find((m) => m.id === init.submittedBy) : null;
   const back = isStaff ? (accountId ? `/portal?as=${accountId}` : "/portal?path=existing") : "/portal";
 
   return (
@@ -48,9 +60,9 @@ export default async function InitiationPage({ searchParams }: { searchParams: P
         </p>
         {init?.submittedAt && (
           <p className="mt-3 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success">
-            Sent{" "}
+            Sent{sentBy && sentBy.id !== user.id ? ` by ${nameOf(sentBy)}` : ""}{" "}
             {new Date(init.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. You can
-            change your answers and send it again.
+            change the answers and send it again.
           </p>
         )}
         <div className="mt-6">
@@ -61,6 +73,10 @@ export default async function InitiationPage({ searchParams }: { searchParams: P
               initial={init.answers}
               sample={!accountId}
               isStaff={isStaff}
+              teammates={isStaff && ownerRow ? teammates.filter((t) => t.id !== ownerRow.id) : teammates}
+              canAssign={isOwner}
+              assignedTo={init.submittedAt ? null : init.assignedTo}
+              viewerId={isStaff ? null : user.id}
             />
           ) : (
             <p className="text-sm text-ink-soft">Your form shows here once your audit is linked to your account.</p>

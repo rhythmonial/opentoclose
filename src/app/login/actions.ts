@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { SANDBOX_COOKIE } from "@/lib/devSandbox";
 
 export async function signIn(formData: FormData) {
@@ -24,6 +25,13 @@ export async function signIn(formData: FormData) {
     .select("role")
     .eq("id", data.user.id)
     .single();
+
+  // Shows them as signed up on their team.
+  await createAdminClient()
+    .from("profiles")
+    .update({ first_login_at: new Date().toISOString() })
+    .eq("id", data.user.id)
+    .is("first_login_at", null);
 
   await supabase.from("profile_activity_log").insert({
     profile_id: data.user.id,
