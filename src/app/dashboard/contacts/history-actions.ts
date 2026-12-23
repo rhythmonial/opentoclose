@@ -6,7 +6,7 @@ import { accountLots, hoursUsedBy, nextExpiring } from "@/lib/hourLots";
 import { statusLabel } from "@/lib/audits";
 
 export type ContactHistory = {
-  payments: { id: string; paid_at: string; kind: string; description: string; amount_cents: number; audit_id: string | null; client_account_id: string | null }[];
+  payments: { id: string; paid_at: string; kind: string; description: string; amount_cents: number; refunded_cents: number; audit_id: string | null; client_account_id: string | null }[];
   audits: { id: string; team_name: string; status: string; requested: string; delivered: string | null }[];
   clients: {
     id: string;
@@ -41,7 +41,7 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
   const [{ data: payments }, { data: audits }, { data: people }] = await Promise.all([
     db
       .from("contact_payments")
-      .select("id, paid_at, kind, description, amount_cents, audit_id, client_account_id")
+      .select("id, paid_at, kind, description, amount_cents, refunded_cents, audit_id, client_account_id")
       .or(`contact_id.eq.${contactId},email.in.${inList}`)
       .order("paid_at", { ascending: false })
       .limit(100),

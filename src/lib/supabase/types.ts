@@ -1540,6 +1540,7 @@ export type Database = {
       }
       contact_payments: {
         Row: {
+          refunded_cents: number
           id: string
           contact_id: string | null
           email: string
@@ -1554,6 +1555,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          refunded_cents?: number
           id?: string
           contact_id?: string | null
           email: string
@@ -1568,6 +1570,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          refunded_cents?: number
           id?: string
           contact_id?: string | null
           email?: string
