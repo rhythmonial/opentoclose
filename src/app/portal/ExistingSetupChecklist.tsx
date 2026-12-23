@@ -74,6 +74,10 @@ export async function ExistingSetupChecklist({
   const { data: team } = accountId
     ? await db.from("profiles").select("id, first_name, last_name, name, email, role").eq("client_account_id", accountId)
     : { data: [] };
+  const { data: account } = accountId
+    ? await db.from("client_accounts").select("name").eq("id", accountId).maybeSingle()
+    : { data: null };
+  const companyName = account?.name ?? (accountId ? "" : "Sample Team");
   const linked = await welcomeLinkUserIds(db, (team ?? []).map((m) => m.id));
   const teamStatus = await Promise.all(
     (team ?? []).map(async (m) => {
@@ -93,7 +97,7 @@ export async function ExistingSetupChecklist({
       <details open={!initiatedAt} className="group rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
           <span className="text-sm font-bold text-ink">
-            {initiatedAt ? "Welcome" : "Welcome! Two steps to get started"}
+            Welcome {companyName}
             {initiatedAt && (
               <span className="ml-2 font-normal text-ink-soft">
                 Setup Initiation sent {new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
