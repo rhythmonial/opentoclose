@@ -37,6 +37,7 @@ export default async function PortalPage({
     locked?: string;
     as?: string;
     path?: string;
+    initiated?: string;
   }>;
 }) {
   // Set when Stripe Checkout sends them back after paying for a plan (or
@@ -307,6 +308,11 @@ export default async function PortalPage({
         </div>
       )}
 
+      {allParams.initiated && !isStaff && !viewAs && (
+        <div className="mx-4 mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success sm:mx-6 lg:mx-12">
+          Thank you! Your Setup Initiation is in, and we&rsquo;ll get started on your go-ahead items.
+        </div>
+      )}
       {asked && viewAs && (
         <div className="mx-4 mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success sm:mx-6 lg:mx-12">
           Question saved to their Support.

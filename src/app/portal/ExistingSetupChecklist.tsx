@@ -6,7 +6,7 @@ import { reportTodos } from "@/lib/reportChecklist";
 import { HEALTH_STEP_KEY, healthFields, healthStart } from "@/lib/healthNumbers";
 import { sampleValues } from "@/lib/sampleAudit";
 import { UrlDetails } from "@/components/UrlDetails";
-import { INITIATION_STEP_KEY, schedulerUrl, type InitiationNotes } from "@/lib/existingInitiation";
+import { INITIATION_STEP_KEY, type InitiationNotes } from "@/lib/existingInitiation";
 import { welcomeLinkUserIds } from "@/lib/accessLinks";
 import { InviteTeammateNow } from "./InviteTeammateNow";
 
@@ -85,30 +85,25 @@ export async function ExistingSetupChecklist({
   const others = teamStatus.filter((m) => m.role !== "client_owner");
   const assignee = initNotes.assigned_to ? teamStatus.find((m) => m.id === initNotes.assigned_to) : null;
   const formHref = accountId ? (viewAs ? `/portal/initiation?as=${accountId}` : "/portal/initiation") : "/portal/initiation";
-  const booking = initiatedAt ? await schedulerUrl(db) : null;
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Setup Initiation: first thing to do, then booking their 1-on-1. */}
-      {initiatedAt ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-ink-soft">
-            <span className="font-semibold text-ink">Setup Initiation sent</span>{" "}
-            {new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.{" "}
-            <a href={formHref} className="font-semibold text-accent hover:underline">
-              Change answers
-            </a>
+      {/* Welcome: the team and the Setup Initiation. Collapses once the
+          form is sent (they can open it again). */}
+      <details open={!initiatedAt} className="group rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+          <span className="text-sm font-bold text-ink">
+            {initiatedAt ? "Welcome" : "Welcome! Two steps to get started"}
+            {initiatedAt && (
+              <span className="ml-2 font-normal text-ink-soft">
+                Setup Initiation sent {new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              </span>
+            )}
           </span>
-          {booking && (
-            <a href={booking} target="_blank" rel="noopener noreferrer" className="shrink-0 self-start rounded-lg border border-accent px-3.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft">
-              Book your 1-on-1
-            </a>
-          )}
-        </div>
-      ) : (
-        // Welcome: three steps before we start (the team, the form, the 1-on-1).
-        <div className="rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4">
-          <div className="text-sm font-bold text-ink">Welcome! Three steps to get started</div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="text-ink-faint transition-transform group-open:rotate-180">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </summary>
           <ol className="mt-3 flex flex-col gap-3">
             <li className="rounded-lg bg-surface px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -151,7 +146,9 @@ export async function ExistingSetupChecklist({
               <div>
                 <div className="text-sm font-semibold text-ink">2. Your Setup Initiation</div>
                 <p className="mt-0.5 text-sm text-ink-soft">
-                  {assignee && assignee.id !== viewerId
+                  {initiatedAt
+                    ? "Sent. You can change your answers any time."
+                    : assignee && assignee.id !== viewerId
                     ? `Assigned to ${assignee.display}. You'll see their answers once they send it.`
                     : assignee && assignee.id === viewerId
                       ? "Handed to you to fill in: confirm the changes we can make before your 1-on-1."
@@ -159,16 +156,11 @@ export async function ExistingSetupChecklist({
                 </p>
               </div>
               <a href={formHref} className="shrink-0 self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
-                {assignee && assignee.id !== viewerId ? "View" : "Start"}
+                {initiatedAt ? "View or change" : assignee && assignee.id !== viewerId ? "View" : "Start"}
               </a>
             </li>
-            <li className="rounded-lg bg-surface px-4 py-3 opacity-70">
-              <div className="text-sm font-semibold text-ink">3. Book your 1-on-1</div>
-              <p className="mt-0.5 text-sm text-ink-soft">Once the form is sent, you&rsquo;ll pick a time about a week out.</p>
-            </li>
           </ol>
-        </div>
-      )}
+      </details>
       <div className="rounded-xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-sm font-bold text-ink">

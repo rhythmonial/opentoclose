@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { INITIATION_STEP_KEY, loadInitiation, schedulerUrl, type InitiationAnswer, type InitiationNotes } from "@/lib/existingInitiation";
+import { INITIATION_STEP_KEY, loadInitiation, type InitiationAnswer, type InitiationNotes } from "@/lib/existingInitiation";
 import { linkFor } from "@/lib/accessLinks";
 import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
 import { siteOrigin } from "@/lib/site-origin";
@@ -89,7 +89,8 @@ export async function submitInitiation(
     ctaLabel: "Open their setup",
     ctaUrl: `${origin}/dashboard/clients/${accountId}`,
   });
-  return { ok: true, next: (await schedulerUrl(db)) ?? "/portal?initiated=1" };
+  // (The 1-on-1 is booked by email for now, not from here.)
+  return { ok: true, next: "/portal?initiated=1" };
 }
 
 // The owner hands the form to a team member (null takes it back). They're

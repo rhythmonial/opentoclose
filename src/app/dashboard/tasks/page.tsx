@@ -23,7 +23,6 @@ import { RenameButton } from "@/components/RenameButton";
 import { startSandbox, viewExistingSetup } from "@/app/dashboard/sandbox-actions";
 import {
   updateStep,
-  updateSchedulerUrl,
   deleteStep,
   deletePillar,
   deleteSection,
@@ -47,8 +46,6 @@ export default async function TasksPage({
   const { error } = params;
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
   const auditChecklist = await loadAuditChecklist();
-  const { data: schedulerRow } = await (await createClient()).from("app_settings").select("value").eq("key", "scheduler_url").maybeSingle();
-  const schedulerLink = schedulerRow?.value ?? "";
   const supabase = await createClient();
   const {
     data: { user },
@@ -463,24 +460,6 @@ export default async function TasksPage({
             </div>
           </PillarDetails>
         )}
-        {/* Where clients go to book their 1-on-1 after their Setup Initiation. */}
-        <form action={updateSchedulerUrl} className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border-soft bg-bg px-4 py-3 text-sm">
-          <label htmlFor="scheduler_url" className="font-semibold text-ink">
-            1-on-1 scheduler link
-          </label>
-          <input
-            id="scheduler_url"
-            name="scheduler_url"
-            type="url"
-            defaultValue={schedulerLink}
-            placeholder="https://..."
-            className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-ink"
-          />
-          <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-            Save
-          </button>
-          <span className="w-full text-xs text-ink-faint">Clients go here after sending their Setup Initiation.</span>
-        </form>
         <AuditChecklistEditor checklist={auditChecklist} />
       </details>
 

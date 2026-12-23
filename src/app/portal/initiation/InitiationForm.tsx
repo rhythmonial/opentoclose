@@ -185,7 +185,7 @@ export function InitiationForm({
 
       {items.length === 0 && (
         <p className="rounded-xl border border-border bg-surface p-5 text-sm text-ink-soft">
-          There&rsquo;s nothing to confirm before we start. Send this and book your 1-on-1.
+          There&rsquo;s nothing to confirm before we start. Send this to let us know you Send this and book your 1-on-1.rsquo;re ready.
         </p>
       )}
 
@@ -197,7 +197,7 @@ export function InitiationForm({
           onClick={send}
           className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {sample ? "Sending is off in the preview" : sending ? "Sending..." : isStaff ? "Save for the client" : "Send and book my 1-on-1"}
+          {sample ? "Sending is off in the preview" : sending ? "Sending..." : isStaff ? "Save for the client" : "Send"}
         </button>
         {!sample && left > 0 && <span className="text-xs text-ink-faint">{left} left to answer</span>}
       </div>

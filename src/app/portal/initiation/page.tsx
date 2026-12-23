@@ -55,8 +55,8 @@ export default async function InitiationPage({ searchParams }: { searchParams: P
         <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
           These are the changes from your audit we can make in your account without changing how you work day to day. Choose{" "}
           <strong className="text-ink">Go ahead</strong> for each one we can start on, or{" "}
-          <strong className="text-ink">Let&rsquo;s discuss</strong> to save it for your 1-on-1. Once you send this, you&rsquo;ll
-          book your 1-on-1 for about a week from now.
+          <strong className="text-ink">Let&rsquo;s discuss</strong> to save it for your 1-on-1. We&rsquo;ll start on everything you say go
+          ahead to.
         </p>
         {init?.submittedAt && (
           <p className="mt-3 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success">
