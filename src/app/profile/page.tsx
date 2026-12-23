@@ -13,6 +13,7 @@ import { InviteTeammateButton } from "@/components/InviteTeammateButton";
 import { HoursSection } from "@/components/HoursSection";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getHourlyRate } from "@/lib/hourlyRate";
+import { accountLots, nextExpiring } from "@/lib/hourLots";
 import { StatesServicedField } from "@/components/StatesServicedField";
 import { ToolsQuestions } from "@/components/ToolsQuestions";
 import { COMPANY_STRUCTURES, currentStructure } from "@/lib/companyStructures";
@@ -374,6 +375,9 @@ export default async function ProfilePage({
     (subscriptions ?? []).length > 0 ||
     Boolean(account?.comped) ||
     Boolean(freeMonth.activeUntil);
+  const expiring = profile?.client_account_id
+    ? nextExpiring(await accountLots(createAdminClient(), profile.client_account_id))
+    : null;
   const hoursUsed = (hoursLog ?? []).reduce((sum, h) => sum + Number(h.hours), 0);
   const hourPurchases = (payments ?? []).filter(
     (p) => ["setup", "step", "hours"].includes(p.kind) && Number(p.hours ?? 0) > 0,
@@ -576,6 +580,7 @@ export default async function ProfilePage({
           />
           )}
           <HoursSection
+            expiring={expiring}
             purchased={Number(account?.hours_purchased ?? 0)}
             used={hoursUsed}
             purchases={hourPurchases}

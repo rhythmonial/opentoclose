@@ -1667,6 +1667,45 @@ export type Database = {
           },
         ]
       }
+      hour_lots: {
+        Row: {
+          id: string
+          client_account_id: string
+          hours: number
+          purchased_at: string
+          expires_at: string
+          source: string
+          expired_hours: number
+          warned_at: string | null
+          expired_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          client_account_id: string
+          hours: number
+          purchased_at?: string
+          expires_at?: string
+          source?: string
+          expired_hours?: number
+          warned_at?: string | null
+          expired_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_account_id?: string
+          hours?: number
+          purchased_at?: string
+          expires_at?: string
+          source?: string
+          expired_hours?: number
+          warned_at?: string | null
+          expired_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       hours_log: {
         Row: {
           client_id: string

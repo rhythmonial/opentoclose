@@ -35,7 +35,10 @@ export function HoursSection({
   isOwner,
   notice,
   error,
+  expiring,
 }: {
+  // The next hours to run out (12 months after they were bought).
+  expiring?: { hours: number; on: string } | null;
   purchased: number;
   used: number;
   purchases: Purchase[];
@@ -61,6 +64,11 @@ export function HoursSection({
       )}
 
       <HourStats purchased={purchased} used={used} />
+      {expiring && (
+        <p className="mt-2 text-xs text-ink-soft">
+          {hrs(expiring.hours)} expire{expiring.hours === 1 ? "s" : ""} on {day(expiring.on)}.
+        </p>
+      )}
 
       {isOwner ? (
         <>

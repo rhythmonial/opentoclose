@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UPSELL_BUNDLE } from "@/lib/audits";
+import { addHourLot } from "@/lib/hourLots";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -74,6 +75,7 @@ export async function convertAuditToClient(db: Db, auditId: string, hours: numbe
       .from("client_accounts")
       .update({ setup_path: "existing", hours_purchased: Number(account?.hours_purchased ?? 0) + hours })
       .eq("id", accountId);
+    await addHourLot(db, accountId, hours, "audit_upsell");
     await db.from("audit_requests").update({ client_account_id: accountId }).eq("id", auditId);
     await addAuditMembers(db, accountId, auditId);
 

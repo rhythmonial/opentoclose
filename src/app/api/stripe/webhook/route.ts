@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { addHourLot } from "@/lib/hourLots";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_PRICES } from "@/lib/pricing";
@@ -159,6 +160,8 @@ async function fulfill(session: Stripe.Checkout.Session): Promise<string | null>
       .from("client_accounts")
       .update({ hours_purchased: Number(account.hours_purchased) + addedHours })
       .eq("id", accountId);
+    // Good for 12 months from today.
+    await addHourLot(admin, accountId, addedHours, kind);
   }
 
   if (kind === "setup" || kind === "diy") {

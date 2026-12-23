@@ -31,6 +31,7 @@ import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { reportTodos, type ReportTodo, type ReportTodoStep } from "@/lib/reportChecklist";
 import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
 import { CopyAccessLink } from "@/components/CopyAccessLink";
+import { accountLots, nextExpiring } from "@/lib/hourLots";
 import { welcomeLinkUserIds } from "@/lib/accessLinks";
 import { HEALTH_LESSON_KEY, HEALTH_STEP_KEY, healthFields, healthProgress, type HealthField } from "@/lib/healthNumbers";
 import { HealthNumbers } from "./HealthNumbers";
@@ -401,6 +402,7 @@ export default async function ClientDetailPage({
   const engagementType = (initiation?.engagement_type ?? "free") as EngagementType;
   // An existing setup's plan is the hours they bought from their audit.
   const hoursBought = Number(account.hours_purchased);
+  const hoursExpiring = nextExpiring(await accountLots(createAdminClient(), account.id));
   const bundles = hoursBought > 0 && hoursBought % UPSELL_BUNDLE.hours === 0 ? hoursBought / UPSELL_BUNDLE.hours : 0;
   const planLabel =
     account.setup_path === "existing"
@@ -611,6 +613,12 @@ export default async function ClientDetailPage({
           <div className="mt-1 font-display text-xl font-bold text-ink">
             {hoursUsed.toFixed(1)} / {Number(account.hours_purchased).toFixed(1)}
           </div>
+          {hoursExpiring && (
+            <div className="mt-1 text-xs text-ink-faint">
+              {Number(hoursExpiring.hours.toFixed(2))} hrs expire{" "}
+              {new Date(hoursExpiring.on).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            </div>
+          )}
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <div className="text-sm text-ink-soft">Team size</div>
