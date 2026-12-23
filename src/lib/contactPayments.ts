@@ -82,6 +82,15 @@ export async function recordCheckout(db: Db, session: Stripe.Checkout.Session) {
     if (!email) return;
     const { data: already } = await db.from("contact_payments").select("id").eq("stripe_session_id", session.id).maybeSingle();
     if (already) return;
+    // Only this site's payments (the Stripe account also takes payments
+    // for other businesses): a site checkout, an audit, or one of our links.
+    const linkId = typeof session.payment_link === "string" ? session.payment_link : session.payment_link?.id;
+    const ours =
+      Boolean(session.metadata?.kind) ||
+      Boolean(session.metadata?.client_id) ||
+      (session.client_reference_id ?? "").startsWith(AUDIT_REF_PREFIX) ||
+      (linkId ? Boolean((await db.from("payment_links").select("id").eq("stripe_link_id", linkId).maybeSingle()).data) : false);
+    if (!ours) return;
     let description = "";
     try {
       const { data: items } = await getStripe().checkout.sessions.listLineItems(session.id, { limit: 10 });
@@ -117,7 +126,14 @@ export async function recordCheckout(db: Db, session: Stripe.Checkout.Session) {
 // A monthly renewal (the first payment is its checkout, recorded there).
 export async function recordInvoice(db: Db, invoice: Stripe.Invoice) {
   try {
-    if (invoice.billing_reason === "subscription_create" || !invoice.amount_paid) return;
+    // Only monthly renewals of this site's plan (a payment link's own
+    // invoice is its checkout, already recorded).
+    if (invoice.billing_reason !== "subscription_cycle" || !invoice.amount_paid) return;
+    const subId = invoice.parent?.subscription_details?.subscription;
+    const sub = typeof subId === "string" ? subId : subId?.id;
+    if (!sub) return;
+    const { data: ours } = await db.from("subscriptions").select("id").eq("stripe_subscription_id", sub).maybeSingle();
+    if (!ours) return;
     const email = (invoice.customer_email ?? "").trim().toLowerCase();
     if (!email || !invoice.id) return;
     const { data: already } = await db.from("contact_payments").select("id").eq("stripe_invoice_id", invoice.id).maybeSingle();
