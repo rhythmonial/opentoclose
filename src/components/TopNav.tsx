@@ -13,8 +13,8 @@ export function TopNav({
   businessName: string;
   active?: "dashboard" | "setup" | "resources";
   sandboxTier?: SandboxTier | null;
-  // Staff viewing as a client (their account id): Setup and Profile stay
-  // on that client.
+  // Staff viewing as a client (their account id): the links stay on that
+  // client.
   viewAs?: string | null;
 }) {
   const asQuery = viewAs ? `?as=${viewAs}` : "";
@@ -25,7 +25,7 @@ export function TopNav({
 
   return (
     <div className="flex h-[64px] shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-4 sm:h-[76px] sm:px-6 lg:px-12">
-      <Link href="/home" className="flex min-w-0 items-center gap-2 sm:gap-3">
+      <Link href={`/home${asQuery}`} className="flex min-w-0 items-center gap-2 sm:gap-3">
         <BrandMark className="h-[30px] w-[30px] shrink-0 sm:h-[34px] sm:w-[34px]" />
         <span className="truncate font-display text-sm font-bold text-ink sm:text-[17px]">
           <span className="hidden sm:inline">OTC Setup with Josie</span>
@@ -34,15 +34,9 @@ export function TopNav({
       </Link>
 
       <div className="flex shrink-0 items-center gap-3 sm:gap-7">
-        {viewAs ? (
-          <span title="The dashboard can't be viewed as a client yet" className={`${linkClass("dashboard")} cursor-not-allowed opacity-50`}>
-            Dashboard
-          </span>
-        ) : (
-          <Link href="/home" className={linkClass("dashboard")}>
-            Dashboard
-          </Link>
-        )}
+        <Link href={`/home${asQuery}`} className={linkClass("dashboard")}>
+          Dashboard
+        </Link>
         <Link href={`/portal${asQuery}`} className={linkClass("setup")}>
           Setup
         </Link>

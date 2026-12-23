@@ -17,9 +17,9 @@ import { progressOwnerId } from "@/lib/accountOwner";
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ paid?: string; invite_error?: string }>;
+  searchParams: Promise<{ paid?: string; invite_error?: string; as?: string }>;
 }) {
-  const { paid, invite_error: inviteError } = await searchParams;
+  const { paid, invite_error: inviteError, as: asParam } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -29,16 +29,33 @@ export default async function HomePage({
     redirect("/login");
   }
 
-  // Teammates share the owner's progress, setup form and plan.
-  const accountUserId = await progressOwnerId(supabase, user.id);
-
   const { data: realProfile } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
-  const isStaff =
+  const realIsStaff =
     realProfile?.role === "dev" || realProfile?.role === "dev_admin";
+
+  // Staff viewing a client's dashboard as they see it (?as=<account id>):
+  // the account owner's, read with the service role.
+  const viewAsId = realIsStaff && /^[0-9a-f-]{36}$/i.test(asParam ?? "") ? asParam! : null;
+  const { data: viewAs } = viewAsId
+    ? await createAdminClient()
+        .from("profiles")
+        .select("*, client_accounts(name, setup_path, status, hours_purchased)")
+        .eq("client_account_id", viewAsId)
+        .eq("role", "client_owner")
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  if (viewAsId && !viewAs) redirect(`/dashboard/clients/${viewAsId}`);
+  const db = viewAs ? createAdminClient() : supabase;
+  const isStaff = realIsStaff && !viewAs;
+  const asQuery = viewAs ? `?as=${viewAsId}` : "";
+
+  // Teammates share the owner's progress, setup form and plan.
+  const accountUserId = viewAs ? viewAs.id : await progressOwnerId(supabase, user.id);
   const sandboxTier = isStaff ? await getSandboxTier() : null;
   const isSandboxing = Boolean(sandboxTier);
 
@@ -46,7 +63,9 @@ export default async function HomePage({
     redirect("/dashboard");
   }
 
-  const { data: profile } = isSandboxing
+  const { data: profile } = viewAs
+    ? { data: viewAs }
+    : isSandboxing
     ? { data: null }
     : await supabase
         .from("profiles")
@@ -69,17 +88,17 @@ export default async function HomePage({
     { data: initiation },
     { data: hoursLog },
   ] = await Promise.all([
-    supabase
+    db
       .from("setup_steps")
       .select("*")
       .eq("path", setupPath)
       .order("sort_order"),
     isSandboxing
       ? supabase.from("dev_sandbox_step_status").select("*").eq("tier", sandboxTier!)
-      : supabase.from("client_step_status").select("*").eq("client_id", accountUserId),
+      : db.from("client_step_status").select("*").eq("client_id", accountUserId),
     isSandboxing
       ? Promise.resolve({ data: { engagement_type: sandboxTier! } })
-      : supabase
+      : db
           .from("setup_initiation")
           .select("engagement_type")
           .eq("client_id", accountUserId)
@@ -178,7 +197,17 @@ export default async function HomePage({
         businessName={businessName}
         active="dashboard"
         sandboxTier={sandboxTier}
+        viewAs={viewAs ? viewAsId : null}
       />
+
+      {viewAs && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent sm:px-6 lg:px-12">
+          <span>Viewing {businessName}&rsquo;s dashboard as they see it.</span>
+          <Link href={`/dashboard/clients/${viewAsId}`} className="shrink-0 underline">
+            Back to their client page
+          </Link>
+        </div>
+      )}
 
       <div className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
 {freeMonth.endedOn && (
@@ -229,7 +258,7 @@ export default async function HomePage({
           </div>
           {/* Get Started (or Continue once they've begun), for every plan. */}
           <Link
-            href="/portal"
+            href={`/portal${asQuery}`}
             className="self-start rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white"
           >
             {setupButtonLabel} &rarr;
@@ -266,7 +295,7 @@ export default async function HomePage({
 
           {showHours && (
             <Link
-              href="/profile#hours"
+              href={`/profile${asQuery}#hours`}
               className="rounded-xl border border-border bg-surface p-5 hover:border-accent"
             >
               <div className="text-sm text-ink-soft">Setup hours used</div>
