@@ -200,6 +200,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       subscription,
       cancelReason: subscription?.cancel_reason ?? null,
       daysToComplete,
+      unassigned: account.unassigned,
     };
   });
 
@@ -212,23 +213,29 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
 
   const allClientGroups: {
     label: string;
-    tier: SandboxTier;
+    tier: SandboxTier | "unassigned";
     rows: typeof clientRows;
   }[] = [
     {
+      // Made from a payment we couldn't match: pick New or Existing setup.
+      label: "Unassigned",
+      tier: "unassigned",
+      rows: activeRows.filter((r) => r.unassigned),
+    },
+    {
       label: "Setup",
       tier: "custom",
-      rows: activeRows.filter((r) => r.engagementType === "custom" || r.hoursPurchased > 0),
+      rows: activeRows.filter((r) => !r.unassigned && (r.engagementType === "custom" || r.hoursPurchased > 0)),
     },
     {
       label: "No plan",
       tier: "free",
       // (Accounts left on the old monthly-only plan show here too.)
-      rows: activeRows.filter((r) => r.engagementType !== "custom" && r.hoursPurchased <= 0),
+      rows: activeRows.filter((r) => !r.unassigned && r.engagementType !== "custom" && r.hoursPurchased <= 0),
     },
   ];
-  // No plan only shows while someone's on it.
-  const clientGroups = allClientGroups.filter((g) => g.tier !== "free" || g.rows.length > 0);
+  // Unassigned and No plan only show while someone's in them.
+  const clientGroups = allClientGroups.filter((g) => g.tier === "custom" || g.rows.length > 0);
 
   const accountByProfileId = new Map(
     (profiles ?? []).map((p) => [p.id, p.client_account_id]),
@@ -564,7 +571,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   <h3 className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
                     {group.label} ({group.rows.length})
                   </h3>
-                  {group.tier !== "free" && (
+                  {(group.tier === "custom" || group.tier === "diy") && (
                   <form action={startSandbox}>
                     <input type="hidden" name="tier" value={group.tier} />
                     <button

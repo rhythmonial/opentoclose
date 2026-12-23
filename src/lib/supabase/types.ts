@@ -217,6 +217,7 @@ export type Database = {
       }
       client_accounts: {
         Row: {
+          unassigned: boolean
           comped: boolean
           created_at: string
           hours_purchased: number
@@ -231,6 +232,7 @@ export type Database = {
           status: Database["public"]["Enums"]["client_account_status"]
         }
         Insert: {
+          unassigned?: boolean
           comped?: boolean
           created_at?: string
           hours_purchased?: number
@@ -245,6 +247,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["client_account_status"]
         }
         Update: {
+          unassigned?: boolean
           comped?: boolean
           created_at?: string
           hours_purchased?: number

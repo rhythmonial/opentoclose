@@ -217,7 +217,7 @@ export async function updateSetupPath(formData: FormData) {
   if (!/^[0-9a-f-]{36}$/i.test(accountId)) return;
   if (path !== "custom" && path !== "existing") return;
   const supabase = await createClient();
-  await supabase.from("client_accounts").update({ setup_path: path }).eq("id", accountId);
+  await supabase.from("client_accounts").update({ setup_path: path, unassigned: false }).eq("id", accountId);
   // One audit per account: unlink the old one, link the picked one.
   await supabase.from("audit_requests").update({ client_account_id: null }).eq("client_account_id", accountId);
   if (path === "existing" && /^[0-9a-f-]{36}$/i.test(auditId)) {

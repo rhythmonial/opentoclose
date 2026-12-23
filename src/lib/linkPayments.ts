@@ -3,6 +3,81 @@ import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
 import { convertAuditToClient, hoursFromSession } from "@/lib/auditClient";
+import { addHourLot } from "@/lib/hourLots";
+
+type Db = ReturnType<typeof createAdminClient>;
+
+// Hours bought through the standard hourly or bundle link by someone who
+// isn't a fresh audit: added to the account of whoever on our site has that
+// email. No match: they're saved as a contact and a client with their own
+// login (no password yet), in Clients > Unassigned for Josie to place.
+async function creditLinkHours(
+  db: Db,
+  session: Stripe.Checkout.Session,
+  email: string,
+  name: string,
+  kind: string,
+): Promise<{ accountId: string | null; hours: number; created: boolean; error?: string }> {
+  // Stripe can send the same payment more than once: credit it once.
+  const source = `link_${kind}:${session.id}`;
+  const { data: done } = await db.from("hour_lots").select("client_account_id, hours").eq("source", source).maybeSingle();
+  if (done) return { accountId: done.client_account_id, hours: Number(done.hours), created: false };
+  const hours = await hoursFromSession(session, null);
+  if (!email || hours <= 0) return { accountId: null, hours, created: false, error: "No email or hours on the payment." };
+  const { data: person } = await db
+    .from("profiles")
+    .select("client_account_id")
+    .ilike("email", email)
+    .not("client_account_id", "is", null)
+    .limit(1)
+    .maybeSingle();
+  let accountId = person?.client_account_id ?? null;
+  let created = false;
+  const [first = "", ...rest] = name && name !== email ? name.trim().split(/\s+/) : [];
+  if (!accountId) {
+    // The contact.
+    const { data: contact } = await db.from("email_contacts").select("id").ilike("email", email).maybeSingle();
+    if (!contact) {
+      await db.from("email_contacts").insert({
+        email,
+        first_name: first || null,
+        last_name: rest.join(" ") || null,
+        source: "payment",
+        stage: "client",
+      });
+    }
+    // Their client account, waiting to be placed.
+    const business = session.customer_details?.business_name || name || email;
+    const { data: account, error } = await db
+      .from("client_accounts")
+      .insert({ name: business, unassigned: true })
+      .select("id")
+      .single();
+    if (error || !account) return { accountId: null, hours, created: false, error: error?.message ?? "Couldn't make the client." };
+    accountId = account.id;
+    created = true;
+    const { data: user, error: userError } = await db.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: { role: "client_owner", client_account_id: accountId, business_name: business },
+    });
+    if (user?.user) {
+      await db
+        .from("profiles")
+        .update({ first_name: first || null, last_name: rest.join(" ") || null, name: name && name !== email ? name : null })
+        .eq("id", user.user.id);
+    } else {
+      console.error(`Couldn't make a login for ${email}: ${userError?.message}`);
+    }
+  }
+  const { data: acct } = await db.from("client_accounts").select("hours_purchased").eq("id", accountId).single();
+  await db
+    .from("client_accounts")
+    .update({ hours_purchased: Number(acct?.hours_purchased ?? 0) + hours })
+    .eq("id", accountId);
+  await addHourLot(db, accountId, hours, source);
+  return { accountId, hours, created };
+}
 
 // A payment through one of the site's invoice links. An audit's upsell link
 // marks that audit Upsold. A standard hourly or bundle link marks the
@@ -48,6 +123,13 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
     }
   }
 
+  // Hourly or bundle hours that aren't from a fresh audit: onto their
+  // account (or a new unassigned client).
+  const credit =
+    !auditId && (link.kind === "hourly" || link.kind === "bundle")
+      ? await creditLinkHours(db, session, email, session.customer_details?.name ?? "", link.kind)
+      : null;
+
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
   await sendEmail({
     to: SUPPORT_INBOX,
@@ -57,11 +139,20 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
       `${payer}${email && payer !== email ? ` (${email})` : ""} paid ${paid}.`,
       `For: ${link.description}`,
       auditName ? `Their audit, ${auditName}, is now marked Upsold and added to Existing OTC Setups.` : "",
+      credit?.accountId && !credit.created ? `${credit.hours} hours were added to their account (good for 12 months).` : "",
+      credit?.created
+        ? `We didn't recognize ${email}, so they're saved as a contact and a new client in Clients > Unassigned, with ${credit.hours} hours (good for 12 months). Open them to pick New or Existing setup.`
+        : "",
+      credit?.error ? `Their hours couldn't be added: ${credit.error} Please add them by hand.` : "",
     ]
       .filter(Boolean)
       .join("\n"),
-    ctaLabel: auditId ? "Open the audit" : "See payments",
-    ctaUrl: auditId ? `${site}/admin/audits/${auditId}` : `${site}/dashboard/stripe`,
+    ctaLabel: auditId ? "Open the audit" : credit?.accountId ? "Open the client" : "See payments",
+    ctaUrl: auditId
+      ? `${site}/admin/audits/${auditId}`
+      : credit?.accountId
+        ? `${site}/dashboard/clients/${credit.accountId}`
+        : `${site}/dashboard/stripe`,
   });
   return null;
 }

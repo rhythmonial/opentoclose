@@ -637,6 +637,24 @@ export default async function ClientDetailPage({
       </div>
 
       {/* Everything about the client, out of the way of their setup. */}
+      {account.unassigned && (
+        <form action={updateSetupPath} className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm">
+          <input type="hidden" name="account_id" value={account.id} />
+          <span className="font-semibold text-danger">Unassigned:</span>
+          <span className="text-ink-soft">they paid through a payment link and weren&rsquo;t on the site yet. Pick their setup:</span>
+          <select name="setup_path" required defaultValue="" className="rounded-md border border-border bg-surface px-2 py-1 text-sm text-ink">
+            <option value="" disabled>
+              Choose one
+            </option>
+            <option value="custom">New Setup</option>
+            <option value="existing">Existing Setup</option>
+          </select>
+          <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+            Save
+          </button>
+        </form>
+      )}
+
       <UrlDetails param="client-details" open={isOpen("client-details") || Boolean(libmsg || libok)} className="mt-9">
         <summary className="cursor-pointer font-display text-lg font-bold text-ink">Client Details</summary>
 
@@ -1009,9 +1027,15 @@ export default async function ClientDetailPage({
         <select
           id="setup_path"
           name="setup_path"
-          defaultValue={account.setup_path === "existing" ? "existing" : "custom"}
-          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+          defaultValue={account.unassigned ? "" : account.setup_path === "existing" ? "existing" : "custom"}
+          required
+          className={`rounded-md border bg-bg px-2 py-1 text-sm text-ink ${account.unassigned ? "border-danger" : "border-border"}`}
         >
+          {account.unassigned && (
+            <option value="" disabled>
+              Choose one (unassigned)
+            </option>
+          )}
           <option value="custom">New Setup (founding member)</option>
           <option value="existing">Existing Setup (from an audit)</option>
         </select>
