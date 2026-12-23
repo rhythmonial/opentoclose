@@ -50,7 +50,7 @@ async function creditLinkHours(
     const business = session.customer_details?.business_name || name || email;
     const { data: account, error } = await db
       .from("client_accounts")
-      .insert({ name: business, unassigned: true })
+      .insert({ name: business, unassigned: true, hours_purchased: 0 })
       .select("id")
       .single();
     if (error || !account) return { accountId: null, hours, created: false, error: error?.message ?? "Couldn't make the client." };

@@ -102,14 +102,26 @@ export async function recordCheckout(db: Db, session: Stripe.Checkout.Session) {
       [meta.audit_request_id, meta.audit_id, ref.startsWith(AUDIT_REF_PREFIX) ? ref.slice(AUDIT_REF_PREFIX.length) : ""].find(
         (x) => x && UUID.test(x),
       ) ?? null;
-    const contactId = await ensureContact(db, email, {
+    let contactId = await ensureContact(db, email, {
       name: session.customer_details?.name,
       company: session.customer_details?.business_name,
       phone: session.customer_details?.phone,
     });
+    // An audit paid by a teammate goes on the account owner's record.
+    let recordEmail = email;
+    if (auditId) {
+      const { data: audit } = await db.from("audit_requests").select("owner_contact_id").eq("id", auditId).maybeSingle();
+      if (audit?.owner_contact_id && audit.owner_contact_id !== contactId) {
+        const payer = [session.customer_details?.name, email].filter(Boolean)[0];
+        description = `${description || "Payment"} (paid by ${payer})`;
+        contactId = audit.owner_contact_id;
+        const { data: owner } = await db.from("email_contacts").select("email").eq("id", contactId).maybeSingle();
+        if (owner?.email) recordEmail = owner.email.toLowerCase();
+      }
+    }
     await db.from("contact_payments").insert({
       contact_id: contactId,
-      email,
+      email: recordEmail,
       amount_cents: session.amount_total ?? 0,
       description: description || meta.kind || "Payment",
       kind: session.payment_link ? "payment_link" : (meta.kind ?? (auditId ? "audit" : "")),

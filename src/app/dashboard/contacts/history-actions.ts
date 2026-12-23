@@ -6,12 +6,13 @@ import { accountLots, hoursUsedBy, nextExpiring } from "@/lib/hourLots";
 import { statusLabel } from "@/lib/audits";
 
 export type ContactHistory = {
-  payments: { id: string; paid_at: string; description: string; amount_cents: number; audit_id: string | null; client_account_id: string | null }[];
+  payments: { id: string; paid_at: string; kind: string; description: string; amount_cents: number; audit_id: string | null; client_account_id: string | null }[];
   audits: { id: string; team_name: string; status: string; requested: string; delivered: string | null }[];
   clients: {
     id: string;
     name: string;
     setup: string;
+    past: boolean;
     hoursPurchased: number;
     hoursUsed: number;
     expiring: { hours: number; on: string } | null;
@@ -40,7 +41,7 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
   const [{ data: payments }, { data: audits }, { data: people }] = await Promise.all([
     db
       .from("contact_payments")
-      .select("id, paid_at, description, amount_cents, audit_id, client_account_id")
+      .select("id, paid_at, kind, description, amount_cents, audit_id, client_account_id")
       .or(`contact_id.eq.${contactId},email.in.${inList}`)
       .order("paid_at", { ascending: false })
       .limit(100),
@@ -52,15 +53,29 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
     db.from("profiles").select("client_account_id, email").in("email", emails).not("client_account_id", "is", null),
   ]);
 
-  const accountIds = [...new Set((people ?? []).map((p) => p.client_account_id!))];
+  // Their accounts: ones they're on, and ones their payments were for (past
+  // setups from before the site have no logins).
+  const accountIds = [
+    ...new Set([
+      ...(people ?? []).map((p) => p.client_account_id!),
+      ...(payments ?? []).map((p) => p.client_account_id).filter((id): id is string => Boolean(id)),
+    ]),
+  ];
   const { data: accounts } = accountIds.length
-    ? await db.from("client_accounts").select("id, name, setup_path, unassigned, hours_purchased").in("id", accountIds)
+    ? await db.from("client_accounts").select("id, name, setup_path, unassigned, hours_purchased, status").in("id", accountIds)
     : { data: [] };
   const clients = await Promise.all(
     (accounts ?? []).map(async (a) => ({
       id: a.id,
       name: a.name,
-      setup: a.unassigned ? "Unassigned" : a.setup_path === "existing" ? "Existing Setup" : "New Setup",
+      setup: a.unassigned
+        ? "Unassigned"
+        : a.status === "completed" || a.status === "churned"
+          ? "Past OTC Setup"
+          : a.setup_path === "existing"
+            ? "Existing Setup"
+            : "New Setup",
+      past: a.status === "completed" || a.status === "churned",
       hoursPurchased: Number(a.hours_purchased),
       hoursUsed: await hoursUsedBy(db, a.id),
       expiring: nextExpiring(await accountLots(db, a.id)),

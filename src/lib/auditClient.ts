@@ -60,7 +60,7 @@ export async function convertAuditToClient(db: Db, auditId: string, hours: numbe
     if (!accountId) {
       const { data: created, error } = await db
         .from("client_accounts")
-        .insert({ name: audit.team_name?.trim() || audit.name, setup_path: "existing" })
+        .insert({ name: audit.team_name?.trim() || audit.name, setup_path: "existing", hours_purchased: 0 })
         .select("id")
         .single();
       if (error || !created) {

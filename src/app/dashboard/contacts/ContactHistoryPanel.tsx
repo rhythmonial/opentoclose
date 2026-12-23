@@ -55,10 +55,12 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
                         <a href={`/dashboard/clients/${c.id}`} className="font-semibold text-accent hover:underline">
                           {c.setup}: {c.name}
                         </a>
-                        <span className="text-xs text-ink-soft">
-                          {hrs(c.hoursUsed)} used of {hrs(c.hoursPurchased)}
-                          {c.expiring && ` · ${hrs(c.expiring.hours)} expire ${day(c.expiring.on)}`}
-                        </span>
+                        {!c.past && (
+                          <span className="text-xs text-ink-soft">
+                            {hrs(c.hoursUsed)} used of {hrs(c.hoursPurchased)}
+                            {c.expiring && ` · ${hrs(c.expiring.hours)} expire ${day(c.expiring.on)}`}
+                          </span>
+                        )}
                       </li>
                     ))}
                     {data.audits.map((a) => (
@@ -85,7 +87,7 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
                       <li key={p.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5 text-xs">
                         <span className="min-w-0 truncate text-ink">{p.description}</span>
                         <span className="shrink-0 text-ink-soft">
-                          {money(p.amount_cents)} · {day(p.paid_at)}
+                          {money(p.amount_cents)} · {p.kind === "past_setup" ? "before the site" : day(p.paid_at)}
                         </span>
                       </li>
                     ))}
