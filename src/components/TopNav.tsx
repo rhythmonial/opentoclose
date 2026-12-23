@@ -35,10 +35,8 @@ export function TopNav({
         <Link href="/portal" className={linkClass("setup")}>
           Setup
         </Link>
-        <Link href="/resources" className={linkClass("resources")}>
-          <span className="hidden sm:inline">Resource Center</span>
-          <span className="sm:hidden">Resources</span>
-        </Link>
+        {/* The Resource Center is hidden for now (its page sends clients to
+            their dashboard); put its link back here to show it again. */}
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">

@@ -58,6 +58,8 @@ export default async function ResourcesPage({
     realProfile?.role === "dev" || realProfile?.role === "dev_admin";
   const sandboxTier = isStaff ? await getSandboxTier() : null;
   const isSandboxing = Boolean(sandboxTier);
+  // Hidden from clients for now (no link in their nav).
+  if (!isStaff) redirect("/home");
 
   if (isStaff && !isSandboxing) {
     return (

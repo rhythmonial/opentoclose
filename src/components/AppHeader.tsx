@@ -5,7 +5,7 @@ import { TopNav } from "@/components/TopNav";
 
 // The app's header for pages that don't draw their own (the lesson
 // configurators, Initiate Your Setup): the staff nav for staff, otherwise
-// the client nav (Dashboard / Setup / Resource Center), with Setup active.
+// the client nav (Dashboard / Setup), with Setup active.
 export async function AppHeader() {
   const supabase = await createClient();
   const {
