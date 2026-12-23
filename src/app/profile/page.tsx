@@ -368,6 +368,12 @@ export default async function ProfilePage({
       : Promise.resolve({ data: [] as { hours: number }[] }),
     getHourlyRate(),
   ]);
+  const onPlan =
+    initiation?.engagement_type === "custom" ||
+    initiation?.engagement_type === "diy" ||
+    (subscriptions ?? []).length > 0 ||
+    Boolean(account?.comped) ||
+    Boolean(freeMonth.activeUntil);
   const hoursUsed = (hoursLog ?? []).reduce((sum, h) => sum + Number(h.hours), 0);
   const hourPurchases = (payments ?? []).filter(
     (p) => ["setup", "step", "hours"].includes(p.kind) && Number(p.hours ?? 0) > 0,
@@ -543,6 +549,8 @@ export default async function ProfilePage({
             )}
           </div>
 
+          {/* Billing only for accounts on a plan or a subscription. */}
+          {onPlan && (
           <BillingSection
             plan={initiation?.engagement_type ?? null}
             subscription={subscriptions?.[0] ?? null}
@@ -566,6 +574,7 @@ export default async function ProfilePage({
             }
             error={billing_error}
           />
+          )}
           <HoursSection
             purchased={Number(account?.hours_purchased ?? 0)}
             used={hoursUsed}

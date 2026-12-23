@@ -1,5 +1,7 @@
 "use server";
 
+import { UPSELL_BUNDLE } from "@/lib/audits";
+
 import { redirect } from "next/navigation";
 import type Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
@@ -166,7 +168,9 @@ export async function startHoursCheckout(formData: FormData) {
   const anchor = returnTo === "/profile" ? "#hours" : "";
   const { supabase, user, ownerId } = await requireClient(returnTo);
 
-  const hours = Math.trunc(Number(formData.get("hours")));
+  // The 10-hour bundle, or hours at the hourly rate.
+  const bundle = formData.get("bundle") === "1";
+  const hours = bundle ? UPSELL_BUNDLE.hours : Math.trunc(Number(formData.get("hours")));
   if (!Number.isFinite(hours) || hours < 1 || hours > MAX_HOURLY_PURCHASE) {
     redirect(
       `${returnTo}?hours_error=${encodeURIComponent(`Choose between 1 and ${MAX_HOURLY_PURCHASE} hours.`)}${anchor}`,
@@ -189,17 +193,29 @@ export async function startHoursCheckout(formData: FormData) {
     ...(customerId ? { customer: customerId } : { customer_email: user.email }),
     client_reference_id: user.id,
     line_items: [
-      {
-        quantity: hours,
-        price_data: {
-          currency: "usd",
-          unit_amount: Math.round(rate * 100),
-          product_data: {
-            name: "Setup hours",
-            description: `Setup hours with Josie's team at $${rate}/hr.`,
+      bundle
+        ? {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: UPSELL_BUNDLE.price * 100,
+              product_data: {
+                name: `${UPSELL_BUNDLE.hours}-hour setup bundle`,
+                description: `${UPSELL_BUNDLE.hours} setup hours with Josie's team.`,
+              },
+            },
+          }
+        : {
+            quantity: hours,
+            price_data: {
+              currency: "usd",
+              unit_amount: Math.round(rate * 100),
+              product_data: {
+                name: "Setup hours",
+                description: `Setup hours with Josie's team at $${rate}/hr.`,
+              },
+            },
           },
-        },
-      },
     ],
     metadata: { kind: "hours", client_id: ownerId, hours: String(hours) },
     success_url: `${origin}${returnTo}?hours=purchased${anchor}`,

@@ -1,5 +1,6 @@
 import { startHoursCheckout } from "@/app/checkout/actions";
 import { formatDollars, MAX_HOURLY_PURCHASE } from "@/lib/pricing";
+import { UPSELL_BUNDLE } from "@/lib/audits";
 
 type Purchase = {
   id: string;
@@ -18,8 +19,8 @@ function purchaseLabel(p: Purchase) {
   const h = Number(p.hours ?? 0);
   if (p.kind === "setup") return `Setup plan (${h}-hour bundle)`;
   if (p.kind === "step") return `Done-for-you step (${hrs(h)})`;
-  // (The 10-hour bundle is no longer sold; past purchases keep their name.)
-  if (h === 10 && p.amount_cents === 111100) return `${h}-hour bundle`;
+  // 10-hour bundles (the old $1,111 one included).
+  if (h === 10 && (p.amount_cents === 111100 || p.amount_cents === UPSELL_BUNDLE.price * 100)) return `${h}-hour bundle`;
   return `${hrs(h)} by the hour`;
 }
 
@@ -62,7 +63,7 @@ export function HoursSection({
       <HourStats purchased={purchased} used={used} />
 
       {isOwner ? (
-        <BuyHoursOptions hourlyRate={hourlyRate} returnTo="/profile" />
+        <BuyHoursOptions hourlyRate={hourlyRate} returnTo="/profile" bundle />
       ) : (
         <p className="mt-3 text-xs text-ink-faint">Only the account owner can buy hours.</p>
       )}
@@ -134,12 +135,31 @@ export function HourStats({ purchased, used }: { purchased: number; used: number
 export function BuyHoursOptions({
   hourlyRate,
   returnTo,
+  bundle = false,
 }: {
   hourlyRate: number;
   returnTo: string;
+  // Also offer the 10-hour bundle.
+  bundle?: boolean;
 }) {
   return (
-    <div className="mt-4 grid gap-3">
+    <div className={`mt-4 grid gap-3 ${bundle ? "sm:grid-cols-2" : ""}`}>
+      {bundle && (
+        <form action={startHoursCheckout} className="flex flex-col gap-2 rounded-lg border border-accent/40 bg-accent-soft/30 p-3.5">
+          <input type="hidden" name="return_to" value={returnTo} />
+          <input type="hidden" name="bundle" value="1" />
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="text-sm font-semibold text-ink">{UPSELL_BUNDLE.hours}-hour bundle</span>
+            <span className="text-xs text-ink-soft">{formatDollars(UPSELL_BUNDLE.price * 100)}</span>
+          </span>
+          <span className="text-xs text-ink-soft">
+            {formatDollars(Math.round((UPSELL_BUNDLE.price / UPSELL_BUNDLE.hours) * 100))}/hr
+          </span>
+          <button type="submit" className="mt-auto self-start rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90">
+            Buy the bundle
+          </button>
+        </form>
+      )}
       <form action={startHoursCheckout} className="flex flex-col gap-2 rounded-lg border border-border p-3.5">
         <input type="hidden" name="return_to" value={returnTo} />
         <span className="flex flex-wrap items-baseline justify-between gap-x-2">
