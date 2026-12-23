@@ -55,17 +55,25 @@ export function InitiationSummary({
   initiation,
   otcPassword,
   existingForm,
+  plan,
+  planLabel,
 }: {
   initiation: Initiation | null;
   otcPassword: string | null;
   // Existing setups: their Setup Initiation form (light green once they've
   // sent it, light red until then) in place of "Not submitted yet".
   existingForm?: { href: string; sentAt: string | null; detail: string };
+  // The setup type, audit and pricing settings, at the top, and the plan's
+  // name in the heading row.
+  plan?: React.ReactNode;
+  planLabel?: string;
 }) {
   return (
     <details className="mt-5 rounded-xl border border-border bg-surface">
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
         <span className="text-[15px] font-bold text-ink">Setup details</span>
+        <span className="flex items-center gap-3">
+        {planLabel && <span className="text-xs text-ink-faint">{planLabel}</span>}
         {existingForm ? (
           <a
             href={existingForm.href}
@@ -90,7 +98,9 @@ export function InitiationSummary({
             : "Not submitted yet"}
         </span>
         )}
+        </span>
       </summary>
+      {plan && <div className="border-t border-border-soft">{plan}</div>}
 
       {initiation ? (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border-soft px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -171,7 +181,7 @@ export function InitiationSummary({
             />
           )}
         </dl>
-      ) : (
+      ) : existingForm ? null : (
         <p className="border-t border-border-soft px-5 py-4 text-sm text-ink-soft">
           This client hasn&rsquo;t filled out the Setup Initiation form yet.
         </p>

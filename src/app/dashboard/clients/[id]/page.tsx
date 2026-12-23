@@ -674,14 +674,9 @@ export default async function ClientDetailPage({
               }
             : undefined
         }
-      />
-
-      <details className="mt-4 rounded-xl border border-border bg-surface">
-        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
-          <span className="text-[15px] font-bold text-ink">Plan details</span>
-          <span className="text-xs text-ink-faint">{planLabel}</span>
-        </summary>
-        <div className="border-t border-border-soft">
+        planLabel={planLabel}
+        plan={
+          <>
       {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
       <form action={updateSetupPath} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
         <input type="hidden" name="account_id" value={account.id} />
@@ -750,8 +745,10 @@ export default async function ClientDetailPage({
         </span>
       </form>
       )}
-        </div>
-      </details>
+          </>
+        }
+      />
+
 
       <details className="mt-4 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
@@ -1098,7 +1095,7 @@ export default async function ClientDetailPage({
                 </div>
               ) : null;
             if (!reportAuditId)
-              return <p className="mt-3 text-sm text-ink-soft">Link their audit in Plan details to see their checklist.</p>;
+              return <p className="mt-3 text-sm text-ink-soft">Link their audit in Setup details to see their checklist.</p>;
             return (
               <div className="mt-3 rounded-xl border border-border bg-surface p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
