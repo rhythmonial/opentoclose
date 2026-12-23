@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createPaymentLink, deactivatePaymentLink, refreshPaymentLinkTerms } from "@/lib/paymentLinks";
+import { createPaymentLink, deactivatePaymentLink } from "@/lib/paymentLinks";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Result = { ok: boolean; error?: string; url?: string };
@@ -69,19 +69,4 @@ export async function deleteInvoiceLink(stripeLinkId: string): Promise<Result> {
   if (error) return { ok: false, error: error.message };
   revalidatePath("/dashboard/stripe");
   return { ok: true };
-}
-
-// Adds the no-refund terms to every active payment link (same URLs).
-export async function refreshLinkTerms(): Promise<{ ok: boolean; error?: string; message?: string }> {
-  if (!(await requireDev())) return { ok: false, error: "Only staff can do that." };
-  try {
-    const { updated, failed } = await refreshPaymentLinkTerms();
-    return {
-      ok: failed === 0,
-      message: `Updated ${updated} link${updated === 1 ? "" : "s"}.`,
-      error: failed ? `${failed} couldn't be updated (see the logs).` : undefined,
-    };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Stripe couldn't be reached." };
-  }
 }

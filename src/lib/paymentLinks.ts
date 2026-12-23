@@ -121,25 +121,3 @@ export async function upsellLink(audit: { id: string; name: string; team_name: s
     auditId: audit.id,
   });
 }
-
-// Puts the current note (with the no-refund terms) on every active payment
-// link, in place: the links keep their URLs. Returns how many were updated.
-export async function refreshPaymentLinkTerms(): Promise<{ updated: number; failed: number }> {
-  const stripe = getStripe();
-  const db = createAdminClient();
-  const { data: links } = await db.from("payment_links").select("stripe_link_id").eq("active", true);
-  let updated = 0;
-  let failed = 0;
-  for (const l of links ?? []) {
-    try {
-      await stripe.paymentLinks.update(l.stripe_link_id, {
-        custom_text: checkoutNote(`Thank you! Questions? Text ${AUDIT_TEXT_NUMBER}.`),
-      });
-      updated++;
-    } catch (err) {
-      console.error(`Couldn't update payment link ${l.stripe_link_id}:`, err);
-      failed++;
-    }
-  }
-  return { updated, failed };
-}
