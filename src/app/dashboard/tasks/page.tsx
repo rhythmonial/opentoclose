@@ -20,7 +20,7 @@ import { MoveSectionSelect } from "@/components/MoveSectionSelect";
 import { MoveStepSelect, type SectionTarget } from "@/components/MoveStepSelect";
 import { PublishToggle } from "@/components/PublishToggle";
 import { RenameButton } from "@/components/RenameButton";
-import { startSandbox } from "@/app/dashboard/sandbox-actions";
+import { startSandbox, viewExistingSetup } from "@/app/dashboard/sandbox-actions";
 import {
   updateStep,
   updateSchedulerUrl,
@@ -130,9 +130,11 @@ export default async function TasksPage({
                   As a new setup
                 </button>
               </form>
-              <a href="/portal?path=existing" target="_blank" rel="noopener noreferrer" className="px-3 py-2 font-semibold text-ink hover:bg-bg">
-                As an existing setup
-              </a>
+              <form action={viewExistingSetup}>
+                <button type="submit" className="w-full px-3 py-2 text-left font-semibold text-ink hover:bg-bg">
+                  As an existing setup
+                </button>
+              </form>
             </div>
           </details>
         </div>

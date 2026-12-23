@@ -56,6 +56,15 @@ export async function stopSandbox() {
   redirect("/dashboard");
 }
 
+// The existing-setup preview: leaves any new-setup sandbox first, which
+// would otherwise show the new-setup page instead.
+export async function viewExistingSetup() {
+  await requireStaff();
+  const cookieStore = await cookies();
+  cookieStore.delete(SANDBOX_COOKIE);
+  redirect("/portal?path=existing");
+}
+
 export async function resetSandbox(formData: FormData) {
   const tier = String(formData.get("tier") ?? "") as SandboxTier;
   const supabase = await requireStaff();
