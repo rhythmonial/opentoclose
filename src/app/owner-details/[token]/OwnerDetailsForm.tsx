@@ -17,15 +17,17 @@ export function OwnerDetailsForm({ token }: { token: string }) {
   const [show, setShow] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<null | { emailed?: string }>(null);
+  const [isOwner, setIsOwner] = useState("");
 
   if (done) {
     return (
       <div className="rounded-xl border border-success/30 bg-success-soft px-5 py-4 text-sm text-success">
         <div className="font-bold">Thank you, we have it.</div>
         <p className="mt-1">
-          We&rsquo;ll set your account up under the owner, and send them a link to sign in. Team members can be added
-          after that.
+          {done.emailed
+            ? `We emailed ${done.emailed} a link to choose a password and sign in. Once they're in, they can add the rest of the team.`
+            : "We'll set your account up under the owner and send them a link to sign in. Team members can be added after that."}
         </p>
       </div>
     );
@@ -39,10 +41,27 @@ export function OwnerDetailsForm({ token }: { token: string }) {
         setError("");
         const r = await submitOwnerDetails(token, new FormData(e.currentTarget));
         setSending(false);
-        if (r.ok) setDone(true);
+        if (r.ok && r.next) window.location.href = r.next;
+        else if (r.ok) setDone({ emailed: r.emailed });
         else setError(r.error ?? "Something went wrong. Please try again.");
       }}
     >
+      <label className="flex flex-col gap-1.5 sm:col-span-2">
+        <span className="text-sm font-medium text-ink">Are you the account owner?</span>
+        <select name="is_owner" required value={isOwner} onChange={(e) => setIsOwner(e.target.value)} className={INPUT}>
+          <option value="" disabled>
+            Select one
+          </option>
+          <option value="yes">Yes, I&rsquo;m the account owner</option>
+          <option value="no">No, I&rsquo;m on the team</option>
+        </select>
+        {isOwner === "yes" && (
+          <span className="text-xs text-ink-faint">After you send this, you&rsquo;ll choose a password to sign in.</span>
+        )}
+        {isOwner === "no" && (
+          <span className="text-xs text-ink-faint">We&rsquo;ll email the owner a link to sign in. They can add you to the team after.</span>
+        )}
+      </label>
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">Owner&rsquo;s First Name</span>
         <input name="first_name" required maxLength={100} className={INPUT} />
