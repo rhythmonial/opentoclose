@@ -460,7 +460,7 @@ export const AUDIT_CHECKLIST: ChecklistStep[] = [
   },
   {
     key: "health",
-    title: "Run Account Health Analysis",
+    title: "Account Health",
     sections: [
       {
         items: [
