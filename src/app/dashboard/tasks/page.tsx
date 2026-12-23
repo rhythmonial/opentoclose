@@ -114,9 +114,36 @@ export default async function TasksPage({
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-          Step Builder
-        </h1>
+        <div className="flex items-center gap-2">
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
+            Step Builder
+          </h1>
+          {/* See the setup as a client: a new setup (a sandbox you can
+              click through), or an existing setup's page with sample data. */}
+          <details className="relative">
+            <summary
+              title="View as the client sees it"
+              aria-label="View as the client sees it"
+              className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-surface text-ink-soft hover:text-accent [&::-webkit-details-marker]:hidden"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </summary>
+            <div className="absolute left-0 z-20 mt-1 flex w-48 flex-col rounded-lg border border-border bg-surface py-1 text-sm shadow-lg">
+              <form action={startSandbox}>
+                <input type="hidden" name="tier" value="custom" />
+                <button type="submit" className="w-full px-3 py-2 text-left font-semibold text-ink hover:bg-bg">
+                  As a new setup
+                </button>
+              </form>
+              <a href="/portal?path=existing" target="_blank" rel="noopener noreferrer" className="px-3 py-2 font-semibold text-ink hover:bg-bg">
+                As an existing setup
+              </a>
+            </div>
+          </details>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
         <a
           href="/dashboard/tasks/backup"
@@ -187,44 +214,12 @@ export default async function TasksPage({
               <span className="text-sm font-normal text-ink-faint">
                 ({pathSteps.length} steps)
               </span>
-              <a
-                href="/portal"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="View the setup page as the client sees it"
-                aria-label="View the setup page as the client sees it"
-                className="ml-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface align-middle text-ink-soft hover:text-accent"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </a>
             </summary>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-soft">
                 {blurb} Edit it here
                 &mdash; changes show up immediately, no code or redeploy needed.
               </p>
-              <div className="flex items-center gap-2">
-                {(path === "custom"
-                  ? ([
-                      { value: "free", label: "View as Free" },
-                      { value: "custom", label: "View as Setup" },
-                    ] as const)
-                  : []
-                ).map((opt) => (
-                  <form key={opt.value} action={startSandbox}>
-                    <input type="hidden" name="tier" value={opt.value} />
-                    <button
-                      type="submit"
-                      className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink-soft"
-                    >
-                      {opt.label}
-                    </button>
-                  </form>
-                ))}
-              </div>
             </div>
 
             <div className="mt-3 flex flex-col gap-3">
@@ -438,19 +433,6 @@ export default async function TasksPage({
         <summary className="cursor-pointer font-display text-lg font-bold text-ink">
           Existing Setups{" "}
           <span className="text-sm font-normal text-ink-faint">({auditChecklist.length + (otherExisting.length ? 1 : 0)} pillars)</span>
-          <a
-            href="/portal?path=existing"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="View the setup page as the client sees it"
-            aria-label="View the setup page as the client sees it"
-            className="ml-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface align-middle text-ink-soft hover:text-accent"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-          </a>
           <a
             href="/dashboard/tasks/report-preview"
             target="_blank"
