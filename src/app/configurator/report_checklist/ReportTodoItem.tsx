@@ -87,7 +87,7 @@ export function ReportTodoItem({
         <div className="flex items-start gap-2">
           <div className={`text-sm font-semibold text-ink ${skipped ? "line-through" : ""}`}>
             {todo.label}
-            {isStaff && todo.noApproval && (
+            {isStaff && todo.noApproval && answer !== "deny" && (
               <span
                 title="Pre-launch: we can do this without affecting their work"
                 className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[10px] font-semibold text-accent"

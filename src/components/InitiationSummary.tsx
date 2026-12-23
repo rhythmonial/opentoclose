@@ -54,14 +54,33 @@ function contact(
 export function InitiationSummary({
   initiation,
   otcPassword,
+  existingForm,
 }: {
   initiation: Initiation | null;
   otcPassword: string | null;
+  // Existing setups: their Setup Initiation form (light green once they've
+  // sent it, light red until then) in place of "Not submitted yet".
+  existingForm?: { href: string; sentAt: string | null; detail: string };
 }) {
   return (
     <details className="mt-5 rounded-xl border border-border bg-surface">
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
         <span className="text-[15px] font-bold text-ink">Setup details</span>
+        {existingForm ? (
+          <a
+            href={existingForm.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={existingForm.detail}
+            className={`self-center rounded-lg border px-3 py-1 text-xs font-semibold ${
+              existingForm.sentAt
+                ? "border-success/30 bg-success-soft text-success hover:border-success"
+                : "border-danger/30 bg-danger/10 text-danger hover:border-danger"
+            }`}
+          >
+            Preview Form
+          </a>
+        ) : (
         <span className="text-xs text-ink-faint">
           {initiation
             ? `Last updated ${new Date(initiation.updated_at).toLocaleDateString(
@@ -70,6 +89,7 @@ export function InitiationSummary({
               )}`
             : "Not submitted yet"}
         </span>
+        )}
       </summary>
 
       {initiation ? (

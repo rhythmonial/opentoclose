@@ -657,6 +657,19 @@ export default async function ClientDetailPage({
       <InitiationSummary
         initiation={initiation}
         otcPassword={otcCredentials?.password ?? null}
+        existingForm={
+          account.setup_path === "existing"
+            ? {
+                href: `/portal/initiation?as=${account.id}`,
+                sentAt: initiatedAt,
+                detail: initiatedAt
+                  ? `Sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}: ${
+                      Object.values(initiationAnswers).filter((x) => x === "confirm").length
+                    } go ahead, ${Object.values(initiationAnswers).filter((x) => x === "deny").length} to discuss`
+                  : "Their Setup Initiation isn't sent yet",
+              }
+            : undefined
+        }
       />
 
       <details className="mt-4 rounded-xl border border-border bg-surface">
@@ -1087,19 +1100,6 @@ export default async function ClientDetailPage({
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-border-soft">
                   <div className="h-full rounded-full bg-success" style={{ width: `${items.length ? Math.round((doneCount / items.length) * 100) : 0}%` }} />
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-soft px-4 py-2.5 text-sm">
-                  <span className="text-ink-soft">
-                    <span className="font-semibold text-ink">Setup Initiation:</span>{" "}
-                    {initiatedAt
-                      ? `sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${
-                          Object.values(initiationAnswers).filter((a) => a === "confirm").length
-                        } go ahead, ${Object.values(initiationAnswers).filter((a) => a === "deny").length} to discuss`
-                      : "not sent yet"}
-                  </span>
-                  <a href={`/portal/initiation?as=${account.id}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent hover:underline">
-                    {initiatedAt ? "View or change" : "Fill in for them"}
-                  </a>
-                </div>
                 {intro && (
                   <UrlDetails param="setup-instructions" open={isOpen("setup-instructions")} className="mt-4 rounded-lg border border-border-soft px-4 py-2.5">
                     <summary className="cursor-pointer text-sm font-bold text-ink">Instructions</summary>
@@ -1123,8 +1123,8 @@ export default async function ClientDetailPage({
                                 .map((r) => r.todo.key),
                             ).size;
                             return left > 0 ? (
-                              <span title="Pre-launch items left: ones we can do without affecting their work" className="rounded-full bg-gold px-2 py-0.5 font-caption text-[10px] font-bold text-navy">
-                                {left} pre-launch
+                              <span title={`${left} pre-launch left: ones we can do without affecting their work (not counting ones they want to discuss)`} className="rounded-full bg-gold px-2 py-0.5 font-caption text-[10px] font-bold text-navy">
+                                {left}
                               </span>
                             ) : null;
                           })()}
