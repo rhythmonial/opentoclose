@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
 import { CopyIcon } from "@/components/CopyButton";
 import { InvoiceLinks } from "./InvoiceLinks";
+import { RefreshLinkTerms } from "./RefreshLinkTerms";
 
 export const metadata: Metadata = { title: "Stripe | OTC Setup with Josie" };
 
@@ -45,6 +46,9 @@ export default async function StripePage({ searchParams }: { searchParams: Promi
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <InvoiceLinks links={links ?? []} linksOpen={linksParam === "open"} newOpen={newParam === "open"} />
+      <div className="mt-2 flex justify-end">
+        <RefreshLinkTerms />
+      </div>
 
       <section className="mt-10">
         <h2 className="font-display text-lg font-bold text-ink">Payments received</h2>
