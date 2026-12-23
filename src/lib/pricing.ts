@@ -33,7 +33,7 @@ export const MONTHLY_FEE_LABEL = `${formatDollars(MONTHLY_FEE_CENTS)}/mo`;
 
 // The engagement types' names with their prices.
 export const ENGAGEMENT_LABELS: Record<string, string> = {
-  free: "Free",
+  free: "No plan",
   // The old monthly-only plan (no longer sold); accounts still on it keep it.
   diy: `Monthly access (${MONTHLY_FEE_LABEL})`,
   custom: "Setup",

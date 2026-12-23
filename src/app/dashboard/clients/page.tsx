@@ -221,13 +221,13 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       rows: activeRows.filter((r) => r.engagementType === "custom" || r.hoursPurchased > 0),
     },
     {
-      label: "Free",
+      label: "No plan",
       tier: "free",
       // (Accounts left on the old monthly-only plan show here too.)
       rows: activeRows.filter((r) => r.engagementType !== "custom" && r.hoursPurchased <= 0),
     },
   ];
-  // Free only shows while someone's still on it.
+  // No plan only shows while someone's on it.
   const clientGroups = allClientGroups.filter((g) => g.tier !== "free" || g.rows.length > 0);
 
   const accountByProfileId = new Map(
@@ -564,6 +564,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   <h3 className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
                     {group.label} ({group.rows.length})
                   </h3>
+                  {group.tier !== "free" && (
                   <form action={startSandbox}>
                     <input type="hidden" name="tier" value={group.tier} />
                     <button
@@ -578,6 +579,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                       </svg>
                     </button>
                   </form>
+                  )}
                 </div>
                 <div className="overflow-x-auto rounded-xl border border-border bg-surface">
                   <table className="w-full min-w-[640px] text-left text-sm">

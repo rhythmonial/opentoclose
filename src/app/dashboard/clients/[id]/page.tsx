@@ -51,7 +51,7 @@ import {
 } from "@/components/SupportThread";
 
 const ENGAGEMENT_LABEL: Record<string, string> = {
-  free: "Free",
+  free: "No plan",
   custom: "Setup",
   diy: "Monthly access",
 };

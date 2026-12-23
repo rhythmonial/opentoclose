@@ -66,7 +66,7 @@ export default async function ResourcesPage({
         <div className="px-4 py-9 sm:px-6 lg:px-12">
           <p className="text-sm text-ink-soft">
             Edit Resource Center content from the Resources tab, or enter a
-            Free/Setup sandbox from the Clients tab to see it as a client.
+            Setup sandbox from the Step Builder to see it as a client.
           </p>
         </div>
       </main>

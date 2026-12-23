@@ -91,7 +91,7 @@ export function BillingSection({
 
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-ink-soft">Plan</dt>
-        <dd className="font-semibold text-ink">{ENGAGEMENT_LABELS[plan ?? "free"] ?? "Free"}</dd>
+        <dd className="font-semibold text-ink">{ENGAGEMENT_LABELS[plan ?? "free"] ?? "No plan"}</dd>
         <dt className="text-ink-soft">Monthly access</dt>
         <dd className="text-ink">
           {demo ? (
@@ -143,7 +143,7 @@ export function BillingSection({
               <ConfirmSubmitButton
                 confirmMessage={
                   plan === "diy"
-                    ? "Cancel your plan? Your account goes back to Free right away."
+                    ? "Cancel your plan? Your account goes back to no plan right away."
                     : "Cancel your plan?"
                 }
                 className={`${button} hover:!border-danger hover:!text-danger`}

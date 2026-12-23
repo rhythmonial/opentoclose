@@ -214,7 +214,7 @@ export default async function DashboardHome() {
               <span className="font-bold text-ink">{clientsByEngagement.custom}</span>
             </div>
             <div className="mt-1.5 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Free</span>
+              <span className="text-ink-soft">No plan</span>
               <span className="font-bold text-ink">{freeClients}</span>
             </div>
             <div className="mt-3 flex justify-between gap-2 border-t border-border-soft pt-2 text-sm font-bold text-ink">
@@ -407,7 +407,7 @@ export default async function DashboardHome() {
           Links for a free month of access (no card). A one-person link works once, so sharing it
           doesn&rsquo;t pass it on. A group link is for a mass email: anyone with it can sign up
           and claim it once per account, up to an optional limit or last day. When the free time
-          ends they&rsquo;re back on Free and asked to subscribe.
+          ends they&rsquo;re back to no plan and asked to subscribe.
         </p>
         <div className="mt-4 rounded-xl border border-border bg-surface p-5">
           <InviteCreateForm />

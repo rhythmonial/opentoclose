@@ -32,7 +32,7 @@ async function requireStaff() {
 export async function startSandbox(formData: FormData) {
   const tier = String(formData.get("tier") ?? "");
 
-  if (tier !== "custom" && tier !== "diy" && tier !== "free") {
+  if (tier !== "custom" && tier !== "diy") {
     redirect("/dashboard");
   }
 

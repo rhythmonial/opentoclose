@@ -13,7 +13,8 @@ export const SANDBOX_LABEL: Record<SandboxTier, string> = {
 export async function getSandboxTier(): Promise<SandboxTier | null> {
   const cookieStore = await cookies();
   const value = cookieStore.get(SANDBOX_COOKIE)?.value;
-  if (value === "custom" || value === "diy" || value === "free") {
+  // (There is no Free sandbox any more; an old cookie for one is ignored.)
+  if (value === "custom" || value === "diy") {
     return value;
   }
   return null;

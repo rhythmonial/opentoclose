@@ -341,7 +341,7 @@ export default async function PortalPage({
 
       {isStaff && !isSandboxing && (
         <div className="mx-4 mt-4 rounded-lg border border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent sm:mx-6 lg:mx-12">
-          Previewing the portal as a {engagementType === "custom" ? "Setup" : engagementType === "diy" ? "Monthly" : "Free"} account &mdash; actions are disabled here.
+          Previewing the portal as a {engagementType === "custom" ? "Setup" : engagementType === "diy" ? "Monthly" : "No plan"} account &mdash; actions are disabled here.
         </div>
       )}
 
