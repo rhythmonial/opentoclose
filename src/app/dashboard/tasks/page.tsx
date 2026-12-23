@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { UrlDetails } from "@/components/UrlDetails";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { AuditChecklistEditor } from "./AuditChecklistEditor";
+import { ExpandAllButton } from "@/components/ExpandAllButton";
 import { lessonKeyFor } from "@/lib/reportChecklist";
 import { createClient } from "@/lib/supabase/server";
 import { StaffToggle } from "@/components/StaffToggle";
@@ -242,7 +243,7 @@ export default async function TasksPage({
                   // Keyed by position so renaming a pillar or section keeps
                   // it open instead of remounting it.
                   <div key={phasePosition} className="relative">
-                  <details className="rounded-xl border border-border-soft bg-bg p-4">
+                  <details data-group="pillar" className="rounded-xl border border-border-soft bg-bg p-4">
                     <summary className="cursor-pointer pr-32 font-display text-base font-bold text-ink">
                       <RenameButton
                         kind="pillar"
@@ -253,6 +254,7 @@ export default async function TasksPage({
                           .map((o) => o.value)
                           .filter((v) => v && v !== rawPhase)}
                       />
+                      <ExpandAllButton name={phase} />
                       <span className="ml-1.5 text-xs font-normal text-ink-faint">
                         ({phaseSteps.length})
                       </span>
@@ -274,7 +276,7 @@ export default async function TasksPage({
 
                       return (
                         <div key={sectionPosition} className="relative mt-4">
-                        <details>
+                        <details data-group="item">
                           <summary className="cursor-pointer pr-44 text-xs font-bold uppercase font-caption leading-7 tracking-wide text-ink-faint">
                             <RenameButton
                               kind="section"
@@ -470,7 +472,7 @@ export default async function TasksPage({
           Checklist. A section with no items is only a lesson. Changes save as you go; clear a box to go back to the original.
         </p>
         {otherExisting.length > 0 && (
-          <details className="mt-3 rounded-xl border border-border-soft bg-bg p-4">
+          <details data-group="pillar" className="mt-3 rounded-xl border border-border-soft bg-bg p-4">
             <summary className="cursor-pointer font-display text-base font-bold text-ink">
               {otherExisting[0].phase || "General"}{" "}
               <span className="ml-1 text-xs font-normal text-ink-faint">({otherExisting.length})</span>

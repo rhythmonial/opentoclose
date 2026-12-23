@@ -92,6 +92,8 @@ export function LessonPanel({
     <LessonDirtyContext.Provider value={dirty}>
     <details
       ref={ref}
+      data-group="item"
+      data-dirty={dirty || undefined}
       className="rounded-lg border border-border bg-surface px-4 py-2 open:pb-4"
     >
       <summary

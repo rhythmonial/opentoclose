@@ -8,8 +8,11 @@ export function UrlDetails({
   param,
   open,
   className,
+  group,
   children,
 }: {
+  // For the step builder's expand-all arrow (see ExpandAllButton).
+  group?: "pillar" | "item";
   param: string;
   open: boolean;
   className?: string;
@@ -18,6 +21,7 @@ export function UrlDetails({
   return (
     <details
       open={open}
+      data-group={group}
       className={className} onToggle={(e) => setUrlParam(param, (e.currentTarget as HTMLDetailsElement).open ? "open" : null)}>
       {children}
     </details>

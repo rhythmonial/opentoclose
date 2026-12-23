@@ -11,6 +11,7 @@ import {
   type ChecklistStep,
 } from "@/lib/auditChecklist";
 import { UrlDetails } from "@/components/UrlDetails";
+import { ExpandAllButton } from "@/components/ExpandAllButton";
 import { editAuditChecklist, type AuditEdit, type NewItemType } from "./audit-actions";
 
 const ORIGINAL = withSectionIds(AUDIT_CHECKLIST);
@@ -592,10 +593,11 @@ export function AuditChecklistEditor({
         const origStep = ORIGINAL.find((s) => s.key === step.key);
         return (
           <div key={step.key} className="relative">
-            <UrlDetails param={`audit-${step.key}`} open={isOpen(`audit-${step.key}`)} className="rounded-xl border border-border-soft bg-bg p-4">
+            <UrlDetails group="pillar" param={`audit-${step.key}`} open={isOpen(`audit-${step.key}`)} className="rounded-xl border border-border-soft bg-bg p-4">
               <summary className="cursor-pointer pr-28 font-display text-base font-bold text-ink">
                 <span className="mr-1 text-ink-faint">{si + 1}.</span>
                 <AuditRename key={step.title} value={step.title} original={origStep?.title} onSave={(v) => run({ kind: "renameStep", stepKey: step.key, value: v })} />
+                <ExpandAllButton name={step.title} />
                 <span className="ml-1.5 text-xs font-normal text-ink-faint">({count})</span>
               </summary>
               {step.sections.map((sec, i) => {
@@ -615,7 +617,7 @@ export function AuditChecklistEditor({
                       </div>
                     )}
                     <div className={`relative ${sec.group ? "pl-3" : ""}`}>
-                      <UrlDetails param={`as-${sec.id}`} open={isOpen(`as-${sec.id}`)}>
+                      <UrlDetails group="item" param={`as-${sec.id}`} open={isOpen(`as-${sec.id}`)}>
                         <summary className="cursor-pointer pr-60 font-caption text-xs font-bold uppercase leading-7 tracking-wide text-ink-faint">
                           <AuditRename
                             key={name}
