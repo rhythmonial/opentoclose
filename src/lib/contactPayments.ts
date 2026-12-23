@@ -1,0 +1,158 @@
+import "server-only";
+import type Stripe from "stripe";
+import { getStripe } from "@/lib/stripe";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { AUDIT_REF_PREFIX } from "@/lib/audits";
+
+type Db = ReturnType<typeof createAdminClient>;
+const UUID = /^[0-9a-f-]{36}$/i;
+
+// Everyone who pays us is a contact: the one with that email (main or
+// extra), or a new one. Fills in a missing name or company.
+export async function ensureContact(
+  db: Db,
+  email: string,
+  info: { name?: string | null; company?: string | null; phone?: string | null } = {},
+): Promise<string | null> {
+  const clean = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return null;
+  const [first = "", ...rest] = (info.name ?? "").trim().split(/\s+/);
+  const { data: found } = await db
+    .from("email_contacts")
+    .select("id, first_name, last_name, company, phone, stage")
+    .or(`email.ilike.${clean},emails.cs.{${clean}}`)
+    .limit(1)
+    .maybeSingle();
+  if (found) {
+    await db
+      .from("email_contacts")
+      .update({
+        first_name: found.first_name || first || null,
+        last_name: found.last_name || rest.join(" ") || null,
+        company: found.company || info.company || null,
+        phone: found.phone || info.phone || null,
+        // A buyer is a client (Archived is only ever changed by hand).
+        stage: found.stage === "archived" ? "archived" : "client",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", found.id);
+    return found.id;
+  }
+  const { data, error } = await db
+    .from("email_contacts")
+    .insert({
+      email: clean,
+      first_name: first || null,
+      last_name: rest.join(" ") || null,
+      company: info.company || null,
+      phone: info.phone || null,
+      source: "purchase",
+      stage: "client",
+    })
+    .select("id")
+    .single();
+  if (error) {
+    console.error(`Couldn't save the contact ${clean}: ${error.message}`);
+    return null;
+  }
+  return data.id;
+}
+
+async function accountFor(db: Db, email: string, ownerId?: string | null): Promise<string | null> {
+  if (ownerId && UUID.test(ownerId)) {
+    const { data } = await db.from("profiles").select("client_account_id").eq("id", ownerId).maybeSingle();
+    if (data?.client_account_id) return data.client_account_id;
+  }
+  const { data } = await db
+    .from("profiles")
+    .select("client_account_id")
+    .ilike("email", email)
+    .not("client_account_id", "is", null)
+    .limit(1)
+    .maybeSingle();
+  return data?.client_account_id ?? null;
+}
+
+// A paid Stripe Checkout (any kind) in the payer's contact history. Safe to
+// call more than once for the same payment. Never throws.
+export async function recordCheckout(db: Db, session: Stripe.Checkout.Session) {
+  try {
+    if (session.payment_status !== "paid") return;
+    const email = (session.customer_details?.email ?? session.customer_email ?? "").trim().toLowerCase();
+    if (!email) return;
+    const { data: already } = await db.from("contact_payments").select("id").eq("stripe_session_id", session.id).maybeSingle();
+    if (already) return;
+    let description = "";
+    try {
+      const { data: items } = await getStripe().checkout.sessions.listLineItems(session.id, { limit: 10 });
+      description = items.map((i) => `${(i.quantity ?? 1) > 1 ? `${i.quantity} × ` : ""}${i.description ?? ""}`).filter(Boolean).join(", ");
+    } catch {}
+    const meta = session.metadata ?? {};
+    const ref = session.client_reference_id ?? "";
+    const auditId =
+      [meta.audit_request_id, meta.audit_id, ref.startsWith(AUDIT_REF_PREFIX) ? ref.slice(AUDIT_REF_PREFIX.length) : ""].find(
+        (x) => x && UUID.test(x),
+      ) ?? null;
+    const contactId = await ensureContact(db, email, {
+      name: session.customer_details?.name,
+      company: session.customer_details?.business_name,
+      phone: session.customer_details?.phone,
+    });
+    await db.from("contact_payments").insert({
+      contact_id: contactId,
+      email,
+      amount_cents: session.amount_total ?? 0,
+      description: description || meta.kind || "Payment",
+      kind: session.payment_link ? "payment_link" : (meta.kind ?? (auditId ? "audit" : "")),
+      stripe_session_id: session.id,
+      client_account_id: await accountFor(db, email, meta.client_id),
+      audit_id: auditId,
+      paid_at: new Date((session.created ?? Date.now() / 1000) * 1000).toISOString(),
+    });
+  } catch (err) {
+    console.error(`Couldn't record payment ${session.id} on its contact:`, err);
+  }
+}
+
+// A monthly renewal (the first payment is its checkout, recorded there).
+export async function recordInvoice(db: Db, invoice: Stripe.Invoice) {
+  try {
+    if (invoice.billing_reason === "subscription_create" || !invoice.amount_paid) return;
+    const email = (invoice.customer_email ?? "").trim().toLowerCase();
+    if (!email || !invoice.id) return;
+    const { data: already } = await db.from("contact_payments").select("id").eq("stripe_invoice_id", invoice.id).maybeSingle();
+    if (already) return;
+    const contactId = await ensureContact(db, email, { name: invoice.customer_name });
+    await db.from("contact_payments").insert({
+      contact_id: contactId,
+      email,
+      amount_cents: invoice.amount_paid,
+      description: invoice.lines?.data?.[0]?.description ?? "Monthly access",
+      kind: "renewal",
+      stripe_invoice_id: invoice.id,
+      client_account_id: await accountFor(db, email),
+      paid_at: new Date((invoice.status_transitions?.paid_at ?? invoice.created) * 1000).toISOString(),
+    });
+  } catch (err) {
+    console.error(`Couldn't record invoice ${invoice.id} on its contact:`, err);
+  }
+}
+
+// Once: every paid checkout and renewal already in Stripe (from the daily
+// check). Marked done in app_settings.
+export async function backfillContactPayments(db: Db): Promise<number | null> {
+  const { data: flag } = await db.from("app_settings").select("value").eq("key", "contact_payments_backfilled").maybeSingle();
+  if (flag?.value) return null;
+  const stripe = getStripe();
+  let count = 0;
+  for await (const session of stripe.checkout.sessions.list({ limit: 100 })) {
+    if (session.payment_status !== "paid") continue;
+    await recordCheckout(db, session);
+    count++;
+  }
+  for await (const invoice of stripe.invoices.list({ limit: 100, status: "paid" })) {
+    await recordInvoice(db, invoice);
+  }
+  await db.from("app_settings").upsert({ key: "contact_payments_backfilled", value: new Date().toISOString(), updated_at: new Date().toISOString() });
+  return count;
+}

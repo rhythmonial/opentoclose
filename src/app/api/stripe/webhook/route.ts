@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { addHourLot } from "@/lib/hourLots";
+import { recordCheckout, recordInvoice } from "@/lib/contactPayments";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_PRICES } from "@/lib/pricing";
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
         // Non-2xx makes Stripe retry later.
         return new Response(error, { status: 500 });
       }
+      // The payer is a contact, with this in their payment history.
+      await recordCheckout(createAdminClient(), session);
     }
   }
 
@@ -54,6 +57,7 @@ export async function POST(request: Request) {
   if (event.type === "invoice.paid") {
     const error = await logRenewal(event.data.object);
     if (error) return new Response(error, { status: 500 });
+    await recordInvoice(createAdminClient(), event.data.object);
   }
   if (
     event.type === "customer.subscription.created" ||

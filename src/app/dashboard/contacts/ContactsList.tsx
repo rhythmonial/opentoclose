@@ -1,5 +1,6 @@
 "use client";
 
+import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Tables } from "@/lib/supabase/types";
@@ -1206,6 +1207,8 @@ function ContactCard({
               )}
             </div>
           )}
+
+          {contact && <ContactHistoryPanel key={contact.id} contactId={contact.id} />}
 
           <div className="flex flex-col gap-1">
             <span className={label}>Source</span>

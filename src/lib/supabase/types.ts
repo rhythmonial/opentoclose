@@ -1538,6 +1538,51 @@ export type Database = {
           },
         ]
       }
+      contact_payments: {
+        Row: {
+          id: string
+          contact_id: string | null
+          email: string
+          amount_cents: number
+          description: string
+          kind: string
+          stripe_session_id: string | null
+          stripe_invoice_id: string | null
+          client_account_id: string | null
+          audit_id: string | null
+          paid_at: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          contact_id?: string | null
+          email: string
+          amount_cents: number
+          description?: string
+          kind?: string
+          stripe_session_id?: string | null
+          stripe_invoice_id?: string | null
+          client_account_id?: string | null
+          audit_id?: string | null
+          paid_at?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          contact_id?: string | null
+          email?: string
+          amount_cents?: number
+          description?: string
+          kind?: string
+          stripe_session_id?: string | null
+          stripe_invoice_id?: string | null
+          client_account_id?: string | null
+          audit_id?: string | null
+          paid_at?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       dev_sandbox_step_status: {
         Row: {
           id: string
