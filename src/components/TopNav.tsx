@@ -8,11 +8,16 @@ export function TopNav({
   businessName,
   active,
   sandboxTier,
+  viewAs,
 }: {
   businessName: string;
   active?: "dashboard" | "setup" | "resources";
   sandboxTier?: SandboxTier | null;
+  // Staff viewing as a client (their account id): Setup and Profile stay
+  // on that client.
+  viewAs?: string | null;
 }) {
+  const asQuery = viewAs ? `?as=${viewAs}` : "";
   const linkClass = (key: "dashboard" | "setup" | "resources") =>
     `text-xs sm:text-sm ${
       active === key ? "font-semibold text-ink" : "font-medium text-ink-soft"
@@ -29,10 +34,16 @@ export function TopNav({
       </Link>
 
       <div className="flex shrink-0 items-center gap-3 sm:gap-7">
-        <Link href="/home" className={linkClass("dashboard")}>
-          Dashboard
-        </Link>
-        <Link href="/portal" className={linkClass("setup")}>
+        {viewAs ? (
+          <span title="The dashboard can't be viewed as a client yet" className={`${linkClass("dashboard")} cursor-not-allowed opacity-50`}>
+            Dashboard
+          </span>
+        ) : (
+          <Link href="/home" className={linkClass("dashboard")}>
+            Dashboard
+          </Link>
+        )}
+        <Link href={`/portal${asQuery}`} className={linkClass("setup")}>
           Setup
         </Link>
         {/* The Resource Center is hidden for now (its page sends clients to
@@ -65,7 +76,7 @@ export function TopNav({
           </svg>
         </Link>
         <Link
-          href="/profile"
+          href={`/profile${asQuery}`}
           aria-label="Profile"
           title="Profile"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-ink-soft sm:h-9 sm:w-9"

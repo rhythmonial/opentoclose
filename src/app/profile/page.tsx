@@ -42,9 +42,10 @@ export default async function ProfilePage({
     hours_error?: string;
     cleanup?: string;
     cleanup_error?: string;
+    as?: string;
   }>;
 }) {
-  const { error, invited, saved, billing, billing_error, hours, hours_error, cleanup, cleanup_error } =
+  const { error, invited, saved, billing, billing_error, hours, hours_error, cleanup, cleanup_error, as: asParam } =
     await searchParams;
   const supabase = await createClient();
   const {
@@ -61,8 +62,24 @@ export default async function ProfilePage({
     .eq("id", user.id)
     .single();
 
-  const isStaff =
+  const realIsStaff =
     realProfile?.role === "dev" || realProfile?.role === "dev_admin";
+
+  // Staff viewing a client's profile as they see it (?as=<account id>): the
+  // account owner's profile, read with the service role, with nothing
+  // that can be saved.
+  const viewAsId = realIsStaff && /^[0-9a-f-]{36}$/i.test(asParam ?? "") ? asParam! : null;
+  const { data: viewAs } = viewAsId
+    ? await createAdminClient()
+        .from("profiles")
+        .select("role, email, name, phone, client_account_id")
+        .eq("client_account_id", viewAsId)
+        .eq("role", "client_owner")
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  if (viewAsId && !viewAs) redirect(`/dashboard/clients/${viewAsId}`);
+  const isStaff = realIsStaff && !viewAs;
   const sandboxTier = isStaff ? await getSandboxTier() : null;
 
   // Sandboxes have no real profile or team to show — send sandboxing staff
@@ -71,7 +88,7 @@ export default async function ProfilePage({
     redirect("/home");
   }
 
-  const profile = realProfile;
+  const profile = viewAs ?? realProfile;
 
   if (isStaff) {
     const { data: staff } = await supabase
@@ -293,8 +310,9 @@ export default async function ProfilePage({
     );
   }
 
+  const db = viewAs ? createAdminClient() : supabase;
   const { data: account } = profile?.client_account_id
-    ? await supabase
+    ? await db
         .from("client_accounts")
         .select("name, hours_purchased, comped")
         .eq("id", profile.client_account_id)
@@ -302,7 +320,7 @@ export default async function ProfilePage({
     : { data: null };
 
   const { data: teammates } = profile?.client_account_id
-    ? await supabase
+    ? await db
         .from("profiles")
         .select("id, role, email, name, first_login_at")
         .eq("client_account_id", profile.client_account_id)
@@ -319,20 +337,20 @@ export default async function ProfilePage({
   // A coupon's free month (ending one that's run out first).
   const freeMonth = await freeMonthStatus(profile?.client_account_id);
   const [{ data: initiation }, { data: subscriptions }, { data: payments }] = await Promise.all([
-    supabase
+    db
       .from("setup_initiation")
       .select("engagement_type, company_structure, states_serviced, priority_state, email_provider, esign_platform, esign_other")
       .eq("client_id", ownerId)
       .maybeSingle(),
     profile?.client_account_id
-      ? supabase
+      ? db
           .from("subscriptions")
           .select("*")
           .eq("client_account_id", profile.client_account_id)
           .order("created_at", { ascending: false })
           .limit(1)
       : Promise.resolve({ data: [] }),
-    supabase
+    db
       .from("payments")
       .select("id, kind, hours, amount_cents, created_at")
       .eq("client_id", ownerId)
@@ -357,8 +375,19 @@ export default async function ProfilePage({
 
   return (
     <main className="flex min-h-screen flex-col bg-bg">
-      <TopNav businessName={businessName} />
+      <TopNav businessName={businessName} viewAs={viewAs ? viewAsId : null} />
 
+      {viewAs && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-accent-soft bg-accent-soft/40 px-4 py-2.5 text-sm font-semibold text-accent sm:px-6 lg:px-12">
+          <span>Viewing {businessName}&rsquo;s profile as their account owner sees it. Nothing can be saved here.</span>
+          <Link href={`/dashboard/clients/${viewAsId}`} className="shrink-0 underline">
+            Back to their client page
+          </Link>
+        </div>
+      )}
+
+      {/* Viewing as a client: every form and button is turned off. */}
+      <fieldset disabled={Boolean(viewAs)} className="contents">
       <div className="px-4 pt-6 sm:px-6 sm:pt-9 lg:px-12">
         <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
           Profile
@@ -474,7 +503,7 @@ export default async function ProfilePage({
                 <div className="flex-1">
                   <div className="text-[15px] font-bold text-ink">
                     {member.name || "Pending"}
-                    {member.id === user.id && (
+                    {member.id === (viewAs ? ownerId : user.id) && (
                       <span className="ml-2 text-xs font-medium text-ink-faint">
                         (you)
                       </span>
@@ -577,6 +606,7 @@ export default async function ProfilePage({
           </button>
         </form>
       </div>
+      </fieldset>
     </main>
   );
 }

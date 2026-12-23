@@ -244,6 +244,7 @@ export default async function PortalPage({
           businessName={businessName}
           active="setup"
           sandboxTier={sandboxTier}
+          viewAs={viewAs ? asParam : null}
         />
       )}
 
