@@ -48,13 +48,13 @@ These will break down what to fix, work on, and improve across your whole accoun
 
 Based on what I found, I estimate about {{upsell_hours}} hours of work between 1-on-1 and implementation time.
 {{#bundle}}
-That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services. You can [pay here]({{upsell_link}})!
+That's {{upsell_pricing}}, and your {{audit_fee}} audit fee is credited, so your total would be {{upsell_amount}}. Bundle hours are good for 12 months and can be used toward 1-on-1 consulting and/or done-for-you setup services. You can [pay here]({{upsell_link}})!
 
 Prefer to pay as you go? You can pay \${{hourly_rate}}/hour [here]({{hourly_link}}) instead. Just select the number of hours you'd like to start with, and we can go from there!
 {{/bundle}}{{#hourly}}
 At \${{hourly_rate}}/hour, with your {{audit_fee}} audit fee credited, your total would be {{upsell_amount}}. You can [pay here]({{upsell_link}})!
 
-OTC setups are never really done. If you'd like to save {{bundle_savings}}, [purchase the 10-hour bundle for \${{bundle_price}}]({{bundle_link}}) instead. These hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+OTC setups are never really done. If you'd like to save {{bundle_savings}}, [purchase the 10-hour bundle for \${{bundle_price}}]({{bundle_link}}) instead. These hours are good for 12 months and can be used toward 1-on-1 consulting and/or done-for-you setup services.
 {{/hourly}}{{/upsell}}
 Have questions? Just reply to this email.
 
@@ -70,7 +70,7 @@ I wanted to send you updated payment links for the updates we discussed. These i
 
 **Pay as you go:** you can pay \${{hourly_rate}}/hour [here]({{hourly_link}}). Just select the number of hours you'd like to start with, and we can go from there!
 
-**10-hour bundle:** you can purchase the 10-hour bundle for \${{bundle_price}} [here]({{bundle_link}}). Bundle hours don't expire and can be used toward 1-on-1 consulting and/or done-for-you setup services.
+**10-hour bundle:** you can purchase the 10-hour bundle for \${{bundle_price}} [here]({{bundle_link}}). Bundle hours are good for 12 months and can be used toward 1-on-1 consulting and/or done-for-you setup services.
 
 If you've already paid, just let me know and I'll make sure your credit is applied.
 

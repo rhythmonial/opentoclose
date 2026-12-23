@@ -1,6 +1,7 @@
 "use server";
 
 import { UPSELL_BUNDLE } from "@/lib/audits";
+import { checkoutNote } from "@/lib/invoiceStyle";
 
 import { redirect } from "next/navigation";
 import type Stripe from "stripe";
@@ -59,6 +60,10 @@ async function openCheckout(
   params: Stripe.Checkout.SessionCreateParams,
 ) {
   let url: string | null = null;
+  // Every checkout carries the no-refund terms under the pay button.
+  const origin = await siteOrigin();
+  const submit = params.custom_text?.submit;
+  params.custom_text = checkoutNote(submit && typeof submit === "object" ? submit.message : "", origin);
   try {
     const session = await getStripe().checkout.sessions.create(params);
     url = session.url;

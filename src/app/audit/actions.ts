@@ -52,6 +52,7 @@ export async function submitAuditRequest(form: FormData) {
     !ACCESS_METHODS.some((a) => a.value === access) ||
     (access === "provide_below" && (!username || !password)) ||
     (isOwner !== "yes" && isOwner !== "no") ||
+    form.get("agree_terms") !== "yes" ||
     (isOwner === "no" &&
       (!owner.first_name || !owner.last_name || !/^\S+@\S+\.\S+$/.test(owner.email) || !/^\d{3}-\d{3}-\d{4}$/.test(owner.phone)))
   ) {

@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             unit_amount: UPSELL_BUNDLE.price * 100,
             product_data: {
               name: "OTC Setup: 10-Hour Bundle",
-              description: "10 hours of 1-on-1 consulting and/or done-for-you Open to Close setup. Hours never expire.",
+              description: "10 hours of 1-on-1 consulting and/or done-for-you Open to Close setup. Hours are good for 12 months.",
               images: [`${origin}/brand/logo-mark-dark.png`],
             },
           },
@@ -79,7 +79,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         auditId: a.id,
       }),
       branding_settings: checkoutBranding(origin),
-      custom_text: checkoutNote(`Your $${a.fee} audit fee is already credited. Hours never expire.`),
+      custom_text: checkoutNote(`Your $${a.fee} audit fee is already credited.`, origin),
       payment_intent_data: {
         description: `OTC Setup (${plan === "bundle" ? "10-hour bundle" : "hourly"}), audit fee credited - ${a.team_name || a.name}`,
         metadata,

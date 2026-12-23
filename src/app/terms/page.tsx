@@ -13,7 +13,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      updated="December 21, 2026"
+      updated="December 23, 2026"
       sections={[
         {
           heading: "Agreement",
@@ -55,8 +55,39 @@ export default function TermsPage() {
                 renew until you cancel them.
               </p>
               <p>
-                Setups depend on what you share with us and when. Timelines are estimates. Refunds are handled as stated
-                when you purchase; if nothing was stated, contact us and we&rsquo;ll work it out fairly.
+                Setups depend on what you share with us and when. Timelines are estimates.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "No refunds",
+          body: (
+            <>
+              <p>
+                <strong>All sales are final.</strong> Because our work starts as soon as you buy (scheduling, reviewing your
+                account and setting it up), we don&rsquo;t give refunds, in full or in part, for anything you buy from us. This
+                includes:
+              </p>
+              <ul>
+                <li>The OTC Audit fee.</li>
+                <li>Setups, hour bundles (including the 10-hour bundle) and hours bought by the hour, used or not.</li>
+                <li>
+                  Monthly plans: you can cancel any time to stop future charges, and you keep access until the end of the
+                  month you&rsquo;ve paid for. The current month isn&rsquo;t refunded.
+                </li>
+              </ul>
+              <p>
+                <strong>Hours expire 12 months after you buy them.</strong> Hours not used by then are forfeited.
+              </p>
+              <p>
+                If our work together ends on good terms, we may, at our choice, let you use what&rsquo;s left of your purchase
+                as 1-on-1 time with Josie at $125 per hour. This is a courtesy, not a refund or a right, and it&rsquo;s used
+                within the same 12 months.
+              </p>
+              <p>
+                By paying, you agree to this policy. If you have a problem with a charge, please contact us first so we can
+                help.
               </p>
             </>
           ),

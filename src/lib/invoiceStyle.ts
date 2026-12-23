@@ -21,8 +21,12 @@ export function invoiceCreation(opts: { description: string; for?: string; kind:
   } satisfies Stripe.Checkout.SessionCreateParams.InvoiceCreation;
 }
 
-// The note under the pay button.
-export const checkoutNote = (text: string) => ({ submit: { message: text } });
+// The note under the pay button, with our no-refund terms after it (paying
+// means agreeing to them).
+export const TERMS_NOTE = "All sales are final (no refunds), and hours expire 12 months after purchase. By paying, you agree to our Terms of Service:";
+export const checkoutNote = (text: string, origin = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com") => ({
+  submit: { message: `${text ? `${text} ` : ""}${TERMS_NOTE} ${origin.replace(/\/$/, "")}/terms` },
+});
 
 // The checkout page's look: a navy panel with the logo, a gold pay button
 // and rounded corners, instead of Stripe's plain white page. (Payment links

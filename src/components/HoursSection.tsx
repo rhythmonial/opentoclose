@@ -63,7 +63,16 @@ export function HoursSection({
       <HourStats purchased={purchased} used={used} />
 
       {isOwner ? (
-        <BuyHoursOptions hourlyRate={hourlyRate} returnTo="/profile" bundle />
+        <>
+          <BuyHoursOptions hourlyRate={hourlyRate} returnTo="/profile" bundle />
+          <p className="mt-2 text-xs text-ink-faint">
+            All sales are final (no refunds), and hours expire 12 months after purchase. See our{" "}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">
+              Terms of Service
+            </a>
+            .
+          </p>
+        </>
       ) : (
         <p className="mt-3 text-xs text-ink-faint">Only the account owner can buy hours.</p>
       )}

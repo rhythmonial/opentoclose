@@ -193,6 +193,17 @@ export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
         </div>
       )}
 
+      <label className="flex items-start gap-2 text-sm text-ink sm:col-span-2">
+        <input type="checkbox" name="agree_terms" value="yes" required className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+        <span>
+          I agree to the{" "}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline">
+            Terms of Service
+          </a>
+          , including that all sales are final (no refunds).
+        </span>
+      </label>
+
       <div className="mt-2 flex flex-col items-center gap-2 sm:col-span-2">
         <button type="submit" className="w-full rounded-lg bg-accent px-8 py-3 text-sm font-semibold text-white sm:w-auto">
           Continue to payment (${fee})
