@@ -144,6 +144,17 @@ export async function updateHourlyRate(formData: FormData) {
   revalidatePath("/dashboard/tasks");
 }
 
+// The 1-on-1 scheduler link existing setups go to after their Setup
+// Initiation (empty clears it).
+export async function updateSchedulerUrl(formData: FormData) {
+  const url = String(formData.get("scheduler_url") ?? "").trim().slice(0, 2000);
+  if (url && !/^https:\/\//i.test(url)) return;
+  const supabase = await createClient();
+  await supabase.from("app_settings").upsert({ key: "scheduler_url", value: url, updated_at: new Date().toISOString() });
+  revalidatePath("/dashboard/tasks");
+  revalidatePath("/portal");
+}
+
 export async function moveSection(formData: FormData) {
   const supabase = await createClient();
   const path = String(formData.get("path")) as "custom" | "express" | "existing";

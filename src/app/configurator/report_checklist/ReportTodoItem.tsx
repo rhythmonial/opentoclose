@@ -19,6 +19,7 @@ export function ReportTodoItem({
   isStaff,
   todo,
   autoDone,
+  answer,
   initialChecked,
   initialSkipped,
   initialNote,
@@ -27,6 +28,8 @@ export function ReportTodoItem({
   isStaff: boolean;
   todo: { key: string; label: string; text: string; list: string[]; noApproval: boolean; instructions?: string };
   autoDone: string | null;
+  // Their Setup Initiation answer for a pre-launch item (staff view).
+  answer?: "confirm" | "deny";
   initialChecked: boolean;
   initialSkipped: boolean;
   initialNote: string;
@@ -90,6 +93,16 @@ export function ReportTodoItem({
                 className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[10px] font-semibold text-accent"
               >
                 Pre-launch
+              </span>
+            )}
+            {isStaff && answer && (
+              <span
+                title={answer === "confirm" ? "They said go ahead on their Setup Initiation" : "They want to discuss this at the 1-on-1"}
+                className={`ml-1.5 rounded-full px-2 py-0.5 align-middle text-[10px] font-semibold ${
+                  answer === "confirm" ? "bg-success-soft text-success" : "bg-warning-soft text-warning"
+                }`}
+              >
+                {answer === "confirm" ? "Go ahead" : "Discuss"}
               </span>
             )}
           </div>

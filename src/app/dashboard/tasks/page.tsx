@@ -1,6 +1,5 @@
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
-import { UrlDetails } from "@/components/UrlDetails";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { AuditChecklistEditor } from "./AuditChecklistEditor";
 import { ExpandAllButton } from "@/components/ExpandAllButton";
@@ -24,6 +23,7 @@ import { RenameButton } from "@/components/RenameButton";
 import { startSandbox } from "@/app/dashboard/sandbox-actions";
 import {
   updateStep,
+  updateSchedulerUrl,
   deleteStep,
   deletePillar,
   deleteSection,
@@ -46,8 +46,9 @@ export default async function TasksPage({
   const params = await searchParams;
   const { error } = params;
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
-  const isOpen = (key: string) => params[key] === "open";
   const auditChecklist = await loadAuditChecklist();
+  const { data: schedulerRow } = await (await createClient()).from("app_settings").select("value").eq("key", "scheduler_url").maybeSingle();
+  const schedulerLink = schedulerRow?.value ?? "";
   const supabase = await createClient();
   const {
     data: { user },
@@ -199,7 +200,7 @@ export default async function TasksPage({
 
         return (
           <Fragment key={path}>
-          <UrlDetails param={`setups-${path}`} open={isOpen(`setups-${path}`)} className="mt-6">
+          <details className="mt-6">
             <summary className="cursor-pointer font-display text-lg font-bold text-ink">
               {title}{" "}
               <span className="text-sm font-normal text-ink-faint">
@@ -412,7 +413,7 @@ export default async function TasksPage({
             <div className="mt-3 rounded-xl border border-dashed border-border bg-bg p-4">
               <AddStepDialog mode="pillar" path={path} trigger="+ Add a pillar" />
             </div>
-          </UrlDetails>
+          </details>
           </Fragment>
         );
       })}
@@ -420,7 +421,7 @@ export default async function TasksPage({
       {/* Existing Setups: one builder for the audit and the lessons. Each
           audit section is a lesson; lessons not tied to a section (like
           Getting Started's Report Checklist) sit above the pillars. */}
-      <UrlDetails param="setups-existing" open={isOpen("setups-existing")} className="mt-6">
+      <details className="mt-6">
         <summary className="cursor-pointer font-display text-lg font-bold text-ink">
           Existing Setups{" "}
           <span className="text-sm font-normal text-ink-faint">({auditChecklist.length + (otherExisting.length ? 1 : 0)} pillars)</span>
@@ -460,8 +461,26 @@ export default async function TasksPage({
             </div>
           </PillarDetails>
         )}
+        {/* Where clients go to book their 1-on-1 after their Setup Initiation. */}
+        <form action={updateSchedulerUrl} className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border-soft bg-bg px-4 py-3 text-sm">
+          <label htmlFor="scheduler_url" className="font-semibold text-ink">
+            1-on-1 scheduler link
+          </label>
+          <input
+            id="scheduler_url"
+            name="scheduler_url"
+            type="url"
+            defaultValue={schedulerLink}
+            placeholder="https://..."
+            className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-ink"
+          />
+          <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+            Save
+          </button>
+          <span className="w-full text-xs text-ink-faint">Clients go here after sending their Setup Initiation.</span>
+        </form>
         <AuditChecklistEditor checklist={auditChecklist} />
-      </UrlDetails>
+      </details>
 
       <details className="mt-8 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">

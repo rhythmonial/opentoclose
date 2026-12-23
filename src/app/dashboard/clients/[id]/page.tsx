@@ -29,6 +29,7 @@ import { UrlDetails } from "@/components/UrlDetails";
 import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { reportTodos, type ReportTodo, type ReportTodoStep } from "@/lib/reportChecklist";
+import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
 import { HEALTH_LESSON_KEY, HEALTH_STEP_KEY, healthFields, healthProgress, type HealthField } from "@/lib/healthNumbers";
 import { HealthNumbers } from "./HealthNumbers";
 import { ReportTodoItem } from "@/app/configurator/report_checklist/ReportTodoItem";
@@ -141,6 +142,8 @@ export default async function ClientDetailPage({
   let health: HealthField[] = [];
   let reportSteps: ReportTodoStep[] = [];
   let reportAuditId: string | null = null;
+  const initiationAnswers: Record<string, "confirm" | "deny"> = {};
+  let initiatedAt: string | null = null;
   let healthValues: Record<string, string> = {};
   if (account.setup_path === "existing" && linkedAudit) {
     const admin = createAdminClient();
@@ -150,7 +153,7 @@ export default async function ClientDetailPage({
         .from("client_setup_checks")
         .select("step_key, checked, skipped, notes")
         .eq("client_account_id", id)
-        .in("step_key", ["report_checklist", HEALTH_STEP_KEY]),
+        .in("step_key", ["report_checklist", HEALTH_STEP_KEY, INITIATION_STEP_KEY]),
       loadAuditChecklist(),
     ]);
     const plan = (planChecks ?? []).find((c) => c.step_key === "report_checklist");
@@ -169,6 +172,10 @@ export default async function ClientDetailPage({
         reportByLesson.set(sec.lessonKey, list);
       }
     health = healthFields(checklist, values);
+    const init = (planChecks ?? []).find((c) => c.step_key === INITIATION_STEP_KEY);
+    for (const k of init?.checked ?? []) initiationAnswers[k] = "confirm";
+    for (const k of init?.skipped ?? []) initiationAnswers[k] = "deny";
+    initiatedAt = ((init?.notes ?? {}) as Record<string, string>).submitted_at ?? null;
     healthValues = ((planChecks ?? []).find((c) => c.step_key === HEALTH_STEP_KEY)?.notes ?? {}) as Record<string, string>;
   }
   const reportFor = (st: { key: string }) => reportByLesson.get(st.key) ?? [];
@@ -1080,6 +1087,19 @@ export default async function ClientDetailPage({
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-border-soft">
                   <div className="h-full rounded-full bg-success" style={{ width: `${items.length ? Math.round((doneCount / items.length) * 100) : 0}%` }} />
                 </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-soft px-4 py-2.5 text-sm">
+                  <span className="text-ink-soft">
+                    <span className="font-semibold text-ink">Setup Initiation:</span>{" "}
+                    {initiatedAt
+                      ? `sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${
+                          Object.values(initiationAnswers).filter((a) => a === "confirm").length
+                        } go ahead, ${Object.values(initiationAnswers).filter((a) => a === "deny").length} to discuss`
+                      : "not sent yet"}
+                  </span>
+                  <a href={`/portal/initiation?as=${account.id}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent hover:underline">
+                    {initiatedAt ? "View or change" : "Fill in for them"}
+                  </a>
+                </div>
                 {intro && (
                   <UrlDetails param="setup-instructions" open={isOpen("setup-instructions")} className="mt-4 rounded-lg border border-border-soft px-4 py-2.5">
                     <summary className="cursor-pointer text-sm font-bold text-ink">Instructions</summary>
@@ -1098,7 +1118,9 @@ export default async function ClientDetailPage({
                           {(() => {
                             // Pre-launch: items we can do without affecting their work.
                             const left = new Set(
-                              pillarItems.filter((r) => r.todo.noApproval && !r.checked && !r.skipped).map((r) => r.todo.key),
+                              pillarItems
+                                .filter((r) => r.todo.noApproval && !r.checked && !r.skipped && initiationAnswers[r.todo.key] !== "deny")
+                                .map((r) => r.todo.key),
                             ).size;
                             return left > 0 ? (
                               <span title="Pre-launch items left: ones we can do without affecting their work" className="rounded-full bg-gold px-2 py-0.5 font-caption text-[10px] font-bold text-navy">
@@ -1130,6 +1152,7 @@ export default async function ClientDetailPage({
                                     isStaff
                                     todo={t}
                                     autoDone={null}
+                                    answer={initiationAnswers[t.key]}
                                     initialChecked={r?.checked ?? false}
                                     initialSkipped={r?.skipped ?? false}
                                     initialNote={r?.note ?? ""}

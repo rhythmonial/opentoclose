@@ -6,6 +6,7 @@ import { reportTodos } from "@/lib/reportChecklist";
 import { HEALTH_STEP_KEY, healthFields, healthStart } from "@/lib/healthNumbers";
 import { sampleValues } from "@/lib/sampleAudit";
 import { UrlDetails } from "@/components/UrlDetails";
+import { INITIATION_STEP_KEY, schedulerUrl } from "@/lib/existingInitiation";
 
 const md =
   "text-sm leading-relaxed text-ink-soft [&_p]:mt-1.5 first:[&_p]:mt-0 [&_strong]:font-bold [&_strong]:text-ink [&_a]:font-semibold [&_a]:text-accent [&_a]:underline [&_ul]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-0.5";
@@ -13,7 +14,16 @@ const md =
 // An existing setup's page: no lessons to work through, just what their
 // audit found, laid out by pillar and section, and whether our team has
 // done each item. `accountId` null shows a sample (staff previewing).
-export async function ExistingSetupChecklist({ accountId, open }: { accountId: string | null; open: string[] }) {
+export async function ExistingSetupChecklist({
+  accountId,
+  open,
+  viewAs = false,
+}: {
+  accountId: string | null;
+  open: string[];
+  // Staff viewing as the client: links keep ?as= so they stay on this client.
+  viewAs?: boolean;
+}) {
   const db = createAdminClient();
   const checklist = await loadAuditChecklist();
   const [{ data: audit }, { data: checks }] = accountId
@@ -29,7 +39,7 @@ export async function ExistingSetupChecklist({ accountId, open }: { accountId: s
           .from("client_setup_checks")
           .select("step_key, checked, skipped, notes")
           .eq("client_account_id", accountId)
-          .in("step_key", ["report_checklist", HEALTH_STEP_KEY]),
+          .in("step_key", ["report_checklist", HEALTH_STEP_KEY, INITIATION_STEP_KEY]),
       ])
     : [{ data: null }, { data: [] }];
 
@@ -50,9 +60,42 @@ export async function ExistingSetupChecklist({ accountId, open }: { accountId: s
   const allKeys = onPlan(pillars.flatMap((p) => p.sections.flatMap((s) => s.todos.map((t) => t.key))));
   const doneCount = allKeys.filter((k) => done.has(k)).length;
   const pct = allKeys.length ? Math.round((doneCount / allKeys.length) * 100) : 0;
+  const initiatedAt = ((checks ?? []).find((c) => c.step_key === INITIATION_STEP_KEY)?.notes as Record<string, string> | undefined)
+    ?.submitted_at;
+  const formHref = accountId ? (viewAs ? `/portal/initiation?as=${accountId}` : "/portal/initiation") : "/portal/initiation";
+  const booking = initiatedAt ? await schedulerUrl(db) : null;
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Setup Initiation: first thing to do, then booking their 1-on-1. */}
+      {initiatedAt ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-ink-soft">
+            <span className="font-semibold text-ink">Setup Initiation sent</span>{" "}
+            {new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.{" "}
+            <a href={formHref} className="font-semibold text-accent hover:underline">
+              Change answers
+            </a>
+          </span>
+          {booking && (
+            <a href={booking} target="_blank" rel="noopener noreferrer" className="shrink-0 self-start rounded-lg border border-accent px-3.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft">
+              Book your 1-on-1
+            </a>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 rounded-xl border border-accent-soft bg-accent-soft/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-sm font-bold text-ink">Start here: your Setup Initiation</div>
+            <p className="mt-0.5 text-sm text-ink-soft">
+              Confirm the changes we can make before your 1-on-1, then book a time to meet.
+            </p>
+          </div>
+          <a href={formHref} className="shrink-0 self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+            Start
+          </a>
+        </div>
+      )}
       <div className="rounded-xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-sm font-bold text-ink">
