@@ -92,17 +92,8 @@ export default async function TasksPage({
   // Existing Setups: each audit section's lesson (untitled sections share
   // their pillar's), and the lessons tied to no section.
   const existingSteps = (steps ?? []).filter((s) => s.path === "existing");
-  const existingByKey = new Map(existingSteps.map((s) => [s.key, s]));
-  const lessonsBySection: Record<string, React.ReactNode> = {};
   const mirrored = new Set<string>();
-  for (const step of auditChecklist)
-    step.sections.forEach((sec, i) => {
-      const key = lessonKeyFor(step.key, sec, i);
-      const lesson = existingByKey.get(key);
-      if (!lesson || mirrored.has(key)) return;
-      mirrored.add(key);
-      lessonsBySection[sec.id ?? `${step.key}:${i}`] = <SetupInstructionsForm step={lesson} />;
-    });
+  for (const step of auditChecklist) step.sections.forEach((sec, i) => mirrored.add(lessonKeyFor(step.key, sec, i)));
   const otherExisting = existingSteps.filter((s) => !mirrored.has(s.key));
   const seen = new Set<string>();
   const recentlyDeleted = (deletions ?? []).filter((d) => {
@@ -469,7 +460,7 @@ export default async function TasksPage({
             </div>
           </details>
         )}
-        <AuditChecklistEditor checklist={auditChecklist} open={openAudit} lessons={lessonsBySection} />
+        <AuditChecklistEditor checklist={auditChecklist} open={openAudit} />
       </UrlDetails>
 
       <details className="mt-8 rounded-xl border border-border bg-surface">

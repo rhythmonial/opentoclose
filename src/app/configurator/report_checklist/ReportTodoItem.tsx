@@ -25,7 +25,7 @@ export function ReportTodoItem({
 }: {
   accountId: string;
   isStaff: boolean;
-  todo: { key: string; label: string; text: string; list: string[]; noApproval: boolean };
+  todo: { key: string; label: string; text: string; list: string[]; noApproval: boolean; instructions?: string };
   autoDone: string | null;
   initialChecked: boolean;
   initialSkipped: boolean;
@@ -141,6 +141,14 @@ export function ReportTodoItem({
               <li key={x}>{x}</li>
             ))}
           </ul>
+        )}
+        {isStaff && todo.instructions && (
+          <details className="mt-1.5 rounded-lg bg-bg px-3 py-1.5">
+            <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Setup instructions</summary>
+            <div className={`mt-1 ${prose} [&_ol]:mt-1.5 [&_ol]:list-decimal [&_ol]:pl-5`}>
+              <ReactMarkdown>{todo.instructions}</ReactMarkdown>
+            </div>
+          </details>
         )}
         {skipped && <div className="mt-0.5 text-[11px] font-semibold text-ink-faint">Not part of the plan</div>}
         {!skipped && autoDone && <div className="mt-0.5 text-[11px] font-semibold text-success">Done in {autoDone}</div>}

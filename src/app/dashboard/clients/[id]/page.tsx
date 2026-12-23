@@ -1088,7 +1088,6 @@ export default async function ClientDetailPage({
                 )}
                 {reportSteps.map((pillar) => {
                   const pillarItems = pillar.sections.flatMap((sec) => reportByLesson.get(sec.lessonKey) ?? []);
-                  const seen = new Set<string>();
                   return (
                     <UrlDetails key={pillar.key} param={`pillar-${pillar.key}`} open={isOpen(`pillar-${pillar.key}`)} className="mt-3 rounded-lg border border-border-soft px-4 py-3">
                       <summary className="flex cursor-pointer items-center justify-between gap-3">
@@ -1116,15 +1115,11 @@ export default async function ClientDetailPage({
                       )}
                       {pillar.sections.map((sec, i) => {
                         const heading = [sec.group, sec.title].filter(Boolean).join(" \u203a ");
-                        const lesson = lessonByKey.get(sec.lessonKey);
-                        const firstForLesson = !seen.has(sec.lessonKey);
-                        seen.add(sec.lessonKey);
                         return (
                           <div key={`${sec.lessonKey}-${i}`} className="mt-4">
                             {heading && heading !== pillar.title && (
                               <h4 className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">{heading}</h4>
                             )}
-                            {firstForLesson && howTo(lesson?.instructions)}
                             <ul className="mt-2 flex flex-col gap-3">
                               {sec.todos.map((t) => {
                                 const r = (reportByLesson.get(sec.lessonKey) ?? []).find((x) => x.todo.key === t.key);

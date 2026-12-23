@@ -90,7 +90,7 @@ export default async function ReportChecklistPage({ searchParams }: { searchPara
                           key={t.key}
                           accountId={accountId}
                           isStaff={isStaff}
-                          todo={t}
+                          todo={isStaff ? t : { ...t, instructions: "" }}
                           autoDone={null}
                           initialChecked={ticked.has(t.key)}
                           initialSkipped={skipped.has(t.key)}

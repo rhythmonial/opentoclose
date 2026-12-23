@@ -31,7 +31,7 @@ export function existingLessonsFor(checklist: ChecklistStep[]) {
 
 export const HEALTH_CLEANUP_KEY = "health_cleanup";
 
-export type ReportTodo = { key: string; label: string; text: string; list: string[]; noApproval: boolean };
+export type ReportTodo = { key: string; label: string; text: string; list: string[]; noApproval: boolean; instructions: string };
 export type ReportTodoSection = { title: string | null; group: string | null; lessonKey: string; todos: ReportTodo[] };
 export type ReportTodoStep = { key: string; title: string; sections: ReportTodoSection[] };
 
@@ -53,12 +53,13 @@ export function reportTodos(values: ChecklistValues, checklist: ChecklistStep[] 
           text: o.text === o.label ? "" : o.text,
           list: o.kind === "list" ? o.list : [],
           noApproval: Boolean(item.noApproval),
+          instructions: item.instructions ?? "",
         });
       }
       // Health Analysis: cleaning up its results is always on the plan,
       // after running it (when we couldn't).
       if (step.key === "health" && i === 0)
-        todos.push({ key: HEALTH_CLEANUP_KEY, label: "Clean the Health Analysis results", text: "", list: [], noApproval: false });
+        todos.push({ key: HEALTH_CLEANUP_KEY, label: "Clean the Health Analysis results", text: "", list: [], noApproval: false, instructions: "" });
       if (todos.length === 0) continue;
       sections.push({ title: sec.title ?? null, group: sec.group ?? null, lessonKey: lessonKeyFor(step.key, sec, i), todos });
     }

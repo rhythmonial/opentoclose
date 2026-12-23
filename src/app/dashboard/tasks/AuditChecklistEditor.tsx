@@ -77,7 +77,6 @@ function AuditRename({ value, original, onSave }: { value: string; original?: st
   const [shown, setShown] = useState(value);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
-  const edited = original !== undefined && shown !== original;
   const commit = async (next: string) => {
     setEditing(false);
     const clean = next.trim();
@@ -150,18 +149,6 @@ function AuditRename({ value, original, onSave }: { value: string; original?: st
           <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
         </svg>
       </button>
-      {edited && (
-        <span
-          title={`Originally "${original}". Click to go back to it.`}
-          onClick={(e) => {
-            stop(e);
-            void commit("");
-          }}
-          className="ml-1 cursor-pointer rounded-full bg-accent-soft px-1.5 py-px align-middle font-sans text-[10px] font-semibold normal-case tracking-normal text-accent"
-        >
-          Edited &middot; Reset
-        </span>
-      )}
     </>
   );
 }
@@ -182,7 +169,6 @@ function ClientText({
   const [text, setText] = useState(value);
   const [saved, setSaved] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null);
-  const edited = original !== undefined && saved !== original;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -214,12 +200,6 @@ function ClientText({
     <label className="flex flex-col gap-1">
       <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
         {label}
-        {edited && <span className="rounded-full bg-accent-soft px-1.5 py-px normal-case tracking-normal text-accent">Edited</span>}
-        {edited && (
-          <button type="button" onClick={() => void save(original!)} className="normal-case tracking-normal text-accent hover:underline">
-            Reset
-          </button>
-        )}
       </span>
       <textarea
         ref={ref}
@@ -227,9 +207,7 @@ function ClientText({
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={(e) => void save(e.target.value)}
-        className={`block w-full resize-none overflow-hidden rounded-md border bg-bg px-2.5 py-1.5 text-sm leading-relaxed text-ink outline-none focus:border-accent ${
-          edited ? "border-accent/60" : "border-border"
-        }`}
+        className="block w-full resize-none overflow-hidden rounded-md border border-border bg-bg px-2.5 py-1.5 text-sm leading-relaxed text-ink outline-none focus:border-accent"
       />
     </label>
   );
@@ -546,6 +524,12 @@ function ItemRow({
             );
           })}
           {client === null && fields.length === 0 && <p className="text-xs text-ink-faint">Nothing from this item shows in the report.</p>}
+          <ClientText
+            key={`in:${item.instructions ?? ""}`}
+            value={item.instructions ?? ""}
+            label="Setup instructions (our team only)"
+            onSave={(v) => run({ kind: "instructions", itemKey: item.key, value: v })}
+          />
         </div>
       </UrlDetails>
       <div className="absolute right-3 top-1.5">
@@ -567,18 +551,9 @@ function ItemRow({
 // are pillars, their sections are sections, and their items open in place.
 // Pillars, sections and items can be added, moved and deleted. What's open
 // is kept in the address (?audit-<pillar>, ?as-<section>, ?ai-<item>).
-// Existing Setups' builder: the audit's pillars and sections, each section
-// with its setup instructions (our team's) above its audit items.
-export function AuditChecklistEditor({
-  checklist,
-  open,
-  lessons = {},
-}: {
-  checklist: ChecklistStep[];
-  open: string[];
-  // Each section's setup instructions box, by section id.
-  lessons?: Record<string, React.ReactNode>;
-}) {
+// Existing Setups' builder: the audit's pillars, sections and items; each
+// item has its client wording and our team's setup instructions.
+export function AuditChecklistEditor({ checklist, open }: { checklist: ChecklistStep[]; open: string[] }) {
   const { run, pending } = useEdit();
   const isOpen = (k: string) => open.includes(k);
   const pillarOptions = checklist.map((s, i) => ({ value: s.key, label: `${i + 1}. ${s.title}` }));
@@ -627,12 +602,6 @@ export function AuditChecklistEditor({
                           />
                           <span className="ml-1.5 text-[10px] font-normal normal-case text-ink-faint">({sec.items.length})</span>
                         </summary>
-                        {lessons[sec.id!] && (
-                          <div className="mt-2">
-                            <div className="mb-1 text-[10px] font-bold uppercase font-caption tracking-wide text-ink-faint">Setup instructions (our team only)</div>
-                            {lessons[sec.id!]}
-                          </div>
-                        )}
                         <div className="mt-3 flex flex-col gap-2">
                           <div className="text-[10px] font-bold uppercase font-caption tracking-wide text-ink-faint">Audit items</div>
                           {sec.items.map((item, ii) => (

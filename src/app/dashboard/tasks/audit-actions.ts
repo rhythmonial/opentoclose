@@ -17,6 +17,7 @@ export type AuditEdit =
   | { kind: "renameItem"; itemKey: string; value: string }
   | { kind: "text"; itemKey: string; field: TextField; value: string }
   | { kind: "noApproval"; itemKey: string; value: boolean }
+  | { kind: "instructions"; itemKey: string; value: string }
   | { kind: "addPillar"; title: string }
   | { kind: "addSection"; stepKey: string; title: string }
   | { kind: "addItem"; sectionId: string; label: string; type: NewItemType; report: string; options: string[] }
@@ -101,6 +102,14 @@ export async function editAuditChecklist(edit: AuditEdit): Promise<{ ok: boolean
         const original = (originalItem(edit.itemKey) as Record<string, unknown> | undefined)?.[edit.field];
         item[edit.field] = value.trim() ? value : typeof original === "string" ? original : "";
       }
+      break;
+    }
+    case "instructions": {
+      const found = findItem(edit.itemKey);
+      if (!found) return { ok: false, error: "That item is gone." };
+      const text = clip(edit.value, 20000).trim();
+      if (text) found.item.instructions = text;
+      else delete found.item.instructions;
       break;
     }
     case "noApproval": {

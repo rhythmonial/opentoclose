@@ -7,7 +7,8 @@
 // builder (Audit Setups); otherwise reportLabel() works it out.
 // `noApproval`: a task we can do without the client's approval (it doesn't
 // interfere with their setup).
-export type ChecklistItem = ChecklistItemBase & { reportLabel?: string; noApproval?: boolean };
+// `instructions`: our team's setup instructions for it (staff only).
+export type ChecklistItem = ChecklistItemBase & { reportLabel?: string; noApproval?: boolean; instructions?: string };
 type ChecklistItemBase =
   | { key: string; type: "text" | "textarea"; label: string; placeholder?: string; report?: string }
   | { key: string; type: "select"; label: string; options: string[] }
