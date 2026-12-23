@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatPhone } from "@/lib/phone";
+import { linkFor } from "@/lib/accessLinks";
+import { siteOrigin } from "@/lib/site-origin";
 
 export async function logHours(formData: FormData) {
   const accountId = String(formData.get("account_id") ?? "");
@@ -178,4 +180,35 @@ export async function deleteHoursLog(formData: FormData) {
   await supabase.from("hours_log").delete().eq("id", id);
   revalidatePath(`/dashboard/clients/${accountId}`);
   revalidatePath("/dashboard");
+}
+
+// A link to copy into an email: "owner" asks an audit's client for their
+// account owner's details and login; "welcome" lets someone on a client
+// account set their password and sign in (and marks them invited).
+export async function copyAccessLink(input: { kind: "owner" | "welcome"; auditId?: string; userId?: string }): Promise<{ url?: string; error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (me?.role !== "dev" && me?.role !== "dev_admin") return { error: "Staff only." };
+  const id = input.kind === "owner" ? input.auditId : input.userId;
+  if (!/^[0-9a-f-]{36}$/i.test(id ?? "")) return { error: "Something's off." };
+
+  const admin = createAdminClient();
+  let accountId: string | null = null;
+  if (input.kind === "owner") {
+    const { data: audit } = await admin.from("audit_requests").select("client_account_id").eq("id", id!).maybeSingle();
+    if (!audit) return { error: "That audit is gone." };
+    accountId = audit.client_account_id;
+  } else {
+    const { data: person } = await admin.from("profiles").select("client_account_id").eq("id", id!).maybeSingle();
+    if (!person?.client_account_id) return { error: "They aren't on a client account." };
+    accountId = person.client_account_id;
+  }
+  const token = await linkFor(admin, input.kind, { auditId: input.auditId, userId: input.userId, accountId });
+  if (!token) return { error: "Couldn't make the link. Please try again." };
+  if (accountId) revalidatePath(`/dashboard/clients/${accountId}`);
+  return { url: `${await siteOrigin()}/${input.kind === "owner" ? "owner-details" : "welcome"}/${token}` };
 }

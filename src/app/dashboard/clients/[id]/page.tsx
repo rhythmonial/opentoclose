@@ -30,6 +30,8 @@ import { addAuditMembers } from "@/lib/auditClient";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
 import { reportTodos, type ReportTodo, type ReportTodoStep } from "@/lib/reportChecklist";
 import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
+import { CopyAccessLink } from "@/components/CopyAccessLink";
+import { welcomeLinkUserIds } from "@/lib/accessLinks";
 import { HEALTH_LESSON_KEY, HEALTH_STEP_KEY, healthFields, healthProgress, type HealthField } from "@/lib/healthNumbers";
 import { HealthNumbers } from "./HealthNumbers";
 import { ReportTodoItem } from "@/app/configurator/report_checklist/ReportTodoItem";
@@ -192,17 +194,19 @@ export default async function ClientDetailPage({
   );
 
   const owner = (members ?? []).find((m) => m.role === "client_owner") ?? members?.[0];
-  // Who's been sent an invite (people added from our end haven't).
+  // Who's signed up (has signed in), and who's been sent an invite or a
+  // sign-up link (people added from our end haven't).
   const invitedIds = new Set<string>();
+  const signedUpIds = new Set<string>();
   if (canDelete) {
     const admin = createAdminClient();
+    const linked = await welcomeLinkUserIds(admin, (members ?? []).map((m) => m.id));
     await Promise.all(
-      (members ?? [])
-        .filter((m) => !m.first_login_at)
-        .map(async (m) => {
-          const { data } = await admin.auth.admin.getUserById(m.id);
-          if (data.user?.invited_at) invitedIds.add(m.id);
-        }),
+      (members ?? []).map(async (m) => {
+        const { data } = await admin.auth.admin.getUserById(m.id);
+        if (m.first_login_at || data.user?.last_sign_in_at) signedUpIds.add(m.id);
+        else if (data.user?.invited_at || linked.has(m.id)) invitedIds.add(m.id);
+      }),
     );
   }
   const memberIds = (members ?? []).map((m) => m.id);
@@ -755,7 +759,10 @@ export default async function ClientDetailPage({
         </summary>
         <div className="border-t border-border-soft px-5 py-3">
         {canDelete && (
-          <div className="mb-2 flex justify-end">
+          <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
+            {linkedAudit && (
+              <CopyAccessLink kind="owner" auditId={linkedAudit.id} label="Copy owner-details link" className="mr-auto" />
+            )}
             <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />
           </div>
         )}
@@ -802,15 +809,20 @@ export default async function ClientDetailPage({
                           "—"
                         )}
                       </td>
-                      <td className="py-1.5 text-right">
+                      <td className="whitespace-nowrap py-1.5 text-right">
+                        {canDelete && !signedUpIds.has(member.id) && (
+                          <CopyAccessLink kind="welcome" userId={member.id} label="Copy sign-up link" className="mr-2 align-middle" />
+                        )}
                         <span
                           className={`rounded-full px-2.5 py-1 text-[11px] font-bold font-caption tracking-wide ${
-                            member.first_login_at
+                            signedUpIds.has(member.id)
                               ? "bg-success-soft text-success"
-                              : "bg-accent-soft text-accent"
+                              : invitedIds.has(member.id)
+                                ? "bg-accent-soft text-accent"
+                                : "bg-bg text-ink-faint"
                           }`}
                         >
-                          {(member.first_login_at ? "active" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
+                          {(signedUpIds.has(member.id) ? "signed up" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
                         </span>
                       </td>
                     </tr>

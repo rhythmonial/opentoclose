@@ -11,6 +11,7 @@ import { AutoSaveForm } from "./AutoSaveForm";
 import { PayLink } from "./PayLink";
 import { PasswordInput, UsernameInput } from "./PasswordInput";
 import { TeamOwner } from "./TeamOwner";
+import { CopyAccessLink } from "@/components/CopyAccessLink";
 import { auditReportLink } from "@/lib/auditReportFile";
 import { UpsellFields } from "./UpsellFields";
 import { AuditEmails } from "./AuditEmails";
@@ -128,6 +129,9 @@ export default async function AuditRequestPage({
               )}
             </div>
             <div className="border-t border-border-soft pt-4">
+              <div className="mb-2 flex justify-end">
+                <CopyAccessLink kind="owner" auditId={r.id} label="Copy owner-details link" />
+              </div>
               <TeamOwner
                 auditId={r.id}
                 owner={owner}

@@ -164,6 +164,39 @@ export type Database = {
         }
         Relationships: []
       }
+      access_links: {
+        Row: {
+          token: string
+          kind: string
+          audit_id: string | null
+          client_account_id: string | null
+          user_id: string | null
+          expires_at: string
+          used_at: string | null
+          created_at: string
+        }
+        Insert: {
+          token?: string
+          kind: string
+          audit_id?: string | null
+          client_account_id?: string | null
+          user_id?: string | null
+          expires_at?: string
+          used_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          token?: string
+          kind?: string
+          audit_id?: string | null
+          client_account_id?: string | null
+          user_id?: string | null
+          expires_at?: string
+          used_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
