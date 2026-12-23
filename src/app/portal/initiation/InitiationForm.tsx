@@ -115,15 +115,8 @@ export function InitiationForm({
       )}
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAnswers(Object.fromEntries(items.map((t) => [t.key, "confirm" as const])))}
-            className="rounded-lg border border-success bg-success-soft px-3.5 py-2 text-sm font-semibold text-success hover:bg-success hover:text-white"
-          >
-            Accept all
-          </button>
           {canAssign && !assigned && teammates.length > 0 && (
-            <span className="ml-auto flex items-center gap-2">
+            <span className="flex items-center gap-2">
               {teammates.length > 1 && (
                 <select
                   value={pick}
@@ -148,6 +141,13 @@ export function InitiationForm({
               </button>
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setAnswers(Object.fromEntries(items.map((t) => [t.key, "confirm" as const])))}
+            className="ml-auto rounded-lg border border-success bg-success-soft px-3.5 py-2 text-sm font-semibold text-success hover:bg-success hover:text-white"
+          >
+            Accept all
+          </button>
         </div>
       )}
       {pillars.map((pillar) => (
