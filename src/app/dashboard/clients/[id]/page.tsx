@@ -658,180 +658,6 @@ export default async function ClientDetailPage({
         </div>
       )}
 
-      <InitiationSummary
-        initiation={initiation}
-        otcPassword={otcCredentials?.password ?? null}
-        existingForm={
-          account.setup_path === "existing"
-            ? {
-                href: `/portal/initiation?as=${account.id}`,
-                sentAt: initiatedAt,
-                detail: initiatedAt
-                  ? `Sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}: ${
-                      Object.values(initiationAnswers).filter((x) => x === "confirm").length
-                    } go ahead, ${Object.values(initiationAnswers).filter((x) => x === "deny").length} to discuss`
-                  : "Their Setup Initiation isn't sent yet",
-              }
-            : undefined
-        }
-        planLabel={planLabel}
-        plan={
-          <>
-      {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
-      <form action={updateSetupPath} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
-        <input type="hidden" name="account_id" value={account.id} />
-        <label htmlFor="setup_path" className="font-semibold text-ink">
-          Setup type
-        </label>
-        <select
-          id="setup_path"
-          name="setup_path"
-          defaultValue={account.setup_path === "existing" ? "existing" : "custom"}
-          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="custom">New Setup (founding member)</option>
-          <option value="existing">Existing Setup (from an audit)</option>
-        </select>
-        <label htmlFor="audit_id" className="font-semibold text-ink">
-          Audit
-        </label>
-        <select
-          id="audit_id"
-          name="audit_id"
-          defaultValue={linkedAudit?.id ?? ""}
-          className="max-w-[260px] rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="">None</option>
-          {(auditChoices ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.team_name || a.name}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-          Save
-        </button>
-        <span className="text-xs text-ink-faint">
-          Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
-        </span>
-      </form>
-      {/* New setups: founding pricing (or a demo account that's never
-          billed), used at their next checkout. */}
-      {account.setup_path !== "existing" && (
-      <form action={updatePriceOffer} className="flex flex-wrap items-center gap-2 border-t border-border-soft px-5 py-3 text-sm">
-        <input type="hidden" name="account_id" value={account.id} />
-        <label htmlFor="price_offer" className="font-semibold text-ink">
-          Pricing
-        </label>
-        <select
-          id="price_offer"
-          name="price_offer"
-          defaultValue={account.comped ? "comped" : (account.price_offer ?? "")}
-          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="">Not offered the Setup</option>
-          {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-          <option value="comped">Demo account (never billed)</option>
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-          Save
-        </button>
-        <span className="text-xs text-ink-faint">
-          Used at their next checkout.
-        </span>
-      </form>
-      )}
-          </>
-        }
-      />
-
-
-      <details className="mt-4 rounded-xl border border-border bg-surface">
-        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
-          <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
-        </summary>
-        <div className="border-t border-border-soft px-5 py-3">
-        {canDelete && (
-          <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
-            {linkedAudit && (
-              <CopyAccessLink kind="owner" auditId={linkedAudit.id} label="Copy owner-details link" className="mr-auto" />
-            )}
-            <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />
-          </div>
-        )}
-        {(members ?? []).length === 0 ? (
-          <p className="text-sm text-ink-soft">No team members yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                  <th className="py-1.5 pr-5">Role</th>
-                  <th className="py-1.5 pr-5">First name</th>
-                  <th className="py-1.5 pr-5">Last name</th>
-                  <th className="py-1.5 pr-5">Email</th>
-                  <th className="py-1.5 pr-5">Phone</th>
-                  <th className="py-1.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {(members ?? []).map((member) => {
-                  const person = memberDetails(member);
-                  return (
-                    <tr key={member.id}>
-                      <td className="py-1.5 pr-5 font-semibold text-ink">
-                        {ROLE_LABEL[member.role] ?? member.role}
-                      </td>
-                      <td className="py-1.5 pr-5 text-ink">{person.first || "—"}</td>
-                      <td className="py-1.5 pr-5 text-ink">{person.last || "—"}</td>
-                      <td className="py-1.5 pr-5 text-ink-soft">
-                        {member.email ? (
-                          <a href={`mailto:${member.email}`} className="hover:text-accent">
-                            {member.email}
-                          </a>
-                        ) : (
-                          "Pending"
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap py-1.5 pr-5 text-ink-soft">
-                        {person.phone ? (
-                          <a href={`tel:${person.phone.replace(/\D/g, "")}`} className="hover:text-accent">
-                            {formatPhone(person.phone)}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap py-1.5 text-right">
-                        {canDelete && !signedUpIds.has(member.id) && (
-                          <CopyAccessLink kind="welcome" userId={member.id} label="Copy sign-up link" className="mr-2 align-middle" />
-                        )}
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold font-caption tracking-wide ${
-                            signedUpIds.has(member.id)
-                              ? "bg-success-soft text-success"
-                              : invitedIds.has(member.id)
-                                ? "bg-accent-soft text-accent"
-                                : "bg-bg text-ink-faint"
-                          }`}
-                        >
-                          {(signedUpIds.has(member.id) ? "signed up" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        </div>
-      </details>
-
       <details open={Boolean(libmsg || libok) || undefined} className="mt-4 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">
@@ -1065,6 +891,178 @@ export default async function ClientDetailPage({
         )}
       </details>
 
+      <details className="mt-4 rounded-xl border border-border bg-surface">
+        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
+          <span className="text-[15px] font-bold text-ink">Team Members ({members?.length ?? 0})</span>
+        </summary>
+        <div className="border-t border-border-soft px-5 py-3">
+        {canDelete && (
+          <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
+            {linkedAudit && (
+              <CopyAccessLink kind="owner" auditId={linkedAudit.id} label="Copy owner-details link" className="mr-auto" />
+            )}
+            <AddTeamMemberButton accountId={account.id} hasOwner={(members ?? []).some((m) => m.role === "client_owner")} />
+          </div>
+        )}
+        {(members ?? []).length === 0 ? (
+          <p className="text-sm text-ink-soft">No team members yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                  <th className="py-1.5 pr-5">Role</th>
+                  <th className="py-1.5 pr-5">First name</th>
+                  <th className="py-1.5 pr-5">Last name</th>
+                  <th className="py-1.5 pr-5">Email</th>
+                  <th className="py-1.5 pr-5">Phone</th>
+                  <th className="py-1.5" />
+                </tr>
+              </thead>
+              <tbody>
+                {(members ?? []).map((member) => {
+                  const person = memberDetails(member);
+                  return (
+                    <tr key={member.id}>
+                      <td className="py-1.5 pr-5 font-semibold text-ink">
+                        {ROLE_LABEL[member.role] ?? member.role}
+                      </td>
+                      <td className="py-1.5 pr-5 text-ink">{person.first || "—"}</td>
+                      <td className="py-1.5 pr-5 text-ink">{person.last || "—"}</td>
+                      <td className="py-1.5 pr-5 text-ink-soft">
+                        {member.email ? (
+                          <a href={`mailto:${member.email}`} className="hover:text-accent">
+                            {member.email}
+                          </a>
+                        ) : (
+                          "Pending"
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-1.5 pr-5 text-ink-soft">
+                        {person.phone ? (
+                          <a href={`tel:${person.phone.replace(/\D/g, "")}`} className="hover:text-accent">
+                            {formatPhone(person.phone)}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-1.5 text-right">
+                        {canDelete && !signedUpIds.has(member.id) && (
+                          <CopyAccessLink kind="welcome" userId={member.id} label="Copy sign-up link" className="mr-2 align-middle" />
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold font-caption tracking-wide ${
+                            signedUpIds.has(member.id)
+                              ? "bg-success-soft text-success"
+                              : invitedIds.has(member.id)
+                                ? "bg-accent-soft text-accent"
+                                : "bg-bg text-ink-faint"
+                          }`}
+                        >
+                          {(signedUpIds.has(member.id) ? "signed up" : invitedIds.has(member.id) ? "invited" : "not invited").toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        </div>
+      </details>
+
+      <InitiationSummary
+        initiation={initiation}
+        otcPassword={otcCredentials?.password ?? null}
+        existingForm={
+          account.setup_path === "existing"
+            ? {
+                href: `/portal/initiation?as=${account.id}`,
+                sentAt: initiatedAt,
+                detail: initiatedAt
+                  ? `Sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}: ${
+                      Object.values(initiationAnswers).filter((x) => x === "confirm").length
+                    } go ahead, ${Object.values(initiationAnswers).filter((x) => x === "deny").length} to discuss`
+                  : "Their Setup Initiation isn't sent yet",
+              }
+            : undefined
+        }
+        planLabel={planLabel}
+        plan={
+          <>
+      {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
+      <form action={updateSetupPath} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
+        <input type="hidden" name="account_id" value={account.id} />
+        <label htmlFor="setup_path" className="font-semibold text-ink">
+          Setup type
+        </label>
+        <select
+          id="setup_path"
+          name="setup_path"
+          defaultValue={account.setup_path === "existing" ? "existing" : "custom"}
+          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="custom">New Setup (founding member)</option>
+          <option value="existing">Existing Setup (from an audit)</option>
+        </select>
+        <label htmlFor="audit_id" className="font-semibold text-ink">
+          Audit
+        </label>
+        <select
+          id="audit_id"
+          name="audit_id"
+          defaultValue={linkedAudit?.id ?? ""}
+          className="max-w-[260px] rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="">None</option>
+          {(auditChoices ?? []).map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.team_name || a.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Save
+        </button>
+        <span className="text-xs text-ink-faint">
+          Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
+        </span>
+      </form>
+      {/* New setups: founding pricing (or a demo account that's never
+          billed), used at their next checkout. */}
+      {account.setup_path !== "existing" && (
+      <form action={updatePriceOffer} className="flex flex-wrap items-center gap-2 border-t border-border-soft px-5 py-3 text-sm">
+        <input type="hidden" name="account_id" value={account.id} />
+        <label htmlFor="price_offer" className="font-semibold text-ink">
+          Pricing
+        </label>
+        <select
+          id="price_offer"
+          name="price_offer"
+          defaultValue={account.comped ? "comped" : (account.price_offer ?? "")}
+          className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
+        >
+          <option value="">Not offered the Setup</option>
+          {Object.entries(PRICE_OFFER_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+          <option value="comped">Demo account (never billed)</option>
+        </select>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
+          Save
+        </button>
+        <span className="text-xs text-ink-faint">
+          Used at their next checkout.
+        </span>
+      </form>
+      )}
+          </>
+        }
+      />
       </UrlDetails>
 
       <section className="mt-9">

@@ -69,7 +69,7 @@ export function InitiationSummary({
   planLabel?: string;
 }) {
   return (
-    <details className="mt-5 rounded-xl border border-border bg-surface">
+    <details className="mt-4 rounded-xl border border-border bg-surface">
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
         <span className="text-[15px] font-bold text-ink">Setup details</span>
         <span className="flex items-center gap-3">
