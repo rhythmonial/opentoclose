@@ -14,7 +14,9 @@ export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
   const [name, setName] = useState("");
   const [team, setTeam] = useState("");
   const [phone, setPhone] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
   const [access, setAccess] = useState("");
+  const [isOwner, setIsOwner] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   // The text to send: shown with where their login goes; copied without
   // that, so they paste it and add their username and password.
@@ -72,8 +74,54 @@ export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
         </span>
         <textarea name="frustrations" required rows={4} maxLength={4000} className={INPUT} />
       </label>
+      {/* The audit (and the setup after it) needs the account owner: only
+          their login sees and changes everything. */}
       <label className="flex flex-col gap-1.5 sm:col-span-2">
-        <span className="text-sm font-medium text-ink">Your OTC Login Credentials</span>
+        <span className="text-sm font-medium text-ink">Are you the owner of your OTC account?</span>
+        <select name="is_owner" required value={isOwner} onChange={(e) => setIsOwner(e.target.value)} className={INPUT}>
+          <option value="" disabled>
+            Select one
+          </option>
+          <option value="yes">Yes, I&rsquo;m the account owner</option>
+          <option value="no">No, I&rsquo;m on the team</option>
+        </select>
+      </label>
+      {isOwner === "no" && (
+        <>
+          <p className="-mt-1 text-xs text-ink-faint sm:col-span-2">
+            Who owns the account? We work in the owner&rsquo;s login, and they can add the rest of the team later.
+          </p>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-ink">Account Owner&rsquo;s First Name</span>
+            <input name="owner_first_name" required maxLength={100} autoComplete="off" className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-ink">Account Owner&rsquo;s Last Name</span>
+            <input name="owner_last_name" required maxLength={100} autoComplete="off" className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-ink">Account Owner&rsquo;s Email</span>
+            <input name="owner_email" type="email" required maxLength={200} autoComplete="off" className={INPUT} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-ink">Account Owner&rsquo;s Phone</span>
+            <input
+              name="owner_phone"
+              type="tel"
+              inputMode="numeric"
+              required
+              autoComplete="off"
+              pattern="\d{3}-\d{3}-\d{4}"
+              title="A 10-digit phone number: xxx-xxx-xxxx"
+              value={ownerPhone}
+              onChange={(e) => setOwnerPhone(formatPhone(e.target.value))}
+              className={INPUT}
+            />
+          </label>
+        </>
+      )}
+      <label className="flex flex-col gap-1.5 sm:col-span-2">
+        <span className="text-sm font-medium text-ink">The Account Owner&rsquo;s OTC Login Credentials</span>
         <select
           name="access_method"
           required
@@ -94,11 +142,11 @@ export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
       {access === "provide_below" && (
         <>
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">OTC Username</span>
+            <span className="text-sm font-medium text-ink">Owner&rsquo;s OTC Username</span>
             <input name="otc_username" required maxLength={200} autoComplete="off" className={INPUT} />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">OTC Password</span>
+            <span className="text-sm font-medium text-ink">Owner&rsquo;s OTC Password</span>
             <span className="relative">
               <input
                 name="otc_password"
@@ -124,7 +172,8 @@ export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
             </span>
           </label>
           <p className="-mt-1 text-xs text-ink-faint sm:col-span-2">
-            Your password is encrypted when it&rsquo;s saved and only used for your audit.
+            It has to be the account owner&rsquo;s login, not a team member&rsquo;s. The password is encrypted when
+            it&rsquo;s saved and only used for your audit and setup.
           </p>
         </>
       )}
@@ -138,7 +187,7 @@ export function AuditForm({ fee, offer }: { fee: number; offer: string }) {
           <p className="mt-2 flex items-start gap-2 rounded-md bg-surface px-3 py-2 font-medium">
             <CopyIcon text={opening} />
             <span>
-              {opening}(add username), (add password)
+              {opening}(add the owner&rsquo;s username), (add the owner&rsquo;s password)
             </span>
           </p>
         </div>

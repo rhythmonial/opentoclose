@@ -7,6 +7,8 @@ import { ACCESS_METHODS, AUDIT_TEXT_NUMBER, auditClosed, auditFeeFor, isPastClie
 import { auditCheckoutUrl } from "@/lib/auditCheckout";
 import { siteOrigin } from "@/lib/site-origin";
 import { encryptCredential } from "@/lib/auditCredentials";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { setOwnerContact } from "@/lib/ownerContact";
 
 const text = (form: FormData, key: string, max = 200) =>
   String(form.get(key) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -22,6 +24,13 @@ export async function submitAuditRequest(form: FormData) {
   const access = text(form, "access_method", 40);
   const username = text(form, "otc_username");
   const password = String(form.get("otc_password") ?? "").slice(0, 200);
+  const isOwner = text(form, "is_owner", 5);
+  const owner = {
+    first_name: text(form, "owner_first_name", 100),
+    last_name: text(form, "owner_last_name", 100),
+    email: text(form, "owner_email").toLowerCase(),
+    phone: text(form, "owner_phone", 40),
+  };
   const row = {
     id: crypto.randomUUID(),
     name: text(form, "name", 120),
@@ -41,7 +50,10 @@ export async function submitAuditRequest(form: FormData) {
     !row.team_name ||
     !row.frustrations ||
     !ACCESS_METHODS.some((a) => a.value === access) ||
-    (access === "provide_below" && (!username || !password))
+    (access === "provide_below" && (!username || !password)) ||
+    (isOwner !== "yes" && isOwner !== "no") ||
+    (isOwner === "no" &&
+      (!owner.first_name || !owner.last_name || !/^\S+@\S+\.\S+$/.test(owner.email) || !/^\d{3}-\d{3}-\d{4}$/.test(owner.phone)))
   ) {
     redirect(`${back}error=Please+fill+in+every+required+field.`);
   }
@@ -57,6 +69,17 @@ export async function submitAuditRequest(form: FormData) {
   const { error } = await supabase.from("audit_requests").insert(row);
   if (error) redirect(`${back}error=Something+went+wrong.+Please+try+again.`);
 
+  // The account owner, as the audit's owner contact (the requester when
+  // it's them).
+  const ownerPerson =
+    isOwner === "yes"
+      ? (() => {
+          const [first = "", ...rest] = row.name.split(" ");
+          return { first_name: first, last_name: rest.join(" "), email: row.email.toLowerCase(), phone: row.phone };
+        })()
+      : owner;
+  await setOwnerContact(createAdminClient(), row.id, { ...ownerPerson, company: row.team_name });
+
   // The login itself stays out of email (it's on the admin page).
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app";
   await sendEmail({
@@ -66,7 +89,10 @@ export async function submitAuditRequest(form: FormData) {
     body: [
       `${row.name} (${row.email}, ${row.phone})`,
       row.team_name,
-      `Login: ${access === "provide_below" ? "provided on the form (see the admin page)" : `they'll text it to ${AUDIT_TEXT_NUMBER}`}`,
+      isOwner === "yes"
+        ? "They're the account owner."
+        : `Account owner: ${owner.first_name} ${owner.last_name} (${owner.email}, ${owner.phone})`,
+      `Owner's login: ${access === "provide_below" ? "provided on the form (see the admin page)" : `they'll text it to ${AUDIT_TEXT_NUMBER}`}`,
       "",
       `About their setup:\n${row.frustrations}`,
     ].join("\n"),
