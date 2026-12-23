@@ -126,6 +126,7 @@ export async function recordCheckout(db: Db, session: Stripe.Checkout.Session) {
       description: description || meta.kind || "Payment",
       kind: session.payment_link ? "payment_link" : (meta.kind ?? (auditId ? "audit" : "")),
       stripe_session_id: session.id,
+      stripe_payment_intent: typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null),
       client_account_id: await accountFor(db, email, meta.client_id),
       audit_id: auditId,
       paid_at: new Date((session.created ?? Date.now() / 1000) * 1000).toISOString(),
@@ -158,6 +159,7 @@ export async function recordInvoice(db: Db, invoice: Stripe.Invoice) {
       description: invoice.lines?.data?.[0]?.description ?? "Monthly access",
       kind: "renewal",
       stripe_invoice_id: invoice.id,
+      stripe_payment_intent: await invoicePaymentIntent(invoice.id),
       client_account_id: await accountFor(db, email),
       paid_at: new Date((invoice.status_transitions?.paid_at ?? invoice.created) * 1000).toISOString(),
     });
@@ -183,4 +185,57 @@ export async function backfillContactPayments(db: Db): Promise<number | null> {
   }
   await db.from("app_settings").upsert({ key: "contact_payments_backfilled", value: new Date().toISOString(), updated_at: new Date().toISOString() });
   return count;
+}
+
+const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : (x?.id ?? null));
+
+async function invoicePaymentIntent(invoiceId: string): Promise<string | null> {
+  try {
+    const { data } = await getStripe().invoicePayments.list({ invoice: invoiceId, limit: 1 });
+    return idOf(data[0]?.payment?.payment_intent);
+  } catch {
+    return null;
+  }
+}
+
+// A refund in Stripe onto the payment in the contact's history (if it's one
+// of ours): its refunded amount becomes the charge's total refunded.
+export async function recordRefund(db: Db, charge: Stripe.Charge) {
+  try {
+    const pi = idOf(charge.payment_intent);
+    if (!pi) return;
+    let { data: row } = await db.from("contact_payments").select("id").eq("stripe_payment_intent", pi).maybeSingle();
+    if (!row) {
+      // Recorded before payments kept their Stripe payment: find it by its
+      // checkout or invoice.
+      const stripe = getStripe();
+      const { data: sessions } = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
+      if (sessions[0]) {
+        row = (await db.from("contact_payments").select("id").eq("stripe_session_id", sessions[0].id).maybeSingle()).data;
+      }
+      if (!row) {
+        const { data: paid } = await stripe.invoicePayments.list({ payment: { type: "payment_intent", payment_intent: pi }, limit: 1 });
+        const invoiceId = idOf(paid[0]?.invoice);
+        if (invoiceId) row = (await db.from("contact_payments").select("id").eq("stripe_invoice_id", invoiceId).maybeSingle()).data;
+      }
+    }
+    if (!row) return;
+    await db.from("contact_payments").update({ refunded_cents: charge.amount_refunded, stripe_payment_intent: pi }).eq("id", row.id);
+  } catch (err) {
+    console.error(`Couldn't record the refund on ${charge.id}:`, err);
+  }
+}
+
+// Refunds made in the last few days (from the daily check), in case the
+// webhook doesn't send refunds.
+export async function syncRecentRefunds(db: Db): Promise<number> {
+  const stripe = getStripe();
+  const since = Math.floor(Date.now() / 1000) - 3 * 86400;
+  const charges = new Set<string>();
+  for await (const refund of stripe.refunds.list({ created: { gte: since }, limit: 100 })) {
+    const id = idOf(refund.charge);
+    if (id && refund.status !== "failed" && refund.status !== "canceled") charges.add(id);
+  }
+  for (const id of charges) await recordRefund(db, await stripe.charges.retrieve(id));
+  return charges.size;
 }

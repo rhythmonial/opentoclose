@@ -1,12 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hoursUsedBy, withRemaining } from "@/lib/hourLots";
 import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
-import { backfillContactPayments } from "@/lib/contactPayments";
+import { backfillContactPayments, syncRecentRefunds } from "@/lib/contactPayments";
 
 // Run daily by Vercel (vercel.json). Hours are good for 12 months: a month
 // before a batch runs out with hours left, Josie gets an email; when it runs
 // out, what's left is taken off the account (and she's told). Also, once,
-// puts payments already in Stripe onto their contacts. With
+// puts payments already in Stripe onto their contacts, and every day picks
+// up recent refunds. With
 // CRON_SECRET set, only Vercel's own call is accepted.
 const WARN_DAYS = 30;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -89,5 +90,12 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("Couldn't backfill contact payments:", err);
   }
-  return Response.json({ accounts: accountIds.length, warnings: warnings.length, expired: expired.length, backfilled });
+  // Refunds from the last few days onto their contacts' payments.
+  let refunds = 0;
+  try {
+    refunds = await syncRecentRefunds(db);
+  } catch (err) {
+    console.error("Couldn't sync refunds:", err);
+  }
+  return Response.json({ accounts: accountIds.length, warnings: warnings.length, expired: expired.length, backfilled, refunds });
 }

@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { addHourLot } from "@/lib/hourLots";
-import { recordCheckout, recordInvoice } from "@/lib/contactPayments";
+import { recordCheckout, recordInvoice, recordRefund } from "@/lib/contactPayments";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_PRICES } from "@/lib/pricing";
@@ -54,6 +54,10 @@ export async function POST(request: Request) {
 
   // The monthly access fee: renewals are logged as payments, and every
   // change to a subscription (canceled, renewed, payment failed) is saved.
+  // A refund: onto the payment in the contact's history.
+  if (event.type === "charge.refunded") {
+    await recordRefund(createAdminClient(), event.data.object);
+  }
   if (event.type === "invoice.paid") {
     const error = await logRenewal(event.data.object);
     if (error) return new Response(error, { status: 500 });
