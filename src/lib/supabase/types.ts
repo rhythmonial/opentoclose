@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      staff_tasks: {
+        Row: {
+          id: string
+          owner_id: string
+          title: string
+          notes: string
+          due_date: string | null
+          recurrence: string
+          client_account_id: string | null
+          done_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id: string
+          title: string
+          notes?: string
+          due_date?: string | null
+          recurrence?: string
+          client_account_id?: string | null
+          done_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          title?: string
+          notes?: string
+          due_date?: string | null
+          recurrence?: string
+          client_account_id?: string | null
+          done_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       integrations: {
         Row: {
           provider: string
