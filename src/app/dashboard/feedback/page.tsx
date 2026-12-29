@@ -44,7 +44,7 @@ export default async function FeedbackPage() {
               Email them
             </button>
           </div>
-          <p className="text-xs text-ink-faint">Everyone picked gets a link to the feedback page in their portal. ItThey get a link to their portal&rsquo;s feedback page. It&rsquo;s logged in Communications.rsquo;s logged in Communications.</p>
+          <p className="text-xs text-ink-faint">Everyone picked gets a link to the feedback page in their portal. It&rsquo;s logged in Communications.</p>
         </form>
       </div>
 
