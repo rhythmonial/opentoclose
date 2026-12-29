@@ -35,3 +35,12 @@ export const shortDay = (d: string | null | undefined) =>
       })
     : "";
 export const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+// A date and time typed in Eastern time ("2026-12-29T10:00") as an instant.
+export function easternToISO(local: string): string {
+  const guess = new Date(`${local}:00Z`);
+  if (Number.isNaN(guess.getTime())) return new Date().toISOString();
+  // What Eastern time reads at that UTC instant, and the gap between them.
+  const shown = new Date(guess.toLocaleString("en-US", { timeZone: TZ }) + " UTC");
+  return new Date(guess.getTime() + (guess.getTime() - shown.getTime())).toISOString();
+}

@@ -14,6 +14,189 @@ export type Database = {
   }
   public: {
     Tables: {
+      intake_responses: {
+        Row: {
+          id: string
+          form_id: string
+          client_account_id: string
+          submitted_by: string | null
+          answers: Json
+          submitted_at: string
+        }
+        Insert: {
+          id?: string
+          form_id: string
+          client_account_id: string
+          submitted_by?: string | null
+          answers?: Json
+          submitted_at?: string
+        }
+        Update: {
+          id?: string
+          form_id?: string
+          client_account_id?: string
+          submitted_by?: string | null
+          answers?: Json
+          submitted_at?: string
+        }
+        Relationships: []
+      }
+      intake_forms: {
+        Row: {
+          id: string
+          title: string
+          description: string
+          fields: Json
+          active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          description?: string
+          fields?: Json
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          description?: string
+          fields?: Json
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      client_offboarding: {
+        Row: {
+          client_account_id: string
+          steps: Json
+          notes: string
+          started_at: string
+          completed_at: string | null
+        }
+        Insert: {
+          client_account_id: string
+          steps?: Json
+          notes?: string
+          started_at?: string
+          completed_at?: string | null
+        }
+        Update: {
+          client_account_id?: string
+          steps?: Json
+          notes?: string
+          started_at?: string
+          completed_at?: string | null
+        }
+        Relationships: []
+      }
+      client_feedback: {
+        Row: {
+          id: string
+          client_account_id: string | null
+          submitted_by: string | null
+          name: string
+          rating: number | null
+          comment: string
+          source: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          client_account_id?: string | null
+          submitted_by?: string | null
+          name?: string
+          rating?: number | null
+          comment?: string
+          source?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_account_id?: string | null
+          submitted_by?: string | null
+          name?: string
+          rating?: number | null
+          comment?: string
+          source?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      client_deliverables: {
+        Row: {
+          id: string
+          client_account_id: string
+          title: string
+          notes: string
+          due_date: string | null
+          status: string
+          delivered_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          client_account_id: string
+          title: string
+          notes?: string
+          due_date?: string | null
+          status?: string
+          delivered_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_account_id?: string
+          title?: string
+          notes?: string
+          due_date?: string | null
+          status?: string
+          delivered_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      client_communications: {
+        Row: {
+          id: string
+          client_account_id: string
+          channel: string
+          direction: string
+          subject: string
+          body: string
+          occurred_at: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          client_account_id: string
+          channel?: string
+          direction?: string
+          subject?: string
+          body?: string
+          occurred_at?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_account_id?: string
+          channel?: string
+          direction?: string
+          subject?: string
+          body?: string
+          occurred_at?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       staff_tasks: {
         Row: {
           id: string

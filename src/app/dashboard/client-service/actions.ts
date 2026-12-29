@@ -1,0 +1,276 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail } from "@/lib/email";
+import { easternToISO, staffUser } from "@/lib/staff";
+import { OFFBOARDING_STEPS, type IntakeField } from "@/lib/clientService";
+import type { Json } from "@/lib/supabase/types";
+
+// The Clients tab: communications, deliverables, feedback, offboarding and
+// intake forms. Staff only.
+const UUID = /^[0-9a-f-]{36}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const str = (f: FormData, k: string, max = 4000) => String(f.get(k) ?? "").trim().slice(0, max);
+
+function refresh(...paths: string[]) {
+  for (const p of paths) revalidatePath(p);
+  revalidatePath("/dashboard");
+}
+
+// --- Communications ---
+export async function logCommunication(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const channel = str(form, "channel");
+  const when = str(form, "occurred_at");
+  const supabase = await createClient();
+  await supabase.from("client_communications").insert({
+    client_account_id: account,
+    channel: ["email", "call", "meeting", "text", "note"].includes(channel) ? channel : "note",
+    direction: str(form, "direction") === "in" ? "in" : "out",
+    subject: str(form, "subject", 300),
+    body: str(form, "body"),
+    occurred_at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? easternToISO(when) : new Date().toISOString(),
+    created_by: me.id,
+  });
+  refresh("/dashboard/communications", `/dashboard/clients/${account}`);
+}
+
+export async function deleteCommunication(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("client_communications").delete().eq("id", id);
+  refresh("/dashboard/communications");
+}
+
+// --- Deliverables ---
+const STATUSES = ["not_started", "in_progress", "delivered", "approved"];
+export async function addDeliverable(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  const title = str(form, "title", 300);
+  if (!me || !UUID.test(account) || !title) return;
+  const due = str(form, "due_date");
+  const supabase = await createClient();
+  await supabase.from("client_deliverables").insert({
+    client_account_id: account,
+    title,
+    notes: str(form, "notes"),
+    due_date: DATE.test(due) ? due : null,
+  });
+  refresh("/dashboard/deliverables");
+}
+
+export async function updateDeliverable(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  const status = str(form, "status");
+  const patch: { status?: string; delivered_at?: string | null; title?: string; notes?: string; due_date?: string | null } = {};
+  if (STATUSES.includes(status)) {
+    patch.status = status;
+    patch.delivered_at = status === "delivered" || status === "approved" ? new Date().toISOString() : null;
+  }
+  if (form.has("title") && str(form, "title", 300)) patch.title = str(form, "title", 300);
+  if (form.has("notes")) patch.notes = str(form, "notes");
+  if (form.has("due_date")) {
+    const due = str(form, "due_date");
+    patch.due_date = DATE.test(due) ? due : null;
+  }
+  // Keep the first delivery date when moving from Delivered to Approved.
+  if (patch.status === "approved") {
+    const { data } = await supabase.from("client_deliverables").select("delivered_at").eq("id", id).single();
+    if (data?.delivered_at) patch.delivered_at = data.delivered_at;
+  }
+  await supabase.from("client_deliverables").update(patch).eq("id", id);
+  refresh("/dashboard/deliverables");
+}
+
+export async function deleteDeliverable(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("client_deliverables").delete().eq("id", id);
+  refresh("/dashboard/deliverables");
+}
+
+// --- Feedback (staff entering feedback they got another way) ---
+export async function addFeedback(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const rating = Number(str(form, "rating"));
+  const supabase = await createClient();
+  await supabase.from("client_feedback").insert({
+    client_account_id: account,
+    name: str(form, "name", 200),
+    rating: rating >= 1 && rating <= 5 ? rating : null,
+    comment: str(form, "comment"),
+    source: "staff",
+  });
+  refresh("/dashboard/feedback");
+}
+
+export async function deleteFeedback(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("client_feedback").delete().eq("id", id);
+  refresh("/dashboard/feedback");
+}
+
+// --- Offboarding ---
+export async function startOffboarding(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const supabase = await createClient();
+  await supabase.from("client_offboarding").upsert({ client_account_id: account }, { onConflict: "client_account_id", ignoreDuplicates: true });
+  refresh("/dashboard/offboarding");
+}
+
+export async function toggleOffboardingStep(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  const step = str(form, "step");
+  if (!me || !UUID.test(account) || !OFFBOARDING_STEPS.some((s) => s.key === step)) return;
+  const supabase = await createClient();
+  const { data } = await supabase.from("client_offboarding").select("steps").eq("client_account_id", account).single();
+  const steps = { ...((data?.steps as Record<string, string>) ?? {}) };
+  if (steps[step]) delete steps[step];
+  else steps[step] = new Date().toISOString();
+  await supabase.from("client_offboarding").update({ steps }).eq("client_account_id", account);
+  refresh("/dashboard/offboarding");
+}
+
+export async function saveOffboardingNotes(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const supabase = await createClient();
+  await supabase.from("client_offboarding").update({ notes: str(form, "notes") }).eq("client_account_id", account);
+  refresh("/dashboard/offboarding");
+}
+
+// Finished: the account is marked Completed (it moves to Projects > Done).
+export async function completeOffboarding(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const supabase = await createClient();
+  const now = new Date().toISOString();
+  await supabase.from("client_offboarding").update({ completed_at: now }).eq("client_account_id", account);
+  const outcome = str(form, "outcome", 300);
+  await supabase
+    .from("client_accounts")
+    .update({ status: "completed", ...(outcome ? { outcome } : {}) })
+    .eq("id", account);
+  refresh("/dashboard/offboarding", "/dashboard/clients", "/dashboard/projects", `/dashboard/clients/${account}`);
+}
+
+export async function cancelOffboarding(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const supabase = await createClient();
+  await supabase.from("client_offboarding").delete().eq("client_account_id", account);
+  refresh("/dashboard/offboarding");
+}
+
+// --- Intake forms ---
+export async function createIntakeForm() {
+  const me = await staffUser();
+  if (!me) return { error: "Staff only." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("intake_forms")
+    .insert({ title: "New intake form", fields: [] })
+    .select("id")
+    .single();
+  if (error || !data) return { error: error?.message ?? "Couldn't make the form." };
+  refresh("/dashboard/intake");
+  return { id: data.id };
+}
+
+export async function saveIntakeForm(input: { id: string; title: string; description: string; active: boolean; fields: IntakeField[] }) {
+  const me = await staffUser();
+  if (!me || !UUID.test(input.id)) return { error: "Staff only." };
+  const title = input.title.trim().slice(0, 200);
+  if (!title) return { error: "Give the form a title." };
+  const fields = input.fields
+    .filter((f) => f.label.trim())
+    .slice(0, 100)
+    .map((f) => ({
+      id: /^[a-z0-9_-]{1,40}$/i.test(f.id) ? f.id : crypto.randomUUID().slice(0, 8),
+      label: f.label.trim().slice(0, 300),
+      help: (f.help ?? "").trim().slice(0, 500),
+      type: ["short", "long", "select", "checkbox", "date"].includes(f.type) ? f.type : "short",
+      required: Boolean(f.required),
+      options: f.type === "select" ? (f.options ?? []).map((o) => o.trim().slice(0, 200)).filter(Boolean).slice(0, 50) : [],
+    }));
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("intake_forms")
+    .update({
+      title,
+      description: input.description.trim().slice(0, 2000),
+      active: input.active,
+      fields: fields as unknown as Json,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.id);
+  if (error) return { error: error.message };
+  refresh("/dashboard/intake", "/portal");
+  return { ok: true };
+}
+
+export async function deleteIntakeForm(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("intake_forms").delete().eq("id", id);
+  refresh("/dashboard/intake");
+}
+
+// Emails the account owner a link to leave feedback, and logs it.
+export async function requestFeedback(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const db = createAdminClient();
+  const { data: owner } = await db
+    .from("profiles")
+    .select("email, first_name, name")
+    .eq("client_account_id", account)
+    .eq("role", "client_owner")
+    .maybeSingle();
+  if (!owner?.email) return;
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com").replace(/\/$/, "");
+  const first = owner.first_name || owner.name?.split(" ")[0] || "there";
+  await sendEmail({
+    to: owner.email,
+    subject: "How did your OTC setup go?",
+    heading: "We'd love your feedback",
+    body: `Hi ${first},\n\nThank you for working with us on your Open to Close setup. Would you take a minute to tell us how it went? Your feedback helps us make every setup better.`,
+    ctaLabel: "Leave feedback",
+    ctaUrl: `${site}/portal/feedback`,
+  });
+  await db.from("client_communications").insert({
+    client_account_id: account,
+    channel: "email",
+    direction: "out",
+    subject: "Asked for feedback",
+    body: `Feedback request emailed to ${owner.email}.`,
+    created_by: me.id,
+  });
+  refresh("/dashboard/feedback", "/dashboard/communications");
+}

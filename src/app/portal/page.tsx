@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { IntakeFormsCard } from "./IntakeFormsCard";
 import Link from "next/link";
 import { freeMonthDay, freeMonthStatus } from "@/lib/coupons";
 import { PLAN_PRICES } from "@/lib/pricing";
@@ -388,6 +389,7 @@ export default async function PortalPage({
 
       <div className="flex flex-col gap-6 px-4 pb-10 pt-6 sm:px-6 sm:pt-7 lg:flex-row lg:gap-8 lg:px-12 lg:pb-12">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {!isSandboxing && <IntakeFormsCard accountId={profile?.client_account_id ?? null} viewAs={viewAs ? asParam : null} />}
           {setupPath === "existing" ? (
             <ExistingSetupChecklist
               accountId={profile?.client_account_id ?? null}
