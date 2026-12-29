@@ -253,30 +253,31 @@ export async function requestFeedback(form: FormData) {
   const account = str(form, "client_account_id");
   if (!me || !UUID.test(account)) return;
   const db = createAdminClient();
-  const { data: owner } = await db
-    .from("profiles")
-    .select("email, first_name, name")
-    .eq("client_account_id", account)
-    .eq("role", "client_owner")
-    .maybeSingle();
-  if (!owner?.email) return;
+  // The people picked (checked against the account), or else the owner.
+  const picked = new Set(readPeople(form.get("people")).map((p) => p.id));
+  const { data: team } = await db.from("profiles").select("id, email, first_name, name, role").eq("client_account_id", account);
+  const to = (team ?? []).filter((p) => p.email && (picked.size ? picked.has(p.id) : p.role === "client_owner"));
+  if (!to.length) return;
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com").replace(/\/$/, "");
-  const first = owner.first_name || owner.name?.split(" ")[0] || "there";
-  await sendEmail({
-    to: owner.email,
-    subject: "How did your OTC setup go?",
-    heading: "We'd love your feedback",
-    body: `Hi ${first},\n\nThank you for working with us on your Open to Close setup. Would you take a minute to tell us how it went? Your feedback helps us make every setup better.`,
-    ctaLabel: "Leave feedback",
-    ctaUrl: `${site}/portal/feedback`,
-  });
+  for (const person of to) {
+    const first = person.first_name || person.name?.split(" ")[0] || "there";
+    await sendEmail({
+      to: person.email!,
+      subject: "How did your OTC setup go?",
+      heading: "We'd love your feedback",
+      body: `Hi ${first},\n\nThank you for working with us on your Open to Close setup. Would you take a minute to tell us how it went? Your feedback helps us make every setup better.`,
+      ctaLabel: "Leave feedback",
+      ctaUrl: `${site}/portal/feedback`,
+    });
+  }
   await db.from("client_communications").insert({
     client_account_id: account,
     channel: "email",
     direction: "out",
     subject: "Asked for feedback",
-    body: `Feedback request emailed to ${owner.email}.`,
+    body: `Feedback request emailed to ${to.map((p) => p.email).join(", ")}.`,
     created_by: me.id,
+    people: to.map((p) => ({ id: p.id, name: p.name || p.first_name || p.email, email: p.email })) as unknown as Json,
   });
   refresh("/dashboard/feedback", "/dashboard/communications");
 }

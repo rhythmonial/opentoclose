@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ClientPicker } from "@/components/ClientPicker";
+import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { requireStaffPage, shortDay, TZ } from "@/lib/staff";
 import { COMM_CHANNELS } from "@/lib/clientService";
 import { deleteCommunication, logCommunication } from "../client-service/actions";
@@ -17,6 +19,7 @@ type Item = {
   direction: "in" | "out";
   title: string;
   body: string;
+  people?: string;
   logId?: string;
 };
 
@@ -63,6 +66,7 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
       direction: l.direction === "in" ? ("in" as const) : ("out" as const),
       title: l.subject || COMM_CHANNELS[l.channel] || "Note",
       body: l.body,
+      people: parsePeople(l.people).map((p) => p.name).join(", "),
       logId: l.id,
     })),
     ...(tickets ?? [])
@@ -90,7 +94,7 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
   const when = (iso: string) =>
     new Date(iso).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   const nowLocal = new Date(new Date().toLocaleString("en-US", { timeZone: TZ })).toISOString().slice(0, 16);
-  const activeAccounts = (accounts ?? []).filter((a) => a.status !== "churned");
+  const pickable = (await clientDirectory()).filter((a) => a.status !== "churned");
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -112,16 +116,9 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
       <details className="mt-4 rounded-xl border border-border bg-surface" open={Boolean(client)}>
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Log an email, call, meeting or note</summary>
         <form action={logCommunication} className="grid grid-cols-1 gap-2 border-t border-border-soft p-4 sm:grid-cols-2">
-          <select name="client_account_id" required defaultValue={client} className={INPUT}>
-            <option value="" disabled>
-              Pick a client
-            </option>
-            {activeAccounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-[240px] flex-1">
+            <ClientPicker accounts={pickable} required defaultAccountId={client || null} />
+          </div>
           <div className="flex gap-2">
             <select name="channel" defaultValue="email" className={`${INPUT} flex-1`}>
               {Object.entries(COMM_CHANNELS).map(([v, l]) => (
@@ -165,6 +162,7 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
               <span className="ml-auto text-ink-faint">{when(it.at)}</span>
             </div>
             <div className="mt-1 text-sm font-semibold text-ink">{it.title}</div>
+            {it.people && <div className="mt-0.5 text-xs text-ink-faint">With {it.people}</div>}
             {it.body && <p className="mt-0.5 whitespace-pre-wrap text-sm text-ink-soft">{it.body}</p>}
             <div className="mt-1 flex items-center gap-3 text-xs">
               <Link href={`/dashboard/clients/${it.accountId}`} className="text-accent hover:underline">

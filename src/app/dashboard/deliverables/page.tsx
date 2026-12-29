@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ClientPicker } from "@/components/ClientPicker";
+import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { requireStaffPage, shortDay, todayISO } from "@/lib/staff";
 import { DELIVERABLE_STATUS } from "@/lib/clientService";
 import { AutoSubmitSelect } from "@/components/AutoSubmitSelect";
@@ -30,6 +32,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
   const client = (accounts ?? []).find((a) => a.id === sp.client)?.id ?? "";
   const status = sp.status && (sp.status in DELIVERABLE_STATUS || sp.status === "open") ? sp.status : "open";
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+  const pickable = (await clientDirectory()).filter((a) => a.status !== "churned" && a.status !== "completed");
   const today = todayISO();
   const isOpen = (s: string) => s === "not_started" || s === "in_progress";
   const shown = (deliverables ?? []).filter(
@@ -44,18 +47,9 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
       <h1 className="font-display text-2xl font-bold text-navy">Deliverables</h1>
 
       <form action={addDeliverable} className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3">
-        <select name="client_account_id" required defaultValue={client} className={INPUT}>
-          <option value="" disabled>
-            Client
-          </option>
-          {(accounts ?? [])
-            .filter((a) => a.status !== "churned" && a.status !== "completed")
-            .map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-        </select>
+        <div className="min-w-[240px] flex-1">
+          <ClientPicker accounts={pickable} required defaultAccountId={client || null} />
+        </div>
         <input name="title" required placeholder="What we're delivering" className={`${INPUT} min-w-[200px] flex-1`} />
         <input type="date" name="due_date" className={INPUT} aria-label="Due date" />
         <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
@@ -109,6 +103,9 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
                   )}
                   {d.delivered_at && <span className="text-ink-faint">Delivered {shortDay(d.delivered_at)}</span>}
                 </div>
+                {parsePeople(d.people).length > 0 && (
+              <div className="mt-0.5 text-xs text-ink-faint">With {parsePeople(d.people).map((p) => p.name).join(", ")}</div>
+            )}
                 {d.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-ink-soft">{d.notes}</p>}
               </div>
               <form action={updateDeliverable}>

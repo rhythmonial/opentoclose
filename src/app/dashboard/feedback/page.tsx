@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ClientPicker } from "@/components/ClientPicker";
+import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { requireStaffPage, shortDay } from "@/lib/staff";
 import { addFeedback, deleteFeedback, requestFeedback } from "../client-service/actions";
 
@@ -21,7 +23,7 @@ export default async function FeedbackPage() {
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const rated = (feedback ?? []).filter((f) => f.rating);
   const avg = rated.length ? rated.reduce((s, f) => s + (f.rating ?? 0), 0) / rated.length : null;
-  const options = (accounts ?? []).filter((a) => a.status !== "churned");
+  const pickable = (await clientDirectory()).filter((a) => a.status !== "churned");
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -35,37 +37,23 @@ export default async function FeedbackPage() {
         <form action={requestFeedback} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 sm:col-span-2">
           <div className="text-xs font-semibold text-ink-soft">Ask a client for feedback</div>
           <div className="flex flex-wrap gap-2">
-            <select name="client_account_id" required defaultValue="" className={`${INPUT} flex-1`}>
-              <option value="" disabled>
-                Pick a client
-              </option>
-              {options.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-[240px] flex-1">
+              <ClientPicker accounts={pickable} required />
+            </div>
             <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-              Email the owner
+              Email them
             </button>
           </div>
-          <p className="text-xs text-ink-faint">They get a link to their portal&rsquo;s feedback page. It&rsquo;s logged in Communications.</p>
+          <p className="text-xs text-ink-faint">Everyone picked gets a link to the feedback page in their portal. ItThey get a link to their portal&rsquo;s feedback page. It&rsquo;s logged in Communications.rsquo;s logged in Communications.</p>
         </form>
       </div>
 
       <details className="mt-4 rounded-xl border border-border bg-surface">
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Add feedback you got another way</summary>
         <form action={addFeedback} className="grid grid-cols-1 gap-2 border-t border-border-soft p-4 sm:grid-cols-3">
-          <select name="client_account_id" required defaultValue="" className={INPUT}>
-            <option value="" disabled>
-              Client
-            </option>
-            {options.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-[240px] flex-1">
+            <ClientPicker accounts={pickable} required />
+          </div>
           <input name="name" placeholder="Who said it" className={INPUT} />
           <select name="rating" defaultValue="" className={INPUT}>
             <option value="">No rating</option>
@@ -100,6 +88,9 @@ export default async function FeedbackPage() {
               <span className="text-ink-faint">{f.source === "staff" ? "Added by us" : "From their portal"}</span>
               <span className="ml-auto text-ink-faint">{shortDay(f.created_at)}</span>
             </div>
+            {parsePeople(f.people).length > 0 && (
+              <div className="mt-0.5 text-xs text-ink-faint">With {parsePeople(f.people).map((p) => p.name).join(", ")}</div>
+            )}
             {f.comment && <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{f.comment}</p>}
             <form action={deleteFeedback} className="mt-1">
               <input type="hidden" name="id" value={f.id} />

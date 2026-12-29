@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ClientPicker } from "@/components/ClientPicker";
+import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { requireStaffPage, shortDay } from "@/lib/staff";
 import { OFFBOARDING_STEPS } from "@/lib/clientService";
 import {
@@ -38,6 +40,8 @@ export default async function OffboardingPage() {
   const done = (rows ?? []).filter((r) => r.completed_at).slice(0, 20);
   const offboarding = new Set((rows ?? []).map((r) => r.client_account_id));
   const active = (accounts ?? []).filter((a) => (a.status === "active" || a.status === "paused") && !offboarding.has(a.id));
+  const activeIds = new Set(active.map((a) => a.id));
+  const pickable = (await clientDirectory()).filter((a) => activeIds.has(a.id));
   const ready = active.filter((a) => !a.comped && Number(a.hours_purchased) > 0 && (used.get(a.id) ?? 0) >= Number(a.hours_purchased));
 
   return (
@@ -45,16 +49,9 @@ export default async function OffboardingPage() {
       <h1 className="font-display text-2xl font-bold text-navy">Client Offboarding</h1>
 
       <form action={startOffboarding} className="mt-4 flex flex-wrap items-center gap-2">
-        <select name="client_account_id" required defaultValue="" className={INPUT}>
-          <option value="" disabled>
-            Pick a client to wrap up
-          </option>
-          {active.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-[240px] flex-1">
+          <ClientPicker accounts={pickable} required />
+        </div>
         <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
           Start offboarding
         </button>
@@ -99,6 +96,9 @@ export default async function OffboardingPage() {
                   Started {shortDay(r.started_at)} · {count} of {OFFBOARDING_STEPS.length} done
                 </span>
               </div>
+              {parsePeople(r.people).length > 0 && (
+              <div className="mt-0.5 text-xs text-ink-faint">With {parsePeople(r.people).map((p) => p.name).join(", ")}</div>
+            )}
               <ul className="mt-3 flex flex-col gap-1.5">
                 {OFFBOARDING_STEPS.map((s) => (
                   <li key={s.key}>
