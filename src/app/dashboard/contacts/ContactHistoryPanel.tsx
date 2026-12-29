@@ -70,12 +70,19 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
                         )}
                       </li>
                     ))}
-                    {pastMembership.length > 0 && (
-                      <li className="flex flex-col">
-                        <span className="font-semibold text-ink">Past Membership</span>
-                        <span className="text-xs text-ink-soft">Before the site</span>
-                      </li>
-                    )}
+                    {[...new Set(pastMembership.map((p) => p.description))].map((name) => {
+                      const dated = pastMembership.filter((p) => p.description === name && !p.undated).map((p) => p.paid_at).sort();
+                      return (
+                        <li key={name} className="flex flex-col">
+                          <span className="font-semibold text-ink">{name}</span>
+                          <span className="text-xs text-ink-soft">
+                            Before the site
+                            {dated.length > 0 &&
+                              ` · ${day(dated[0])}${dated.length > 1 && dated[dated.length - 1] !== dated[0] ? ` to ${day(dated[dated.length - 1])}` : ""}`}
+                          </span>
+                        </li>
+                      );
+                    })}
                     {data.audits.map((a) => (
                       <li key={a.id} className="flex flex-col">
                         <a href={`/admin/audits/${a.id}`} className="font-semibold text-accent hover:underline">
