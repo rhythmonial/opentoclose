@@ -202,6 +202,20 @@ function NavMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Opens on hover (a short delay before closing, so the pointer can move
+  // down into the menu); a click still toggles it on touch screens.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverOpen = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const hoverClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 150);
+  };
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
   const isHere = (l: { href: string; also?: string[] }) =>
     [l.href, ...(l.also ?? [])].some((h) => pathname.startsWith(h));
   const active = items.some(isHere);
@@ -232,7 +246,12 @@ function NavMenu({
     );
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div
+      ref={ref}
+      className="relative shrink-0"
+      onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen()}
+      onPointerLeave={(e) => e.pointerType === "mouse" && hoverClose()}
+    >
       <button
         type="button"
         aria-haspopup="menu"
@@ -251,8 +270,9 @@ function NavMenu({
       {open && (
         <div
           role="menu"
-          className="absolute left-0 top-full z-50 mt-2 min-w-[150px] overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+          className="absolute left-0 top-full z-50 min-w-[150px] pt-2"
         >
+          <div className="overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg">
           {items.map((link) => (
             <Link
               key={link.href}
@@ -267,6 +287,7 @@ function NavMenu({
               {bubble(link.badge, badgeTitle)}
             </Link>
           ))}
+          </div>
         </div>
       )}
     </div>
