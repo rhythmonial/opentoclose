@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { dashboardSections } from "./DashboardSections";
+import { requireStaffPage } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { InviteCreateForm } from "@/components/InviteCreateForm";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
@@ -12,6 +14,7 @@ import {
 import { signSupportAttachments } from "@/lib/signSupportAttachments";
 
 export default async function DashboardHome() {
+  const me = await requireStaffPage();
   const supabase = await createClient();
 
   // Invite links and who claimed them.
@@ -27,106 +30,15 @@ export default async function DashboardHome() {
   ]);
   const origin = await siteOrigin();
 
-  const [
-    { data: accounts },
-    { data: profiles },
-    { data: steps },
-    { data: hoursLog },
-    { count: activeLeadCount },
-    { data: tickets },
-    { data: initiations },
-    { data: leads },
-  ] = await Promise.all([
-    supabase
-      .from("client_accounts")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("profiles")
-      .select("id, role, email, client_account_id")
-      .in("role", ["client_owner", "client_admin"]),
-    supabase
-      .from("setup_steps")
-      .select("id, path, title, phase, section, sort_order"),
-    supabase.from("hours_log").select("client_id, hours, logged_date"),
-    supabase
-      .from("leads")
-      .select("*", { count: "exact", head: true })
-      .not("status", "in", "(won,lost)")
-      .neq("source", "signup")
-      .is("archived_at", null),
+  const [{ data: accounts }, { data: profiles }, { data: steps }, { data: tickets }] = await Promise.all([
+    supabase.from("client_accounts").select("*").order("created_at", { ascending: false }),
+    supabase.from("profiles").select("id, role, email, client_account_id").in("role", ["client_owner", "client_admin"]),
+    supabase.from("setup_steps").select("id, path, title, phase, section, sort_order"),
     supabase
       .from("support_tickets")
       .select("*")
       .order("updated_at", { ascending: true }),
-    supabase.from("setup_initiation").select("engagement_type"),
-    supabase.from("leads").select("status").neq("source", "signup"),
   ]);
-
-  // --- Cards ---
-  const totalClients = (accounts ?? []).length;
-  const activeClients = (accounts ?? []).filter(
-    (a) => a.status === "active",
-  ).length;
-
-  const hoursDueTotal = (accounts ?? []).reduce(
-    (sum, a) => sum + Number(a.hours_purchased),
-    0,
-  );
-  const currentYear = new Date().getFullYear();
-  const hoursWorkedThisYear = (hoursLog ?? [])
-    .filter((h) => new Date(h.logged_date).getFullYear() === currentYear)
-    .reduce((sum, h) => sum + Number(h.hours), 0);
-
-  const cards = [
-    {
-      label: "Active/Total",
-      value: `${activeClients}/${totalClients}`,
-    },
-    {
-      label: "Leads",
-      value: activeLeadCount ?? 0,
-    },
-    {
-      label: "Due/Worked",
-      value: `${hoursDueTotal.toFixed(1)}/${hoursWorkedThisYear.toFixed(1)}`,
-    },
-  ];
-
-  // --- Business numbers ---
-  const clientsByEngagement = { custom: 0 };
-  for (const i of initiations ?? []) {
-    if (i.engagement_type === "custom") clientsByEngagement.custom += 1;
-  }
-  const payingClients = clientsByEngagement.custom;
-  const freeClients = Math.max(0, totalClients - payingClients);
-
-  const hoursUsedTotal = (hoursLog ?? []).reduce(
-    (sum, h) => sum + Number(h.hours),
-    0,
-  );
-
-  const ticketsByStatus = { open: 0, answered: 0, closed: 0 };
-  for (const t of tickets ?? []) {
-    if (t.status in ticketsByStatus) {
-      ticketsByStatus[t.status as keyof typeof ticketsByStatus] += 1;
-    }
-  }
-
-  const leadsByStatus: Record<string, number> = {
-    new: 0,
-    contacted: 0,
-    info_sent: 0,
-    proposal_sent: 0,
-    won: 0,
-    lost: 0,
-  };
-  for (const l of leads ?? []) {
-    leadsByStatus[l.status] = (leadsByStatus[l.status] ?? 0) + 1;
-  }
-  const decidedLeads = leadsByStatus.won + leadsByStatus.lost;
-  const conversionRate =
-    decidedLeads > 0 ? (leadsByStatus.won / decidedLeads) * 100 : 0;
 
   // --- Support ---
   const stepTitleById = new Map((steps ?? []).map((s) => [s.id, s.title]));
@@ -182,114 +94,7 @@ export default async function DashboardHome() {
         Everything running through OTC Setup, at a glance.
       </p>
 
-      <div className="mt-7 grid grid-cols-3 gap-3 sm:gap-4">
-        {cards.map((card) => (
-          <div
-            key={card.label}
-            className="min-w-0 rounded-xl border border-border bg-surface px-3 py-4 sm:p-5"
-          >
-            <div className="truncate font-display text-lg font-bold text-ink sm:text-2xl">
-              {card.value}
-            </div>
-            <div className="mt-1 text-xs text-ink-soft sm:text-sm">
-              {card.label}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <section className="mt-9">
-        <h2 className="font-display text-lg font-bold text-ink">
-          Business numbers
-        </h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          Live from clients, leads and hours logged. No billing data is wired
-          up yet, so this is activity, not revenue.
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 min-[900px]:grid-cols-6">
-          <div className="min-w-0 rounded-xl border border-border bg-surface p-4">
-            <h3 className="text-[15px] font-bold text-ink">Clients by path</h3>
-            <div className="mt-3 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Setup</span>
-              <span className="font-bold text-ink">{clientsByEngagement.custom}</span>
-            </div>
-            <div className="mt-1.5 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">No plan</span>
-              <span className="font-bold text-ink">{freeClients}</span>
-            </div>
-            <div className="mt-3 flex justify-between gap-2 border-t border-border-soft pt-2 text-sm font-bold text-ink">
-              <span>Total paying</span>
-              <span>{payingClients}</span>
-            </div>
-          </div>
-
-          <div className="min-w-0 rounded-xl border border-border bg-surface p-4">
-            <h3 className="text-[15px] font-bold text-ink">Hours</h3>
-            <div className="mt-3 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Purchased</span>
-              <span className="font-bold text-ink">
-                {hoursDueTotal.toFixed(1)}
-              </span>
-            </div>
-            <div className="mt-1.5 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Used</span>
-              <span className="font-bold text-ink">
-                {hoursUsedTotal.toFixed(1)}
-              </span>
-            </div>
-            <div className="mt-3 flex justify-between gap-2 border-t border-border-soft pt-2 text-sm font-bold text-ink">
-              <span>Remaining</span>
-              <span>{(hoursDueTotal - hoursUsedTotal).toFixed(1)}</span>
-            </div>
-          </div>
-
-          <div className="min-w-0 rounded-xl border border-border bg-surface p-4">
-            <h3 className="text-[15px] font-bold text-ink">Support</h3>
-            <div className="mt-3 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Open</span>
-              <span className="font-bold text-ink">{ticketsByStatus.open}</span>
-            </div>
-            <div className="mt-1.5 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Answered</span>
-              <span className="font-bold text-ink">
-                {ticketsByStatus.answered}
-              </span>
-            </div>
-            <div className="mt-1.5 flex justify-between gap-2 text-sm">
-              <span className="text-ink-soft">Resolved</span>
-              <span className="font-bold text-ink">
-                {ticketsByStatus.closed}
-              </span>
-            </div>
-          </div>
-
-          <div className="min-w-0 rounded-xl border border-border bg-surface p-4">
-            <h3 className="text-[15px] font-bold text-ink">Conversion</h3>
-            <div className="mt-3 font-display text-2xl font-bold text-ink">
-              {conversionRate.toFixed(0)}%
-            </div>
-            <p className="mt-1 text-xs text-ink-soft">
-              Won leads as a share of all leads ever won or lost.
-            </p>
-          </div>
-          <div className="col-span-2 min-w-0 rounded-xl border border-border bg-surface p-4">
-            <h3 className="text-[15px] font-bold text-ink">Leads by stage</h3>
-            <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2">
-              {Object.entries(leadsByStatus).map(([status, count]) => (
-                <div key={status}>
-                  <div className="font-display text-xl font-bold text-ink">
-                    {count}
-                  </div>
-                  <div className="text-xs capitalize text-ink-soft">
-                    {status.replace("_", " ")}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div>
-      </section>
+      {await dashboardSections({ userId: me.id, isDev: me.isDev })}
 
       <section className="mt-9">
         <h2 className="font-display text-lg font-bold text-ink">
