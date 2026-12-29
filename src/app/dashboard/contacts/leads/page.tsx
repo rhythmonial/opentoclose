@@ -8,7 +8,6 @@ import { AddLeadDialog } from "@/components/AddLeadDialog";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { deleteLead, setLeadArchived } from "../../leads/actions";
 import { SubscriptionStatus } from "@/components/SubscriptionStatus";
-import { ContactsTabs } from "../ContactsTabs";
 
 export const metadata: Metadata = { title: "Leads | OTC Setup with Josie" };
 
@@ -365,8 +364,12 @@ export default async function LeadsTabPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
-      <ContactsTabs active="leads" newLeads={newLeadCount} />
+      <h1 className="font-display text-2xl font-bold text-navy">
+        Leads
+        {newLeadCount > 0 && (
+          <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs font-bold text-white">{newLeadCount} new</span>
+        )}
+      </h1>
       <section className="mt-4">
         <div className="flex justify-end">
           <AddLeadDialog />

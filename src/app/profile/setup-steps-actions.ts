@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { TablesUpdate } from "@/lib/supabase/types";
 
 function revalidateAll() {
-  revalidatePath("/dashboard/tasks");
+  revalidatePath("/dashboard/production");
   revalidatePath("/portal");
   revalidatePath("/home");
   revalidatePath("/resources");
@@ -141,7 +141,7 @@ export async function updateHourlyRate(formData: FormData) {
     updated_at: new Date().toISOString(),
   });
 
-  revalidatePath("/dashboard/tasks");
+  revalidatePath("/dashboard/production");
 }
 
 // The 1-on-1 scheduler link existing setups go to after their Setup
@@ -151,7 +151,7 @@ export async function updateSchedulerUrl(formData: FormData) {
   if (url && !/^https:\/\//i.test(url)) return;
   const supabase = await createClient();
   await supabase.from("app_settings").upsert({ key: "scheduler_url", value: url, updated_at: new Date().toISOString() });
-  revalidatePath("/dashboard/tasks");
+  revalidatePath("/dashboard/production");
   revalidatePath("/portal");
 }
 
@@ -536,7 +536,7 @@ export async function restoreStep(formData: FormData) {
 
   const { error } = await supabase.rpc("restore_setup_step", { p_step_id: id });
   if (error) {
-    redirect(`/dashboard/tasks?error=${encodeURIComponent(error.message)}`);
+    redirect(`/dashboard/production?error=${encodeURIComponent(error.message)}`);
   }
 
   revalidateAll();

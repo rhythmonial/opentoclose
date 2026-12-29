@@ -116,7 +116,7 @@ export default async function AssignWorkflowFieldsPage({
           staffClient
             ? `/dashboard/clients/${staffClient.id}`
             : isStaff && !sandboxTier
-              ? "/dashboard/tasks"
+              ? "/dashboard/production"
               : "/portal"
         }
         className="text-sm font-medium text-accent"

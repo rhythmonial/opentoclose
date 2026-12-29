@@ -54,7 +54,7 @@ export default async function UploadContractDocsPage({
             staffClient
               ? `/dashboard/clients/${staffClient.id}`
               : isStaff && !sandboxTier
-                ? "/dashboard/tasks"
+                ? "/dashboard/production"
                 : "/portal"
           }
           className="text-sm font-medium text-accent"

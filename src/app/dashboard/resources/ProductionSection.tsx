@@ -309,7 +309,7 @@ export async function ProductionSection({
                   videoId={v.id}
                   configured={youtubeConfigured()}
                   channel={ytConnection ? (ytConnection.account_name ?? "Your channel") : null}
-                  connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/resources?view=production&video=${v.id}`)}`}
+                  connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/production?view=tracker&video=${v.id}`)}`}
                   file={files.get(v.id)?.url ? { url: files.get(v.id)!.url, name: files.get(v.id)!.name } : null}
                   defaultTitle={v.title}
                   defaultDescription={composePost({
@@ -360,7 +360,7 @@ export async function ProductionSection({
               </button>
               <p className="w-full text-xs font-normal text-ink-faint">
                 Logging a post marks this Posted. Update its numbers on the{" "}
-                <Link href="/dashboard/resources?view=published#posts" className="font-semibold text-accent">
+                <Link href="/dashboard/library?view=published#posts" className="font-semibold text-accent">
                   Published tab
                 </Link>
                 .
@@ -419,7 +419,7 @@ export async function ProductionSection({
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <div className="min-w-0">
             <Link
-              href={open ? `/dashboard/resources?view=production` : `/dashboard/resources?view=production&video=${v.id}#v-${v.id}`}
+              href={open ? `/dashboard/production?view=tracker` : `/dashboard/production?view=tracker&video=${v.id}#v-${v.id}`}
               className="font-semibold text-ink hover:text-accent"
             >
               {v.title}

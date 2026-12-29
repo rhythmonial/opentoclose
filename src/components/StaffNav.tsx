@@ -16,7 +16,7 @@ const PROJECT_LINKS = [
 // through) and the Resource Center.
 const CONTENT_LINKS = [
   { href: "/dashboard/socials", label: "Socials" },
-  { href: "/dashboard/tasks", label: "Step Builder" },
+  { href: "/dashboard/production", label: "Step Builder" },
   { href: "/dashboard/resources", label: "Resources" },
 ];
 

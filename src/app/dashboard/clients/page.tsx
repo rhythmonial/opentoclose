@@ -9,19 +9,11 @@ import { createClient } from "@/lib/supabase/server";
 import { SubscriptionStatus } from "@/components/SubscriptionStatus";
 import { startSandbox } from "../sandbox-actions";
 import type { SandboxTier } from "@/lib/devSandbox";
-import { ContactsTabs } from "../contacts/ContactsTabs";
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ audits?: string; clients?: string; setups?: string }> }) {
   const { audits: auditsOpen, clients: clientsOpen, setups: setupsOpen } = await searchParams;
   const supabase = await createClient();
   // Contacts (and its tabs) is dev-only; other staff just see Clients.
-  const {
-    data: { user: viewer },
-  } = await supabase.auth.getUser();
-  const { data: viewerProfile } = viewer
-    ? await supabase.from("profiles").select("role").eq("id", viewer.id).single()
-    : { data: null };
-  const showTabs = viewerProfile?.role === "dev";
 
   const [
     { data: accounts },
@@ -360,12 +352,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      {showTabs && (
-        <div className="mb-8">
-          <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
-          <ContactsTabs active="clients" />
-        </div>
-      )}
+      <h1 className="mb-8 font-display text-2xl font-bold text-navy">Clients</h1>
       {setUpRequestRows.length > 0 && (
         <section className="mb-9">
           <h2 className="font-display text-lg font-bold text-ink">

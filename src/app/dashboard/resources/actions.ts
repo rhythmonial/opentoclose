@@ -7,7 +7,8 @@ import { customViewers } from "@/lib/customViewers";
 const CATEGORIES = ["training", "replay", "faq", "custom"];
 
 function revalidate() {
-  revalidatePath("/dashboard/resources");
+  revalidatePath("/dashboard/production");
+  revalidatePath("/dashboard/library");
   revalidatePath("/resources");
 }
 

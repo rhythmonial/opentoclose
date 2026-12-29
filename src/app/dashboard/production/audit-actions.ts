@@ -207,6 +207,6 @@ export async function editAuditChecklist(edit: AuditEdit): Promise<{ ok: boolean
     .upsert({ id: "current", steps: steps as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "id" });
   if (error) return { ok: false, error: error.message };
   await syncExistingLessons(supabase, steps);
-  revalidatePath("/dashboard/tasks");
+  revalidatePath("/dashboard/production");
   return { ok: true };
 }

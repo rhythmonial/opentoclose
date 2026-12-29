@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 function revalidateAll() {
-  revalidatePath("/dashboard/tasks");
+  revalidatePath("/dashboard/production");
   revalidatePath("/portal");
   revalidatePath("/home");
   revalidatePath("/resources");

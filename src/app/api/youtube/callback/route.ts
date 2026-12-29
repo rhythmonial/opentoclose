@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   try {
     saved = JSON.parse(request.cookies.get("yt_oauth")?.value ?? "{}");
   } catch {}
-  const back = saved.back?.startsWith("/dashboard/") ? saved.back : "/dashboard/resources?view=production";
+  const back = saved.back?.startsWith("/dashboard/") ? saved.back : "/dashboard/production?view=tracker";
   const done = (result: string) => {
     const url = new URL(back, origin);
     url.searchParams.set("youtube", result);

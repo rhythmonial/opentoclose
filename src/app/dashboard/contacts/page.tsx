@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { ContactsList } from "./ContactsList";
 import type { ContactSend } from "@/lib/contactDelivery";
-import { ContactsTabs } from "./ContactsTabs";
 
 export const metadata: Metadata = { title: "Contacts | OTC Setup with Josie" };
 
@@ -66,7 +65,6 @@ export default async function LeadsPage({
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="font-display text-2xl font-bold text-navy">Contacts</h1>
-      <ContactsTabs active="contacts" />
       <ContactsList
         contacts={contacts}
         links={links ?? []}

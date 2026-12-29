@@ -27,7 +27,8 @@ const ymd = (f: FormData, k: string) => {
 };
 const refresh = () => {
   revalidatePath("/dashboard/socials");
-  revalidatePath("/dashboard/resources");
+  revalidatePath("/dashboard/production");
+  revalidatePath("/dashboard/library");
   revalidatePath("/resources");
 };
 const KINDS = ["video", "document", "link"];

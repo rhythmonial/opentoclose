@@ -330,7 +330,7 @@ export default async function LessonPage({
 
       <div className="mx-auto w-full max-w-3xl px-6 py-9">
         <Link
-          href={isStaff && !isSandboxing ? "/dashboard/tasks" : "/portal"}
+          href={isStaff && !isSandboxing ? "/dashboard/production" : "/portal"}
           className="text-sm font-medium text-accent"
         >
           &larr; {isStaff && !isSandboxing ? "Back to editor" : "Back to your setup"}

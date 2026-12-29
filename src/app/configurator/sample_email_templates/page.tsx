@@ -146,7 +146,7 @@ export default async function SampleEmailTemplatesPage({
             isStaff && !sandboxTier
               ? accountId
                 ? `/dashboard/clients/${accountId}`
-                : "/dashboard/tasks"
+                : "/dashboard/production"
               : "/portal"
           }
           className="text-sm font-medium text-accent"

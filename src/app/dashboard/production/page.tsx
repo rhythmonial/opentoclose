@@ -1,3 +1,5 @@
+import { ProductionSection } from "../resources/ProductionSection";
+import Link from "next/link";
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { loadAuditChecklist } from "@/lib/auditChecklistServer";
@@ -37,13 +39,18 @@ import { stepClientHref } from "@/lib/stepHref";
 type SetupStep = Tables<"setup_steps">;
 type StepResource = Tables<"setup_step_resources">;
 
-export default async function TasksPage({
+// Content > Production: the Step Builder (the lessons each setup works
+// through), as a New Setup tab and an Existing Setups tab, and the
+// Production Tracker (videos, documents and links from idea to posted). The
+// tab is in the address (?view=).
+export default async function ProductionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string } & Record<string, string | undefined>>;
+  searchParams: Promise<{ error?: string; view?: string } & Record<string, string | undefined>>;
 }) {
   const params = await searchParams;
   const { error } = params;
+  const view = params.view === "existing" ? "existing" : params.view === "tracker" ? "tracker" : "new";
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
   const auditChecklist = await loadAuditChecklist();
   const supabase = await createClient();
@@ -105,7 +112,7 @@ export default async function TasksPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-            Step Builder
+            Production
           </h1>
           {/* See the setup as a client: a new setup (a sandbox you can
               click through), or an existing setup's page with sample data. */}
@@ -137,7 +144,7 @@ export default async function TasksPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <a
-          href="/dashboard/tasks/backup"
+          href="/dashboard/production/backup"
           download
           title="Download every lesson and resource link as a file"
           className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink-soft hover:text-ink"
@@ -156,11 +163,35 @@ export default async function TasksPage({
         </div>
       )}
 
+      <nav className="mt-5 flex gap-6 border-b border-border">
+        {(
+          [
+            ["new", "New Setup"],
+            ["existing", "Existing Setups"],
+            ["tracker", "Production Tracker"],
+          ] as const
+        ).map(([key, label]) => (
+          <Link
+            key={key}
+            href={`/dashboard/production?view=${key}`}
+            className={`border-b-2 px-1 pb-2 text-sm font-semibold ${
+              view === key ? "border-accent text-accent" : "border-transparent text-ink-soft hover:text-ink"
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {view === "tracker" && (
+        <ProductionSection openVideo={params.video} postedOpen={params.posted} youtubeNotice={params.youtube} />
+      )}
+
       {(
         [
           { path: "custom", title: "New Setups", blurb: "This is the checklist new setups see in their portal." },
         ] as const
-      ).map(({ path, title, blurb }) => {
+      ).filter(() => view === "new").map(({ path, title, blurb }) => {
         const pathSteps = (steps ?? []).filter((s) => s.path === path);
         const phases = Array.from(
           new Set(pathSteps.map((s) => s.phase ?? "General")),
@@ -199,13 +230,13 @@ export default async function TasksPage({
 
         return (
           <Fragment key={path}>
-          <details className="mt-6">
-            <summary className="cursor-pointer font-display text-lg font-bold text-ink">
+          <section className="mt-6">
+            <h2 className="font-display text-lg font-bold text-ink">
               {title}{" "}
               <span className="text-sm font-normal text-ink-faint">
                 ({pathSteps.length} steps)
               </span>
-            </summary>
+            </h2>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-ink-soft">
                 {blurb} Edit it here
@@ -412,7 +443,7 @@ export default async function TasksPage({
             <div className="mt-3 rounded-xl border border-dashed border-border bg-bg p-4">
               <AddStepDialog mode="pillar" path={path} trigger="+ Add a pillar" />
             </div>
-          </details>
+          </section>
           </Fragment>
         );
       })}
@@ -420,12 +451,13 @@ export default async function TasksPage({
       {/* Existing Setups: one builder for the audit and the lessons. Each
           audit section is a lesson; lessons not tied to a section (like
           Getting Started's Report Checklist) sit above the pillars. */}
-      <details className="mt-6">
-        <summary className="cursor-pointer font-display text-lg font-bold text-ink">
+      {view === "existing" && (
+      <section className="mt-6">
+        <h2 className="font-display text-lg font-bold text-ink">
           Existing Setups{" "}
           <span className="text-sm font-normal text-ink-faint">({auditChecklist.length + (otherExisting.length ? 1 : 0)} pillars)</span>
           <a
-            href="/dashboard/tasks/report-preview"
+            href="/dashboard/production/report-preview"
             target="_blank"
             rel="noopener noreferrer"
             title="Preview the audit report, with every item filled in"
@@ -438,7 +470,7 @@ export default async function TasksPage({
               <path d="M8 13h8M8 17h5" />
             </svg>
           </a>
-        </summary>
+        </h2>
         <p className="mt-1 text-sm text-ink-soft">
           The checklist for existing setups (clients who signed up from the audit), built from the audit. Each section is a
           lesson for the client&rsquo;s setup page, and its audit items are what&rsquo;s on the audit form, reports and Report
@@ -461,8 +493,10 @@ export default async function TasksPage({
           </PillarDetails>
         )}
         <AuditChecklistEditor checklist={auditChecklist} />
-      </details>
+      </section>
+      )}
 
+      {view !== "tracker" && (
       <details className="mt-8 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">
@@ -514,6 +548,7 @@ export default async function TasksPage({
           </ul>
         )}
       </details>
+      )}
     </main>
   );
 }

@@ -15,7 +15,7 @@ import {
   setMemberStatus,
 } from "./actions";
 
-export const metadata: Metadata = { title: "Socials | OTC Setup with Josie" };
+export const metadata: Metadata = { title: "Social Media | OTC Setup with Josie" };
 
 type Video = Tables<"social_videos">;
 type Post = Tables<"social_posts">;
@@ -214,7 +214,7 @@ export default async function SocialsPage({
                   {items.map((it, n) => (
                     <Link
                       key={n}
-                      href={`/dashboard/resources?view=production&video=${it.id}#v-${it.id}`}
+                      href={`/dashboard/production?view=tracker&video=${it.id}#v-${it.id}`}
                       className={`truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                         it.posted ? "bg-accent text-white" : "border border-accent text-accent"
                       }`}
@@ -258,7 +258,7 @@ export default async function SocialsPage({
                   <td className="px-4 py-2.5 text-ink-soft">{platformLabel(it.platform)}</td>
                   <td className="px-4 py-2.5">
                     <Link
-                      href={`/dashboard/resources?view=production&video=${it.id}#v-${it.id}`}
+                      href={`/dashboard/production?view=tracker&video=${it.id}#v-${it.id}`}
                       className="font-semibold text-ink hover:text-accent"
                     >
                       {it.video}
@@ -284,7 +284,7 @@ export default async function SocialsPage({
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Socials</h1>
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Social Media</h1>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stat("Day streak", String(streak), "Days with a post or group activity")}
@@ -294,8 +294,8 @@ export default async function SocialsPage({
       </div>
 
       <nav className="mt-6 flex gap-6 border-b border-border">
-        {tabLink("calendar", "Calendar")}
-        {tabLink("group", "Facebook group")}
+        {tabLink("calendar", "Social Calendar")}
+        {tabLink("group", "Facebook Group")}
       </nav>
 
       {tab === "calendar" ? (

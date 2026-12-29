@@ -110,7 +110,7 @@ function EntryRow({ e }: { e: Entry }) {
       </div>
       {e.video_id ? (
         <Link
-          href={`/dashboard/resources?view=production&video=${e.video_id}#v-${e.video_id}`}
+          href={`/dashboard/production?view=tracker&video=${e.video_id}#v-${e.video_id}`}
           className="shrink-0 text-xs font-semibold text-accent"
         >
           In Production &rarr;
