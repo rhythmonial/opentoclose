@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { money, requireStaffPage, TZ } from "@/lib/staff";
-import { isPast, REVENUE_GROUPS, revenueGroup, type RevenueGroup } from "@/lib/paymentKinds";
+import { REVENUE_GROUPS, revenueGroup, type RevenueGroup } from "@/lib/paymentKinds";
 
 export const metadata: Metadata = { title: "Revenue | OTC Setup with Josie" };
 
@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Revenue | OTC Setup with Josie" };
 export default async function RevenuePage() {
   await requireStaffPage(true);
   const db = createAdminClient();
-  const rows: { paid_at: string; kind: string; amount_cents: number; refunded_cents: number }[] = [];
+  const rows: { paid_at: string; kind: string; amount_cents: number; refunded_cents: number; undated: boolean }[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data } = await db.from("contact_payments").select("paid_at, kind, amount_cents, refunded_cents").range(from, from + 999);
+    const { data } = await db.from("contact_payments").select("paid_at, kind, amount_cents, refunded_cents, undated").range(from, from + 999);
     rows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
@@ -35,7 +35,8 @@ export default async function RevenuePage() {
   for (const r of rows) {
     const g = revenueGroup(r.kind);
     allTime[g] += net(r);
-    if (isPast(r.kind)) continue;
+    // Payments from before the site with no date yet stay out of the months.
+    if (r.undated) continue;
     const m = byMonth.get(monthKey(new Date(r.paid_at)));
     if (m) {
       m[g] += net(r);
@@ -167,7 +168,7 @@ export default async function RevenuePage() {
           </tbody>
         </table>
       </section>
-      <p className="mt-2 text-xs text-ink-faint">Payments from before the site have no dates, so they count in All time only.</p>
+      <p className="mt-2 text-xs text-ink-faint">Payments from before the site with no date yet count in All time only.</p>
     </main>
   );
 }

@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { contactHistory, type ContactHistory } from "./history-actions";
+import { contactHistory, updatePaymentDates, type ContactHistory } from "./history-actions";
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+// A date input's value (YYYY-MM-DD, Eastern) for a stored time.
+const ymd = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "");
+type Payment = ContactHistory["payments"][number];
 const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const hrs = (n: number) => `${Number(n.toFixed(2))} hr${n === 1 ? "" : "s"}`;
 
@@ -93,14 +97,11 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
                 ) : (
                   <ul className="mt-1 divide-y divide-border rounded-md border border-border bg-surface">
                     {data.payments.map((p) => (
-                      <li key={p.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5 text-xs">
-                        <span className="min-w-0 truncate text-ink">{p.description}</span>
-                        <span className="shrink-0 text-ink-soft">
-                          {money(p.amount_cents)}
-                          {p.refunded_cents > 0 && <span className="text-danger"> ({money(p.refunded_cents)} refunded)</span>} ·{" "}
-                          {p.kind.startsWith("past_") ? "before the site" : day(p.paid_at)}
-                        </span>
-                      </li>
+                      <PaymentRow
+                        key={p.id}
+                        payment={p}
+                        onSaved={(next) => setData((d) => (d ? { ...d, payments: d.payments.map((x) => (x.id === p.id ? { ...x, ...next } : x)) } : d))}
+                      />
                     ))}
                   </ul>
                 )}
@@ -110,5 +111,87 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+// One payment: what, how much, when (and any refund). The pencil sets the
+// date paid and the refund (amount and date).
+function PaymentRow({ payment: p, onSaved }: { payment: Payment; onSaved: (p: Partial<Payment>) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [paidOn, setPaidOn] = useState(p.undated ? "" : ymd(p.paid_at));
+  const [refund, setRefund] = useState(p.refunded_cents ? String(p.refunded_cents / 100) : "");
+  const [refundedOn, setRefundedOn] = useState(ymd(p.refunded_at));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const input = "rounded-md border border-border bg-bg px-2 py-1 text-xs text-ink";
+
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    const r = await updatePaymentDates({ id: p.id, paidOn, refundedCents: Math.round(Number(refund || 0) * 100), refundedOn });
+    setSaving(false);
+    if ("error" in r) return setError(r.error);
+    onSaved({ paid_at: r.paid_at, refunded_cents: r.refunded_cents, refunded_at: r.refunded_at, undated: r.undated });
+    setEditing(false);
+  };
+
+  return (
+    <li className="px-2.5 py-1.5 text-xs">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate text-ink">{p.description}</span>
+        <span className="flex shrink-0 items-center gap-1.5 text-ink-soft">
+          <span>
+            {money(p.amount_cents)} · {p.undated ? `${new Date(p.paid_at).getUTCFullYear()} (no date)` : day(p.paid_at)}
+            {p.refunded_cents > 0 && (
+              <span className="text-danger">
+                {" "}
+                · {money(p.refunded_cents)} refunded{p.refunded_at ? ` ${day(p.refunded_at)}` : ""}
+              </span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => setEditing((e) => !e)}
+            aria-label="Set the date paid or refunded"
+            title="Set the date paid or refunded"
+            className="flex h-6 w-6 items-center justify-center rounded text-ink-faint hover:bg-bg hover:text-ink"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </button>
+        </span>
+      </div>
+      {editing && (
+        <div className="mt-1.5 flex flex-wrap items-end gap-2 rounded-md bg-bg p-2">
+          <label className="flex flex-col gap-0.5 text-[11px] text-ink-soft">
+            Paid on
+            <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className={input} />
+          </label>
+          <label className="flex flex-col gap-0.5 text-[11px] text-ink-soft">
+            Refunded ($)
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              max={p.amount_cents / 100}
+              value={refund}
+              onChange={(e) => setRefund(e.target.value)}
+              placeholder="0"
+              className={`${input} w-24`}
+            />
+          </label>
+          <label className="flex flex-col gap-0.5 text-[11px] text-ink-soft">
+            Refunded on
+            <input type="date" value={refundedOn} onChange={(e) => setRefundedOn(e.target.value)} disabled={!Number(refund)} className={input} />
+          </label>
+          <button type="button" onClick={save} disabled={saving} className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white disabled:opacity-60">
+            {saving ? "Saving..." : "Save"}
+          </button>
+          {error && <span className="text-danger">{error}</span>}
+        </div>
+      )}
+    </li>
   );
 }

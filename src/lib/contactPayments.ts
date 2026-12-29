@@ -204,23 +204,32 @@ export async function recordRefund(db: Db, charge: Stripe.Charge) {
   try {
     const pi = idOf(charge.payment_intent);
     if (!pi) return;
-    let { data: row } = await db.from("contact_payments").select("id").eq("stripe_payment_intent", pi).maybeSingle();
+    let { data: row } = await db.from("contact_payments").select("id, refunded_at").eq("stripe_payment_intent", pi).maybeSingle();
     if (!row) {
       // Recorded before payments kept their Stripe payment: find it by its
       // checkout or invoice.
       const stripe = getStripe();
       const { data: sessions } = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
       if (sessions[0]) {
-        row = (await db.from("contact_payments").select("id").eq("stripe_session_id", sessions[0].id).maybeSingle()).data;
+        row = (await db.from("contact_payments").select("id, refunded_at").eq("stripe_session_id", sessions[0].id).maybeSingle()).data;
       }
       if (!row) {
         const { data: paid } = await stripe.invoicePayments.list({ payment: { type: "payment_intent", payment_intent: pi }, limit: 1 });
         const invoiceId = idOf(paid[0]?.invoice);
-        if (invoiceId) row = (await db.from("contact_payments").select("id").eq("stripe_invoice_id", invoiceId).maybeSingle()).data;
+        if (invoiceId) row = (await db.from("contact_payments").select("id, refunded_at").eq("stripe_invoice_id", invoiceId).maybeSingle()).data;
       }
     }
     if (!row) return;
-    await db.from("contact_payments").update({ refunded_cents: charge.amount_refunded, stripe_payment_intent: pi }).eq("id", row.id);
+    // When it was refunded: the latest refund's time if Stripe sent it, else
+    // now (kept once set, so the daily catch-up doesn't move it).
+    const refundedAt =
+      charge.amount_refunded > 0
+        ? (row.refunded_at ?? new Date((charge.refunds?.data?.[0]?.created ?? Math.floor(Date.now() / 1000)) * 1000).toISOString())
+        : null;
+    await db
+      .from("contact_payments")
+      .update({ refunded_cents: charge.amount_refunded, stripe_payment_intent: pi, refunded_at: refundedAt })
+      .eq("id", row.id);
   } catch (err) {
     console.error(`Couldn't record the refund on ${charge.id}:`, err);
   }

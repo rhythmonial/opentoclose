@@ -13,18 +13,23 @@ type Row = {
   description: string;
   amount_cents: number;
   refunded_cents: number;
+  refunded_at: string | null;
+  undated: boolean;
   email: string;
   contact_id: string | null;
   client_account_id: string | null;
   audit_id: string | null;
 };
 
+const yearOf = (iso: string) => Number(new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4));
+
 // Finance > Payments: every payment through Stripe (and the ones from before
-// the site), newest first, with refunds. Filter by type or search (?group=,
-// ?q=).
-export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ group?: string; q?: string }> }) {
+// the site), newest first, with refunds. One year at a time (this year
+// first), filtered by type or a search (?year=, ?group=, ?q=).
+export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ group?: string; q?: string; year?: string }> }) {
   await requireStaffPage(true);
   const sp = await searchParams;
+  const thisYear = yearOf(new Date().toISOString());
   const group = REVENUE_GROUPS.find((g) => g === sp.group) ?? "";
   const q = (sp.q ?? "").trim().toLowerCase();
   const db = createAdminClient();
@@ -32,7 +37,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   for (let from = 0; ; from += 1000) {
     const { data } = await db
       .from("contact_payments")
-      .select("id, paid_at, kind, description, amount_cents, refunded_cents, email, contact_id, client_account_id, audit_id")
+      .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, email, contact_id, client_account_id, audit_id")
       .order("paid_at", { ascending: false })
       .range(from, from + 999);
     rows.push(...(data ?? []));
@@ -54,8 +59,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const who = (r: Row) => (r.contact_id && contactName.get(r.contact_id)) || r.email;
 
+  const years = [...new Set([thisYear, ...rows.map((r) => yearOf(r.paid_at))])].sort((a, b) => b - a);
+  const year = sp.year === "all" ? "all" : years.includes(Number(sp.year)) ? Number(sp.year) : thisYear;
   const shown = rows.filter(
     (r) =>
+      (year === "all" || yearOf(r.paid_at) === year) &&
       (!group || revenueGroup(r.kind) === group) &&
       (!q ||
         [who(r), r.email, r.description, r.client_account_id ? accountName.get(r.client_account_id) : ""]
@@ -65,8 +73,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   );
   const paid = shown.reduce((s, r) => s + r.amount_cents, 0);
   const refunded = shown.reduce((s, r) => s + r.refunded_cents, 0);
-  const href = (g: string) => {
+  const href = (g: string, y: number | "all" = year) => {
     const p = new URLSearchParams();
+    if (y !== thisYear) p.set("year", String(y));
     if (g) p.set("group", g);
     if (q) p.set("q", q);
     const s = p.toString();
@@ -75,13 +84,29 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">Payments</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-bold text-navy">Payments</h1>
+        <div className="flex flex-wrap gap-1.5">
+          {[...years, "all" as const].map((y) => (
+            <Link
+              key={y}
+              href={href(group, y)}
+              aria-current={year === y ? "page" : undefined}
+              className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                year === y ? "border-accent bg-accent text-white" : "border-border bg-surface text-ink-soft hover:text-ink"
+              }`}
+            >
+              {y === "all" ? "All" : y}
+            </Link>
+          ))}
+        </div>
+      </div>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {(
           [
             ["Paid", money(paid), `${shown.length} payment${shown.length === 1 ? "" : "s"}`],
             ["Refunded", money(refunded), `${shown.filter((r) => r.refunded_cents > 0).length} refunded`],
-            ["Net", money(paid - refunded), group || "All types"],
+            ["Net", money(paid - refunded), `${group || "All types"} · ${year === "all" ? "all years" : year}`],
           ] as const
         ).map(([label, value, sub]) => (
           <div key={label} className="rounded-xl border border-border bg-surface p-4">
@@ -106,6 +131,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         ))}
         <form action="/dashboard/payments" className="ml-auto">
           {group && <input type="hidden" name="group" value={group} />}
+          {year !== thisYear && <input type="hidden" name="year" value={String(year)} />}
           <input
             name="q"
             defaultValue={sp.q ?? ""}
@@ -131,7 +157,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             {shown.map((r) => (
               <tr key={r.id} className="border-b border-border-soft last:border-b-0">
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-faint">
-                  {isPast(r.kind) ? "Before the site" : shortDay(r.paid_at)}
+                  {r.undated ? `${yearOf(r.paid_at)} (no date)` : shortDay(r.paid_at)}
+                  {isPast(r.kind) && <div className="text-[11px] text-ink-faint">Before the site</div>}
                 </td>
                 <td className="px-3 py-2">
                   <Link href={`/dashboard/contacts?q=${encodeURIComponent(r.email)}`} className="font-medium text-ink hover:text-accent">
@@ -156,6 +183,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink">{money(r.amount_cents)}</td>
                 <td className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${r.refunded_cents ? "text-danger" : "text-ink-faint"}`}>
                   {r.refunded_cents ? money(r.refunded_cents) : "\u2014"}
+                  {r.refunded_at && <div className="text-[11px] font-normal text-ink-faint">{shortDay(r.refunded_at)}</div>}
                 </td>
               </tr>
             ))}

@@ -4,9 +4,22 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accountLots, hoursUsedBy, nextExpiring } from "@/lib/hourLots";
 import { statusLabel } from "@/lib/audits";
+import { revalidatePath } from "next/cache";
+import { easternToISO } from "@/lib/staff";
 
 export type ContactHistory = {
-  payments: { id: string; paid_at: string; kind: string; description: string; amount_cents: number; refunded_cents: number; audit_id: string | null; client_account_id: string | null }[];
+  payments: {
+    id: string;
+    paid_at: string;
+    kind: string;
+    description: string;
+    amount_cents: number;
+    refunded_cents: number;
+    refunded_at: string | null;
+    undated: boolean;
+    audit_id: string | null;
+    client_account_id: string | null;
+  }[];
   audits: { id: string; team_name: string; status: string; requested: string; delivered: string | null }[];
   clients: {
     id: string;
@@ -41,7 +54,7 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
   const [{ data: payments }, { data: audits }, { data: people }] = await Promise.all([
     db
       .from("contact_payments")
-      .select("id, paid_at, kind, description, amount_cents, refunded_cents, audit_id, client_account_id")
+      .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, audit_id, client_account_id")
       .or(`contact_id.eq.${contactId},email.in.${inList}`)
       .order("paid_at", { ascending: false })
       .limit(100),
@@ -93,4 +106,38 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
     })),
     clients,
   };
+}
+
+// Set when a payment was made, and how much was refunded and when (for
+// payments from before the site, or to correct one). Josie only.
+export async function updatePaymentDates(input: {
+  id: string;
+  paidOn: string;
+  refundedCents: number;
+  refundedOn: string;
+}): Promise<{ ok: true; paid_at: string; refunded_cents: number; refunded_at: string | null; undated: boolean } | { error: string }> {
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  if (!/^[0-9a-f-]{36}$/i.test(input.id)) return { error: "Something's off." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Please sign in again." };
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (me?.role !== "dev") return { error: "Only Josie can change payments." };
+  const db = createAdminClient();
+  const { data: row } = await db.from("contact_payments").select("amount_cents, paid_at, undated").eq("id", input.id).maybeSingle();
+  if (!row) return { error: "That payment is gone." };
+  const refunded = Math.max(0, Math.min(row.amount_cents, Math.round(Number(input.refundedCents) || 0)));
+  const update = {
+    paid_at: DATE.test(input.paidOn) ? easternToISO(`${input.paidOn}T12:00`) : row.paid_at,
+    undated: DATE.test(input.paidOn) ? false : row.undated,
+    refunded_cents: refunded,
+    refunded_at: refunded > 0 && DATE.test(input.refundedOn) ? easternToISO(`${input.refundedOn}T12:00`) : null,
+  };
+  const { error } = await db.from("contact_payments").update(update).eq("id", input.id);
+  if (error) return { error: "Couldn't save that. Try again." };
+  revalidatePath("/dashboard/payments");
+  revalidatePath("/dashboard/revenue");
+  return { ok: true, ...update };
 }
