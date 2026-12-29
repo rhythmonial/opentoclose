@@ -7,39 +7,135 @@ import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
 import { deleteIntakeForm } from "../client-service/actions";
 import { IntakeFormEditor } from "./IntakeFormEditor";
 import { NewFormButton } from "./NewFormButton";
+import { CopyLinkButton } from "@/components/CopyLinkButton";
+import { siteOrigin } from "@/lib/site-origin";
 
 export const metadata: Metadata = { title: "Intake Forms | OTC Setup with Josie" };
 
 const answerText = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : typeof v === "string" && v.trim() ? v : "\u2014");
 
-// Clients > Intake Forms: the forms clients fill in on their setup page
-// (build and edit them here), what each client answered, and the Setup
-// Initiation forms existing setups have sent. One form is open at a time
-// (?form=).
-export default async function IntakePage({ searchParams }: { searchParams: Promise<{ form?: string }> }) {
+// The forms built into the site (their questions live in the code, or in
+// Content > Production for Setup Initiation). Client-only pages preview as
+// a client with staff "view as".
+const BUILT_IN = [
+  { key: "audit", title: "$55 OTC Audit request", path: "/audit", who: "Anyone" },
+  { key: "info", title: "Request info", path: "/pricing", who: "Anyone" },
+  { key: "founding", title: "Founding Group application", path: "/founding", who: "Anyone" },
+  { key: "signup", title: "Sign up", path: "/signup", who: "Anyone" },
+  { key: "new_setup", title: "New Setup questionnaire", path: "/setup", who: "New Setup clients" },
+  { key: "existing_setup", title: "Setup Initiation", path: "/portal/initiation", who: "Existing Setup clients", edit: "/dashboard/production?view=existing" },
+  { key: "feedback", title: "Client feedback", path: "/portal/feedback", who: "Clients" },
+] as const;
+
+type Submission = { key: string; form: string; who: string; at: string; href: string };
+
+// Clients > Intake Forms: Submitted (everything sent through the site's
+// forms, newest first) and Existing (every form: preview, copy its link, or
+// open a built form in the editor). The tab is in the address (?view=); one
+// built form opens at a time (?form=).
+export default async function IntakePage({ searchParams }: { searchParams: Promise<{ form?: string; view?: string; type?: string }> }) {
   await requireStaffPage();
   const sp = await searchParams;
+  const view = sp.view === "existing" ? "existing" : "submitted";
   const db = createAdminClient();
-  const [{ data: forms }, { data: responses }, { data: accounts }, { data: initiations }] = await Promise.all([
+  const origin = await siteOrigin();
+  const [
+    { data: forms },
+    { data: responses },
+    { data: accounts },
+    { data: initiations },
+    { data: audits },
+    { data: founding },
+    { data: leads },
+    { data: questionnaires },
+    { data: feedback },
+    { data: members },
+  ] = await Promise.all([
     db.from("intake_forms").select("*").order("created_at"),
     db.from("intake_responses").select("*").order("submitted_at", { ascending: false }),
     db.from("client_accounts").select("id, name"),
     db.from("client_setup_checks").select("client_account_id, notes, checked, skipped").eq("step_key", INITIATION_STEP_KEY),
+    db.from("audit_requests").select("id, name, team_name, created_at").order("created_at", { ascending: false }).limit(200),
+    db.from("founding_applications").select("id, first_name, last_name, business_name, created_at").order("created_at", { ascending: false }).limit(200),
+    db.from("leads").select("id, name, email, source, created_at").in("source", ["request_info", "signup"]).order("created_at", { ascending: false }).limit(200),
+    db.from("setup_initiation").select("id, client_id, business_name, first_name, last_name, created_at"),
+    db.from("client_feedback").select("id, client_account_id, name, rating, source, created_at").eq("source", "portal"),
+    db.from("profiles").select("id, client_account_id"),
   ]);
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+  const accountOf = new Map((members ?? []).map((m) => [m.id, m.client_account_id]));
   const open = (forms ?? []).find((f) => f.id === sp.form) ?? null;
   const sentInitiations = (initiations ?? [])
     .map((c) => ({ ...c, sentAt: (c.notes as { submitted_at?: string } | null)?.submitted_at ?? null }))
-    .filter((c) => c.sentAt)
-    .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
+    .filter((c) => c.sentAt);
+  const formTitle = new Map((forms ?? []).map((f) => [f.id, f.title]));
+
+  const submissions: Submission[] = [
+    ...(responses ?? []).map((r) => ({
+      key: `r${r.id}`,
+      form: formTitle.get(r.form_id) ?? "Intake form",
+      who: accountName.get(r.client_account_id) ?? "Client",
+      at: r.submitted_at,
+      href: `/dashboard/intake?form=${r.form_id}`,
+    })),
+    ...sentInitiations.map((c) => ({
+      key: `i${c.client_account_id}`,
+      form: "Setup Initiation",
+      who: `${accountName.get(c.client_account_id) ?? "Client"} · ${c.checked?.length ?? 0} go ahead, ${c.skipped?.length ?? 0} to discuss`,
+      at: c.sentAt!,
+      href: `/portal/initiation?as=${c.client_account_id}`,
+    })),
+    ...(questionnaires ?? []).map((q) => {
+      const acct = accountOf.get(q.client_id);
+      return {
+        key: `q${q.id}`,
+        form: "New Setup questionnaire",
+        who: (acct && accountName.get(acct)) || q.business_name || `${q.first_name} ${q.last_name}`,
+        at: q.created_at,
+        href: acct ? `/dashboard/clients/${acct}` : "/dashboard/clients",
+      };
+    }),
+    ...(audits ?? []).map((a) => ({
+      key: `a${a.id}`,
+      form: "$55 OTC Audit request",
+      who: a.team_name ? `${a.name} · ${a.team_name}` : a.name,
+      at: a.created_at,
+      href: `/admin/audits/${a.id}`,
+    })),
+    ...(founding ?? []).map((f) => ({
+      key: `f${f.id}`,
+      form: "Founding Group application",
+      who: `${f.first_name} ${f.last_name}${f.business_name ? ` · ${f.business_name}` : ""}`,
+      at: f.created_at,
+      href: "/dashboard/clients",
+    })),
+    ...(leads ?? []).map((l) => ({
+      key: `l${l.id}`,
+      form: l.source === "signup" ? "Sign up" : "Request info",
+      who: l.name || l.email,
+      at: l.created_at,
+      href: "/dashboard/contacts/leads",
+    })),
+    ...(feedback ?? []).map((f) => ({
+      key: `b${f.id}`,
+      form: "Client feedback",
+      who: `${accountName.get(f.client_account_id ?? "") ?? f.name ?? "Client"}${f.rating ? ` · ${f.rating}/5` : ""}`,
+      at: f.created_at,
+      href: "/dashboard/feedback",
+    })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
+  const countBy = new Map<string, number>();
+  for (const x of submissions) countBy.set(x.form, (countBy.get(x.form) ?? 0) + 1);
+  const types = [...countBy.keys()].sort();
+  const shown = sp.type ? submissions.filter((x) => x.form === sp.type) : submissions;
 
   if (open) {
     const fields = parseFields(open.fields);
     const answers = (responses ?? []).filter((r) => r.form_id === open.id);
     return (
       <main className="mx-auto w-full max-w-4xl px-4 py-8">
-        <Link href="/dashboard/intake" className="text-sm font-medium text-accent">
-          &larr; All intake forms
+        <Link href="/dashboard/intake?view=existing" className="text-sm font-medium text-accent">
+          &larr; All forms
         </Link>
         <h1 className="mt-2 font-display text-2xl font-bold text-navy">{open.title}</h1>
         <div className="mt-4">
@@ -86,57 +182,151 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
     );
   }
 
+  const tab = (key: string, label: string) => (
+    <Link
+      href={`/dashboard/intake?view=${key}`}
+      className={`border-b-2 px-1 pb-2 text-sm font-semibold ${
+        view === key ? "border-accent text-accent" : "border-transparent text-ink-soft hover:text-ink"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+  const th = "px-3 py-2 text-left text-xs font-semibold text-ink-soft";
+  const action = "rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-accent hover:border-accent";
+
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8">
+    <main className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold text-navy">Intake Forms</h1>
-        <NewFormButton />
+        {view === "existing" && <NewFormButton />}
       </div>
-      <p className="mt-1 text-sm text-ink-soft">Forms clients fill in on their setup page. Turn one on to show it to clients.</p>
+      <nav className="mt-5 flex gap-6 border-b border-border">
+        {tab("submitted", "Submitted")}
+        {tab("existing", "Existing")}
+      </nav>
 
-      <ul className="mt-4 divide-y divide-border-soft rounded-xl border border-border bg-surface">
-        {(forms ?? []).map((f) => {
-          const count = (responses ?? []).filter((r) => r.form_id === f.id).length;
-          return (
-            <li key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <Link href={`/dashboard/intake?form=${f.id}`} className="font-semibold text-ink hover:text-accent">
-                {f.title}
-              </Link>
-              <span
-                className={`rounded-full px-2 py-px text-xs font-semibold ${f.active ? "bg-success-soft text-success" : "bg-bg text-ink-faint"}`}
+      {view === "submitted" ? (
+        <>
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            <Link
+              href="/dashboard/intake?view=submitted"
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${!sp.type ? "bg-accent text-white" : "bg-bg text-ink-soft hover:text-ink"}`}
+            >
+              All ({submissions.length})
+            </Link>
+            {types.map((t) => (
+              <Link
+                key={t}
+                href={`/dashboard/intake?view=submitted&type=${encodeURIComponent(t)}`}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${sp.type === t ? "bg-accent text-white" : "bg-bg text-ink-soft hover:text-ink"}`}
               >
-                {f.active ? "On" : "Off"}
-              </span>
-              <span className="text-xs text-ink-faint">
-                {parseFields(f.fields).length} question{parseFields(f.fields).length === 1 ? "" : "s"}
-              </span>
-              <Link href={`/dashboard/intake?form=${f.id}`} className="ml-auto text-xs font-semibold text-accent hover:underline">
-                {count} answer{count === 1 ? "" : "s"}
+                {t} ({countBy.get(t)})
               </Link>
-            </li>
-          );
-        })}
-        {(forms ?? []).length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-faint">No intake forms yet.</li>}
-      </ul>
-
-      <section className="mt-8">
-        <h2 className="text-sm font-bold text-ink">Setup Initiation (existing setups)</h2>
-        <p className="mt-0.5 text-xs text-ink-faint">Each client&rsquo;s form is built from their audit. Edit its items in Content &gt; Production.</p>
-        <ul className="mt-2 divide-y divide-border-soft rounded-xl border border-border bg-surface">
-          {sentInitiations.map((c) => (
-            <li key={c.client_account_id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-              <Link href={`/portal/initiation?as=${c.client_account_id}`} className="font-semibold text-ink hover:text-accent">
-                {accountName.get(c.client_account_id) ?? "Client"}
-              </Link>
-              <span className="text-xs text-ink-soft">
-                {c.checked?.length ?? 0} go ahead · {c.skipped?.length ?? 0} to discuss
-              </span>
-              <span className="ml-auto text-xs text-ink-faint">Sent {shortDay(c.sentAt)}</span>
-            </li>
-          ))}
-          {sentInitiations.length === 0 && <li className="px-4 py-4 text-center text-sm text-ink-faint">None sent yet.</li>}
-        </ul>
-      </section>
+            ))}
+          </div>
+          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border bg-bg">
+                <tr>
+                  <th className={th}>Form</th>
+                  <th className={th}>From</th>
+                  <th className={`${th} text-right`}>Sent</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-soft">
+                {shown.slice(0, 300).map((x) => (
+                  <tr key={x.key}>
+                    <td className="px-3 py-2 text-ink-soft">{x.form}</td>
+                    <td className="px-3 py-2">
+                      <Link href={x.href} className="font-semibold text-ink hover:text-accent">
+                        {x.who}
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-ink-faint">{shortDay(x.at)}</td>
+                  </tr>
+                ))}
+                {shown.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-3 py-6 text-center text-ink-faint">
+                      Nothing submitted yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-surface">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-bg">
+              <tr>
+                <th className={th}>Form</th>
+                <th className={th}>For</th>
+                <th className={`${th} text-right`}>Submitted</th>
+                <th className={`${th} text-right`} />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-soft">
+              {(forms ?? []).map((f) => {
+                const n = parseFields(f.fields).length;
+                return (
+                  <tr key={f.id}>
+                    <td className="px-3 py-2">
+                      <Link href={`/dashboard/intake?form=${f.id}`} className="font-semibold text-ink hover:text-accent">
+                        {f.title}
+                      </Link>
+                      <div className="text-xs text-ink-faint">
+                        Built here · {n} question{n === 1 ? "" : "s"} ·{" "}
+                        <span className={f.active ? "font-semibold text-success" : ""}>{f.active ? "On" : "Off"}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 text-xs text-ink-soft">Clients (setup page)</td>
+                    <td className="px-3 py-2 text-right text-ink">{countBy.get(f.title) ?? 0}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex justify-end gap-1.5">
+                        <a href={`/portal/forms/${f.id}`} target="_blank" rel="noreferrer" className={action}>
+                          Preview
+                        </a>
+                        <CopyLinkButton link={`${origin}/portal/forms/${f.id}`} />
+                        <Link href={`/dashboard/intake?form=${f.id}`} className={action}>
+                          Open
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {BUILT_IN.map((f) => (
+                <tr key={f.key}>
+                  <td className="px-3 py-2">
+                    <div className="font-semibold text-ink">{f.title}</div>
+                    <div className="text-xs text-ink-faint">Built into the site · {f.path}</div>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-ink-soft">{f.who}</td>
+                  <td className="px-3 py-2 text-right text-ink">{countBy.get(f.title) ?? 0}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex justify-end gap-1.5">
+                      <a href={f.path} target="_blank" rel="noreferrer" className={action}>
+                        Preview
+                      </a>
+                      <CopyLinkButton link={`${origin}${f.path}`} />
+                      {"edit" in f ? (
+                        <Link href={f.edit} className={action} title="Its items are edited in Content > Production">
+                          Open
+                        </Link>
+                      ) : (
+                        <span className="w-[52px]" aria-hidden />
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </main>
   );
 }
