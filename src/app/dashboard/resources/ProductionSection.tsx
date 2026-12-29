@@ -309,7 +309,7 @@ export async function ProductionSection({
                   videoId={v.id}
                   configured={youtubeConfigured()}
                   channel={ytConnection ? (ytConnection.account_name ?? "Your channel") : null}
-                  connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/production?view=tracker&video=${v.id}`)}`}
+                  connectHref={`/api/youtube/connect?back=${encodeURIComponent(`/dashboard/library?view=tracker&video=${v.id}`)}`}
                   file={files.get(v.id)?.url ? { url: files.get(v.id)!.url, name: files.get(v.id)!.name } : null}
                   defaultTitle={v.title}
                   defaultDescription={composePost({
@@ -419,7 +419,7 @@ export async function ProductionSection({
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <div className="min-w-0">
             <Link
-              href={open ? `/dashboard/production?view=tracker` : `/dashboard/production?view=tracker&video=${v.id}#v-${v.id}`}
+              href={open ? `/dashboard/library?view=tracker` : `/dashboard/library?view=tracker&video=${v.id}#v-${v.id}`}
               className="font-semibold text-ink hover:text-accent"
             >
               {v.title}

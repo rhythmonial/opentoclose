@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (!youtubeConfigured()) return new Response("YouTube isn't set up yet.", { status: 400 });
 
   const rawBack = request.nextUrl.searchParams.get("back") ?? "";
-  const back = rawBack.startsWith("/dashboard/") ? rawBack : "/dashboard/production?view=tracker";
+  const back = rawBack.startsWith("/dashboard/") ? rawBack : "/dashboard/library?view=tracker";
   const state = randomUUID();
   const res = NextResponse.redirect(youtubeAuthUrl(await siteOrigin(), state));
   res.cookies.set("yt_oauth", JSON.stringify({ state, back }), {

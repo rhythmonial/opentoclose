@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      task_template_items: {
+        Row: {
+          id: string
+          template_id: string
+          title: string
+          notes: string
+          day_offset: number
+          sort_order: number
+        }
+        Insert: {
+          id?: string
+          template_id: string
+          title: string
+          notes?: string
+          day_offset?: number
+          sort_order?: number
+        }
+        Update: {
+          id?: string
+          template_id?: string
+          title?: string
+          notes?: string
+          day_offset?: number
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      task_templates: {
+        Row: {
+          id: string
+          owner_id: string
+          name: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id: string
+          name: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          name?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       intake_responses: {
         Row: {
           id: string
@@ -73,6 +121,7 @@ export type Database = {
       }
       client_offboarding: {
         Row: {
+          people: Json
           client_account_id: string
           steps: Json
           notes: string
@@ -80,6 +129,7 @@ export type Database = {
           completed_at: string | null
         }
         Insert: {
+          people?: Json
           client_account_id: string
           steps?: Json
           notes?: string
@@ -87,6 +137,7 @@ export type Database = {
           completed_at?: string | null
         }
         Update: {
+          people?: Json
           client_account_id?: string
           steps?: Json
           notes?: string
@@ -97,6 +148,7 @@ export type Database = {
       }
       client_feedback: {
         Row: {
+          people: Json
           id: string
           client_account_id: string | null
           submitted_by: string | null
@@ -107,6 +159,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          people?: Json
           id?: string
           client_account_id?: string | null
           submitted_by?: string | null
@@ -117,6 +170,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          people?: Json
           id?: string
           client_account_id?: string | null
           submitted_by?: string | null
@@ -130,6 +184,7 @@ export type Database = {
       }
       client_deliverables: {
         Row: {
+          people: Json
           id: string
           client_account_id: string
           title: string
@@ -140,6 +195,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          people?: Json
           id?: string
           client_account_id: string
           title: string
@@ -150,6 +206,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          people?: Json
           id?: string
           client_account_id?: string
           title?: string
@@ -163,6 +220,7 @@ export type Database = {
       }
       client_communications: {
         Row: {
+          people: Json
           id: string
           client_account_id: string
           channel: string
@@ -174,6 +232,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          people?: Json
           id?: string
           client_account_id: string
           channel?: string
@@ -185,6 +244,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          people?: Json
           id?: string
           client_account_id?: string
           channel?: string
@@ -1759,6 +1819,8 @@ export type Database = {
       }
       contact_payments: {
         Row: {
+          undated: boolean
+          refunded_at: string | null
           stripe_payment_intent: string | null
           refunded_cents: number
           id: string
@@ -1775,6 +1837,8 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          undated?: boolean
+          refunded_at?: string | null
           stripe_payment_intent?: string | null
           refunded_cents?: number
           id?: string
@@ -1791,6 +1855,8 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          undated?: boolean
+          refunded_at?: string | null
           stripe_payment_intent?: string | null
           refunded_cents?: number
           id?: string

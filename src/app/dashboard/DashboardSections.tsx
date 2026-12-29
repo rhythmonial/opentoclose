@@ -127,7 +127,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
         date: v.posting_date!.slice(0, 10),
         title: v.title,
         sub: `Content goes out · ${STAGE_LABEL[v.status] ?? v.status}`,
-        href: `/dashboard/production?view=tracker&video=${v.id}#v-${v.id}`,
+        href: `/dashboard/library?view=tracker&video=${v.id}#v-${v.id}`,
       })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -325,14 +325,14 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
         )}
       {card(
         "Content awaiting publication",
-        "/dashboard/production?view=tracker",
+        "/dashboard/library?view=tracker",
         (videos ?? []).length,
         (videos ?? []).length ? (
           <ul className="divide-y divide-border-soft">
             {(videos ?? []).slice(0, 6).map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-2">
                 <Link
-                  href={`/dashboard/production?view=tracker&video=${v.id}#v-${v.id}`}
+                  href={`/dashboard/library?view=tracker&video=${v.id}#v-${v.id}`}
                   className="min-w-0 truncate text-sm font-semibold text-ink hover:text-accent"
                 >
                   {v.title}

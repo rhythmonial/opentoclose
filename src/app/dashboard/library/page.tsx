@@ -5,11 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { ResourcesSection } from "../resources/ResourcesSection";
 import { SourcesSection } from "../resources/SourcesSection";
 import { PostsTables } from "../resources/PostsTables";
+import { ProductionSection } from "../resources/ProductionSection";
 
 export const metadata: Metadata = { title: "Library | OTC Setup with Josie" };
 
 // Content > Library: Published (the Resource Center editor, plus a table per
-// platform of what's gone out) and Sources (places to get ideas from). The
+// platform of what's gone out), Production Tracker and Sources (places to get
+// ideas from). The
 // tab is in the address (?view=).
 export default async function LibraryPage({
   searchParams,
@@ -18,7 +20,7 @@ export default async function LibraryPage({
 }) {
   const params = await searchParams;
   const { tab } = params;
-  const view = params.view === "sources" ? "sources" : "published";
+  const view = params.view === "sources" ? "sources" : params.view === "tracker" ? "tracker" : "published";
   const supabase = await createClient();
   const {
     data: { user },
@@ -41,9 +43,12 @@ export default async function LibraryPage({
       <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Library</h1>
       <nav className="mt-5 flex gap-6 border-b border-border">
         <PageTab href="/dashboard/library?view=published" active={view === "published"} label="Published" />
+        <PageTab href="/dashboard/library?view=tracker" active={view === "tracker"} label="Production Tracker" />
         <PageTab href="/dashboard/library?view=sources" active={view === "sources"} label="Sources" badge={newIdeas ?? 0} />
       </nav>
-      {view === "sources" ? (
+      {view === "tracker" ? (
+        <ProductionSection openVideo={params.video} postedOpen={params.posted} youtubeNotice={params.youtube} />
+      ) : view === "sources" ? (
         <SourcesSection openSources={Object.keys(params).filter((k) => (k.startsWith("source-") || k.startsWith("edit-")) && params[k] === "open")} />
       ) : (
         <div className="mt-6">

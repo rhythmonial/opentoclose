@@ -214,7 +214,7 @@ export default async function SocialsPage({
                   {items.map((it, n) => (
                     <Link
                       key={n}
-                      href={`/dashboard/production?view=tracker&video=${it.id}#v-${it.id}`}
+                      href={`/dashboard/library?view=tracker&video=${it.id}#v-${it.id}`}
                       className={`truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                         it.posted ? "bg-accent text-white" : "border border-accent text-accent"
                       }`}
@@ -258,7 +258,7 @@ export default async function SocialsPage({
                   <td className="px-4 py-2.5 text-ink-soft">{platformLabel(it.platform)}</td>
                   <td className="px-4 py-2.5">
                     <Link
-                      href={`/dashboard/production?view=tracker&video=${it.id}#v-${it.id}`}
+                      href={`/dashboard/library?view=tracker&video=${it.id}#v-${it.id}`}
                       className="font-semibold text-ink hover:text-accent"
                     >
                       {it.video}

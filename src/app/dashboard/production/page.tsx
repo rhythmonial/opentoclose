@@ -1,4 +1,3 @@
-import { ProductionSection } from "../resources/ProductionSection";
 import Link from "next/link";
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
@@ -50,7 +49,12 @@ export default async function ProductionPage({
 }) {
   const params = await searchParams;
   const { error } = params;
-  const view = params.view === "existing" ? "existing" : params.view === "tracker" ? "tracker" : "new";
+  if (params.view === "tracker") {
+    // The tracker moved to Content > Library.
+    const rest = Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string");
+    redirect(`/dashboard/library?${new URLSearchParams(rest).toString()}`);
+  }
+  const view = params.view === "existing" ? "existing" : "new";
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
   const auditChecklist = await loadAuditChecklist();
   const supabase = await createClient();
@@ -168,7 +172,6 @@ export default async function ProductionPage({
           [
             ["new", "New Setup"],
             ["existing", "Existing Setups"],
-            ["tracker", "Production Tracker"],
           ] as const
         ).map(([key, label]) => (
           <Link
@@ -182,10 +185,6 @@ export default async function ProductionPage({
           </Link>
         ))}
       </nav>
-
-      {view === "tracker" && (
-        <ProductionSection openVideo={params.video} postedOpen={params.posted} youtubeNotice={params.youtube} />
-      )}
 
       {(
         [
@@ -496,7 +495,7 @@ export default async function ProductionPage({
       </section>
       )}
 
-      {view !== "tracker" && (
+      {(
       <details className="mt-8 rounded-xl border border-border bg-surface">
         <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
           <span className="text-[15px] font-bold text-ink">

@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 
-// Resources moved: Production is Content > Production (its tracker tab), and
-// Published and Sources are Content > Library. Old links land in the right
-// place.
+// Resources moved to Content > Library (Published, Production Tracker and
+// Sources). Old links land in the right
+// tab.
 export default async function ResourcesRedirect({
   searchParams,
 }: {
@@ -15,5 +15,5 @@ export default async function ResourcesRedirect({
   if (view === "sources" || view === "published" || (!view && rest.tab)) {
     redirect(`/dashboard/library?${qs({ view: view === "sources" ? "sources" : "published" })}`);
   }
-  redirect(`/dashboard/production?${qs({ view: "tracker" })}`);
+  redirect(`/dashboard/library?${qs({ view: "tracker" })}`);
 }
