@@ -7,6 +7,7 @@ import { sendEmail } from "@/lib/email";
 import { easternToISO, staffUser } from "@/lib/staff";
 import { OFFBOARDING_STEPS, type IntakeField } from "@/lib/clientService";
 import type { Json } from "@/lib/supabase/types";
+import { readPeople } from "@/lib/clientDirectory";
 
 // The Clients tab: communications, deliverables, feedback, offboarding and
 // intake forms. Staff only.
@@ -35,6 +36,7 @@ export async function logCommunication(form: FormData) {
     body: str(form, "body"),
     occurred_at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? easternToISO(when) : new Date().toISOString(),
     created_by: me.id,
+    people: readPeople(form.get("people")) as unknown as Json,
   });
   refresh("/dashboard/communications", `/dashboard/clients/${account}`);
 }
@@ -62,6 +64,7 @@ export async function addDeliverable(form: FormData) {
     title,
     notes: str(form, "notes"),
     due_date: DATE.test(due) ? due : null,
+    people: readPeople(form.get("people")) as unknown as Json,
   });
   refresh("/dashboard/deliverables");
 }
@@ -114,6 +117,7 @@ export async function addFeedback(form: FormData) {
     rating: rating >= 1 && rating <= 5 ? rating : null,
     comment: str(form, "comment"),
     source: "staff",
+    people: readPeople(form.get("people")) as unknown as Json,
   });
   refresh("/dashboard/feedback");
 }
@@ -133,7 +137,9 @@ export async function startOffboarding(form: FormData) {
   const account = str(form, "client_account_id");
   if (!me || !UUID.test(account)) return;
   const supabase = await createClient();
-  await supabase.from("client_offboarding").upsert({ client_account_id: account }, { onConflict: "client_account_id", ignoreDuplicates: true });
+  await supabase
+    .from("client_offboarding")
+    .upsert({ client_account_id: account, people: readPeople(form.get("people")) as unknown as Json }, { onConflict: "client_account_id", ignoreDuplicates: true });
   refresh("/dashboard/offboarding");
 }
 
@@ -273,4 +279,17 @@ export async function requestFeedback(form: FormData) {
     created_by: me.id,
   });
   refresh("/dashboard/feedback", "/dashboard/communications");
+}
+
+// --- Onboarding ---
+export async function setOnboarded(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  if (!me || !UUID.test(account)) return;
+  const supabase = await createClient();
+  await supabase
+    .from("client_accounts")
+    .update({ onboarded_at: form.get("done") === "1" ? new Date().toISOString() : null })
+    .eq("id", account);
+  refresh("/dashboard/onboarding");
 }

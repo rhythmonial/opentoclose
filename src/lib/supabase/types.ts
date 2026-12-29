@@ -496,6 +496,7 @@ export type Database = {
       }
       client_accounts: {
         Row: {
+          onboarded_at: string | null
           unassigned: boolean
           comped: boolean
           created_at: string
@@ -511,6 +512,7 @@ export type Database = {
           status: Database["public"]["Enums"]["client_account_status"]
         }
         Insert: {
+          onboarded_at?: string | null
           unassigned?: boolean
           comped?: boolean
           created_at?: string
@@ -526,6 +528,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["client_account_status"]
         }
         Update: {
+          onboarded_at?: string | null
           unassigned?: boolean
           comped?: boolean
           created_at?: string
