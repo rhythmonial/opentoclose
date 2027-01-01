@@ -95,3 +95,14 @@ export function eventDateCampaign(ev: CalendarEvent, startsAt: string, pageUrl: 
       .join("\n\n"),
   };
 }
+
+// An event's readable link name ("otc-goal-setting").
+export const slugify = (v: string) =>
+  v
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/, "") || "event";
+export const isEventSlug = (v: string) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v) && v.length <= 80;
+export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

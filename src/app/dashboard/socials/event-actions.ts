@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { easternToISO } from "@/lib/staff";
-import { eventDateCampaign, eventTag } from "@/lib/events";
+import { eventDateCampaign, eventTag, isEventSlug, slugify } from "@/lib/events";
 
 async function dev() {
   const supabase = await createClient();
@@ -33,10 +33,23 @@ const details = (f: FormData) => {
     duration_minutes: minutes >= 5 && minutes <= 600 ? minutes : 60,
   };
 };
-const refresh = (id?: string) => {
+// Any event page (by link name) and the Events tab.
+const refresh = () => {
   revalidatePath("/dashboard/socials");
-  if (id) revalidatePath(`/events/${id}`);
+  revalidatePath("/events/[id]", "page");
 };
+type Db = NonNullable<Awaited<ReturnType<typeof dev>>>;
+// A link name no other event has: the one asked for, or -2, -3, ...
+async function freeSlug(supabase: Db, wanted: string, exceptId?: string) {
+  for (let n = 1; n < 100; n++) {
+    const slug = n === 1 ? wanted : `${wanted.slice(0, 76)}-${n}`;
+    let q = supabase.from("events").select("id").eq("slug", slug);
+    if (exceptId) q = q.neq("id", exceptId);
+    const { data } = await q.maybeSingle();
+    if (!data) return slug;
+  }
+  return `${wanted.slice(0, 70)}-${crypto.randomUUID().slice(0, 6)}`;
+}
 
 export async function createEvent(formData: FormData) {
   const supabase = await dev();
@@ -44,13 +57,13 @@ export async function createEvent(formData: FormData) {
   if (!supabase || !title) return;
   const { data: event } = await supabase
     .from("events")
-    .insert({ title, ...details(formData) })
+    .insert({ title, slug: await freeSlug(supabase, slugify(text(formData, "slug") || title)), ...details(formData) })
     .select("id")
     .single();
   if (!event) return;
   const times = startTimes(formData);
   if (times.length) await supabase.from("event_dates").insert(times.map((starts_at) => ({ event_id: event.id, starts_at })));
-  refresh(event.id);
+  refresh();
 }
 
 export async function saveEvent(formData: FormData) {
@@ -58,8 +71,11 @@ export async function saveEvent(formData: FormData) {
   const id = text(formData, "id");
   const title = text(formData, "title");
   if (!supabase || !id || !title) return;
-  await supabase.from("events").update({ title, ...details(formData) }).eq("id", id);
-  refresh(id);
+  // The link name changes only when it's edited (links may be shared already).
+  const wanted = slugify(text(formData, "slug"));
+  const slug = text(formData, "slug") && isEventSlug(wanted) ? await freeSlug(supabase, wanted, id) : undefined;
+  await supabase.from("events").update({ title, ...(slug ? { slug } : {}), ...details(formData) }).eq("id", id);
+  refresh();
 }
 
 export async function setEventOpen(formData: FormData) {
@@ -67,7 +83,7 @@ export async function setEventOpen(formData: FormData) {
   const id = text(formData, "id");
   if (!supabase || !id) return;
   await supabase.from("events").update({ open: text(formData, "open") === "1" }).eq("id", id);
-  refresh(id);
+  refresh();
 }
 
 export async function deleteEvent(formData: FormData) {
@@ -75,7 +91,7 @@ export async function deleteEvent(formData: FormData) {
   const id = text(formData, "id");
   if (!supabase || !id) return;
   await supabase.from("events").delete().eq("id", id);
-  refresh(id);
+  refresh();
 }
 
 export async function addEventDates(formData: FormData) {
@@ -84,7 +100,7 @@ export async function addEventDates(formData: FormData) {
   const times = startTimes(formData);
   if (!supabase || !id || !times.length) return;
   await supabase.from("event_dates").insert(times.map((starts_at) => ({ event_id: id, starts_at })));
-  refresh(id);
+  refresh();
 }
 
 export async function deleteEventDate(formData: FormData) {
@@ -98,7 +114,7 @@ export async function deleteEventDate(formData: FormData) {
   for (const r of regs ?? []) {
     await supabase.from("event_registrations").update({ date_ids: r.date_ids.filter((d) => d !== id) }).eq("id", r.id);
   }
-  refresh(eventId);
+  refresh();
 }
 
 // The date the event will happen on (or none, to go back to the poll).
@@ -113,13 +129,13 @@ export async function chooseEventDate(formData: FormData) {
   const { data: ev } = await supabase.from("events").select("*").eq("id", eventId).maybeSingle();
   if (!ev) return;
   await supabase.from("events").update({ chosen_date_id: id }).eq("id", eventId);
-  refresh(eventId);
+  refresh();
   if (!id) return;
   const { data: date } = await supabase.from("event_dates").select("starts_at").eq("id", id).maybeSingle();
   if (!date) return;
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
-  const draft = { ...eventDateCampaign(ev, date.starts_at, `${site}/events/${ev.id}`), tags: [eventTag(ev.title)] };
+  const draft = { ...eventDateCampaign(ev, date.starts_at, `${site}/events/${ev.slug}`), tags: [eventTag(ev.title)] };
   // Refill the event's campaign while it's still a draft; once sent, a new one.
   const { data: existing } = ev.campaign_id
     ? await supabase.from("email_campaigns").select("id, status").eq("id", ev.campaign_id).maybeSingle()
@@ -140,5 +156,5 @@ export async function deleteRegistration(formData: FormData) {
   const id = text(formData, "id");
   if (!supabase || !id) return;
   await supabase.from("event_registrations").delete().eq("id", id);
-  refresh(text(formData, "event_id"));
+  refresh();
 }

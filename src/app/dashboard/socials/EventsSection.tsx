@@ -90,7 +90,7 @@ export async function EventsSection({ openId }: { openId?: string }) {
   past.sort((a, b) => b[1].starts_at.localeCompare(a[1].starts_at));
 
   const card = (ev: Ev) => {
-    const link = `${origin}/events/${ev.id}`;
+    const link = `${origin}/events/${ev.slug}`;
     const evDates = (dates ?? []).filter((d) => d.event_id === ev.id);
     const evRegs = (regs ?? []).filter((r) => r.event_id === ev.id);
     const chosen = chosenOf(ev);
@@ -158,6 +158,13 @@ export async function EventsSection({ openId }: { openId?: string }) {
               <input name="title" required maxLength={200} placeholder="e.g. Open to Close Q&A webinar" className={inputClass} />
             </label>
             <label className={labelClass}>
+              Link (optional, made from the title if blank)
+              <span className="flex items-center gap-1 font-normal text-ink-soft">
+                /events/
+                <input name="slug" maxLength={80} pattern="[a-zA-Z0-9 -]+" placeholder="otc-goal-setting" className={inputClass} />
+              </span>
+            </label>
+            <label className={labelClass}>
               Description (optional)
               <textarea name="description" rows={4} maxLength={4000} className={inputClass} />
             </label>
@@ -206,7 +213,7 @@ function EventBody({
     <>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
         <CopyLinkButton link={link} />
-        <Link href={`/events/${ev.id}`} target="_blank" className={`${smallButton} text-accent`}>
+        <Link href={`/events/${ev.slug}`} target="_blank" className={`${smallButton} text-accent`}>
           Preview form
         </Link>
         <form action={setEventOpen}>
@@ -239,6 +246,13 @@ function EventBody({
         <form action={saveEvent} className="mt-2 flex flex-col gap-2">
           <input type="hidden" name="id" value={ev.id} />
           <input name="title" required maxLength={200} defaultValue={ev.title} className={inputClass} />
+          <label className={labelClass}>
+            Link
+            <span className="flex items-center gap-1 font-normal text-ink-soft">
+              /events/
+              <input name="slug" required maxLength={80} pattern="[a-zA-Z0-9 -]+" defaultValue={ev.slug} className={inputClass} />
+            </span>
+          </label>
           <textarea name="description" rows={3} maxLength={4000} defaultValue={ev.description} className={inputClass} />
           <DetailFields closes={ev.poll_closes_at} joinUrl={ev.join_url} minutes={ev.duration_minutes} />
           <button type="submit" className={`${buttonClass} self-start`}>

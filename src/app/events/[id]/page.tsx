@@ -1,22 +1,25 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MarketingFooter } from "@/components/MarketingFooter";
-import { eventWhen } from "@/lib/events";
+import { eventWhen, isEventSlug, isUuid } from "@/lib/events";
 import { registerForEvent } from "./actions";
 
 const INPUT =
   "rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent";
-const isId = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
-async function load(id: string) {
-  if (!isId(id)) return null;
+// By its link name (or, for links shared before those, its id).
+async function load(key: string) {
+  const byId = isUuid(key);
+  if (!byId && !isEventSlug(key)) return null;
   const db = createAdminClient();
-  const [{ data: event }, { data: dates }] = await Promise.all([
-    db.from("events").select("id, title, description, open, chosen_date_id, poll_closes_at").eq("id", id).maybeSingle(),
-    db.from("event_dates").select("id, starts_at").eq("event_id", id).order("starts_at"),
-  ]);
+  const { data: event } = await db
+    .from("events")
+    .select("id, slug, title, description, open, chosen_date_id, poll_closes_at")
+    .eq(byId ? "id" : "slug", key)
+    .maybeSingle();
   if (!event) return null;
+  const { data: dates } = await db.from("event_dates").select("id, starts_at").eq("event_id", event.id).order("starts_at");
   const pollClosed =
     !event.chosen_date_id && !!event.poll_closes_at && new Date(event.poll_closes_at).getTime() < Date.now();
   return { event, dates: dates ?? [], pollClosed };
@@ -45,6 +48,7 @@ export default async function EventRegistrationPage({
   const found = await load(id);
   if (!found) notFound();
   const { event } = found;
+  if (id !== event.slug) permanentRedirect(`/events/${event.slug}${done ? "?done=1" : error ? `?error=${encodeURIComponent(error)}` : ""}`);
   const chosen = found.dates.find((d) => d.id === event.chosen_date_id);
   const dates = chosen ? [chosen] : found.dates;
 

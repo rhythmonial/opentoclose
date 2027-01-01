@@ -70,6 +70,7 @@ export type Database = {
       }
       events: {
         Row: {
+          slug: string
           campaign_id: string | null
           poll_closes_at: string | null
           join_url: string
@@ -82,6 +83,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          slug: string
           campaign_id?: string | null
           poll_closes_at?: string | null
           join_url?: string
@@ -94,6 +96,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          slug?: string
           campaign_id?: string | null
           poll_closes_at?: string | null
           join_url?: string

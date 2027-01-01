@@ -13,7 +13,7 @@ export async function sendEventDateEmail(eventId: string, only?: Registrant[]) {
   const db = createAdminClient();
   const { data: ev } = await db
     .from("events")
-    .select("id, title, description, join_url, duration_minutes, chosen_date_id")
+    .select("id, slug, title, description, join_url, duration_minutes, chosen_date_id")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev?.chosen_date_id) return 0;
@@ -25,7 +25,7 @@ export async function sendEventDateEmail(eventId: string, only?: Registrant[]) {
     [];
 
   const when = eventWhen(date.starts_at);
-  const page = `${site()}/events/${ev.id}`;
+  const page = `${site()}/events/${ev.slug}`;
   const links = [
     { label: "Add to Google Calendar", url: googleCalendarUrl(ev, date.starts_at) },
     { label: "Add to Apple or Outlook calendar", url: `${page}/calendar` },

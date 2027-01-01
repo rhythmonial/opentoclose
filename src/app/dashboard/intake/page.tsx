@@ -67,7 +67,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
     db.from("setup_initiation").select("id, client_id, business_name, first_name, last_name, created_at"),
     db.from("client_feedback").select("id, client_account_id, name, rating, source, created_at").eq("source", "portal"),
     db.from("profiles").select("id, client_account_id"),
-    db.from("events").select("id, title, open").order("created_at", { ascending: false }),
+    db.from("events").select("id, slug, title, open").order("created_at", { ascending: false }),
     db.from("event_registrations").select("id, event_id, first_name, last_name, created_at").order("created_at", { ascending: false }).limit(500),
   ]);
   const eventTitle = new Map((events ?? []).map((e) => [e.id, e.title]));
@@ -373,10 +373,10 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex justify-end gap-1.5">
-                      <a href={`/events/${e.id}`} target="_blank" rel="noreferrer" className={action}>
+                      <a href={`/events/${e.slug}`} target="_blank" rel="noreferrer" className={action}>
                         Preview
                       </a>
-                      <CopyLinkButton link={`${origin}/events/${e.id}`} />
+                      <CopyLinkButton link={`${origin}/events/${e.slug}`} />
                       <Link href={`/dashboard/socials?tab=events&event=${e.id}#event-${e.id}`} className={action} title="Edited in Social Media > Events">
                         Open
                       </Link>

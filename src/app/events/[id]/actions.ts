@@ -15,7 +15,14 @@ const text = (form: FormData, key: string, max = 200) =>
 export async function registerForEvent(form: FormData) {
   const eventId = text(form, "event_id", 40);
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) redirect("/");
-  const back = `/events/${eventId}`;
+  const db = createAdminClient();
+  const { data: event } = await db
+    .from("events")
+    .select("id, slug, title, open, chosen_date_id, poll_closes_at")
+    .eq("id", eventId)
+    .maybeSingle();
+  if (!event) redirect("/");
+  const back = `/events/${event.slug}`;
   // Bots fill the hidden field; they get the thank-you without being saved.
   if (text(form, "website")) redirect(`${back}?done=1`);
 
@@ -26,12 +33,7 @@ export async function registerForEvent(form: FormData) {
     redirect(`${back}?error=${encodeURIComponent("Please fill in your first name, last name and email.")}`);
   }
 
-  const db = createAdminClient();
-  const [{ data: event }, { data: dates }] = await Promise.all([
-    db.from("events").select("id, title, open, chosen_date_id, poll_closes_at").eq("id", eventId).maybeSingle(),
-    db.from("event_dates").select("id, starts_at").eq("event_id", eventId).order("starts_at"),
-  ]);
-  if (!event) redirect("/");
+  const { data: dates } = await db.from("event_dates").select("id, starts_at").eq("event_id", eventId).order("starts_at");
   if (!event.open) redirect(back);
   // Voting on dates ends at the poll's closing time; once a date is chosen,
   // people can register for that date.
