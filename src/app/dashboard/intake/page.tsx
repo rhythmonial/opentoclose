@@ -27,6 +27,10 @@ const BUILT_IN = [
   { key: "feedback", title: "Client feedback", path: "/portal/feedback", who: "Clients" },
 ] as const;
 
+// Event registration forms come from one template; each event's form (its
+// title, dates, poll and join link) is set up in Social Media > Events.
+const EVENT_FORM = "Event registration";
+
 type Submission = { key: string; form: string; who: string; at: string; href: string };
 
 // Clients > Intake Forms: Submitted (everything sent through the site's
@@ -50,6 +54,8 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
     { data: questionnaires },
     { data: feedback },
     { data: members },
+    { data: events },
+    { data: eventRegs },
   ] = await Promise.all([
     db.from("intake_forms").select("*").order("created_at"),
     db.from("intake_responses").select("*").order("submitted_at", { ascending: false }),
@@ -61,7 +67,10 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
     db.from("setup_initiation").select("id, client_id, business_name, first_name, last_name, created_at"),
     db.from("client_feedback").select("id, client_account_id, name, rating, source, created_at").eq("source", "portal"),
     db.from("profiles").select("id, client_account_id"),
+    db.from("events").select("id, title, open").order("created_at", { ascending: false }),
+    db.from("event_registrations").select("id, event_id, first_name, last_name, created_at").order("created_at", { ascending: false }).limit(500),
   ]);
+  const eventTitle = new Map((events ?? []).map((e) => [e.id, e.title]));
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const accountOf = new Map((members ?? []).map((m) => [m.id, m.client_account_id]));
   const open = (forms ?? []).find((f) => f.id === sp.form) ?? null;
@@ -122,6 +131,13 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
       who: `${accountName.get(f.client_account_id ?? "") ?? f.name ?? "Client"}${f.rating ? ` · ${f.rating}/5` : ""}`,
       at: f.created_at,
       href: "/dashboard/feedback",
+    })),
+    ...(eventRegs ?? []).map((r) => ({
+      key: `e${r.id}`,
+      form: EVENT_FORM,
+      who: `${r.first_name} ${r.last_name} · ${eventTitle.get(r.event_id) ?? "Event"}`,
+      at: r.created_at,
+      href: `/dashboard/socials?tab=events#event-${r.event_id}`,
     })),
   ].sort((x, y) => y.at.localeCompare(x.at));
   const countBy = new Map<string, number>();
@@ -319,6 +335,51 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
                       ) : (
                         <span className="w-[52px]" aria-hidden />
                       )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <td className="px-3 py-2">
+                  <div className="font-semibold text-ink">
+                    {EVENT_FORM} <span className="ml-1 rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold text-ink-soft">Template</span>
+                  </div>
+                  <div className="text-xs text-ink-faint">
+                    Name, email and a date poll · each event&rsquo;s form is set up in Social Media &gt; Events
+                  </div>
+                </td>
+                <td className="px-3 py-2 text-xs text-ink-soft">Anyone (shared on social media)</td>
+                <td className="px-3 py-2 text-right text-ink">{countBy.get(EVENT_FORM) ?? 0}</td>
+                <td className="px-3 py-2">
+                  <div className="flex justify-end gap-1.5">
+                    <Link href="/dashboard/socials?tab=events" className={action}>
+                      New event
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+              {(events ?? []).map((e) => (
+                <tr key={e.id}>
+                  <td className="py-2 pl-8 pr-3">
+                    <div className="text-ink">↳ {e.title}</div>
+                    <div className="text-xs text-ink-faint">
+                      From the template ·{" "}
+                      <span className={e.open ? "font-semibold text-success" : ""}>{e.open ? "Open" : "Closed"}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-ink-soft">Anyone</td>
+                  <td className="px-3 py-2 text-right text-ink">
+                    {(eventRegs ?? []).filter((r) => r.event_id === e.id).length}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex justify-end gap-1.5">
+                      <a href={`/events/${e.id}`} target="_blank" rel="noreferrer" className={action}>
+                        Preview
+                      </a>
+                      <CopyLinkButton link={`${origin}/events/${e.id}`} />
+                      <Link href={`/dashboard/socials?tab=events#event-${e.id}`} className={action} title="Edited in Social Media > Events">
+                        Open
+                      </Link>
                     </div>
                   </td>
                 </tr>
