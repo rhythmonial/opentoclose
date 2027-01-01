@@ -109,14 +109,12 @@ export async function EventsSection({ openId }: { openId?: string }) {
               >
                 {ev.open ? "Open" : "Closed"}
               </span>
-              <span>
-                {chosen
-                  ? eventWhen(chosen.starts_at)
-                  : `${evDates.length} date${evDates.length === 1 ? "" : "s"} offered${
-                      ev.poll_closes_at ? ` · voting closes ${eventWhen(ev.poll_closes_at)}` : ""
-                    }`}
-              </span>
-              <span>· {evRegs.length} registered</span>
+              {chosen ? (
+                <span>{eventWhen(chosen.starts_at)} ·</span>
+              ) : (
+                ev.poll_closes_at && <span>Voting closes {eventWhen(ev.poll_closes_at)} ·</span>
+              )}
+              <span>{evRegs.length} registered</span>
               {status && <span>· campaign {CAMPAIGN_STATUS[status]?.toLowerCase() ?? status}</span>}
             </span>
           </>
