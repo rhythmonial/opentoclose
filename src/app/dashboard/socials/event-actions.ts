@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { easternToISO } from "@/lib/staff";
-import { sendEventDateEmail } from "@/lib/eventEmails";
+import { eventDateCampaign, eventTag } from "@/lib/events";
 
 async function dev() {
   const supabase = await createClient();
@@ -102,30 +102,37 @@ export async function deleteEventDate(formData: FormData) {
 }
 
 // The date the event will happen on (or none, to go back to the poll).
-// Choosing a new date emails everyone registered the date, the join link and
-// add-to-calendar links.
+// Choosing a date saves it and fills in the event's date campaign (made the
+// first time, to everyone tagged with the event), then opens it to preview
+// and send.
 export async function chooseEventDate(formData: FormData) {
   const supabase = await dev();
   const eventId = text(formData, "event_id");
   if (!supabase || !eventId) return;
   const id = text(formData, "id") || null;
-  const { data: before } = await supabase.from("events").select("chosen_date_id").eq("id", eventId).maybeSingle();
-  if (!before) return;
+  const { data: ev } = await supabase.from("events").select("*").eq("id", eventId).maybeSingle();
+  if (!ev) return;
   await supabase.from("events").update({ chosen_date_id: id }).eq("id", eventId);
   refresh(eventId);
-  if (id && id !== before.chosen_date_id) {
-    const sent = await sendEventDateEmail(eventId);
-    redirect(`/dashboard/socials?tab=events&emailed=${sent}#event-${eventId}`);
-  }
-}
+  if (!id) return;
+  const { data: date } = await supabase.from("event_dates").select("starts_at").eq("id", id).maybeSingle();
+  if (!date) return;
 
-// Sends the chosen date email again (e.g. after adding the join link).
-export async function resendEventDate(formData: FormData) {
-  const supabase = await dev();
-  const eventId = text(formData, "event_id");
-  if (!supabase || !eventId) return;
-  const sent = await sendEventDateEmail(eventId);
-  redirect(`/dashboard/socials?tab=events&emailed=${sent}#event-${eventId}`);
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
+  const draft = { ...eventDateCampaign(ev, date.starts_at, `${site}/events/${ev.id}`), tags: [eventTag(ev.title)] };
+  // Refill the event's campaign while it's still a draft; once sent, a new one.
+  const { data: existing } = ev.campaign_id
+    ? await supabase.from("email_campaigns").select("id, status").eq("id", ev.campaign_id).maybeSingle()
+    : { data: null };
+  let campaignId = existing?.status === "draft" ? existing.id : null;
+  if (campaignId) {
+    await supabase.from("email_campaigns").update({ ...draft, updated_at: new Date().toISOString() }).eq("id", campaignId);
+  } else {
+    const { data: made } = await supabase.from("email_campaigns").insert(draft).select("id").single();
+    campaignId = made?.id ?? null;
+    if (campaignId) await supabase.from("events").update({ campaign_id: campaignId }).eq("id", eventId);
+  }
+  if (campaignId) redirect(`/dashboard/campaigns/${campaignId}`);
 }
 
 export async function deleteRegistration(formData: FormData) {

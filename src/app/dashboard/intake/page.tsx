@@ -137,7 +137,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
       form: EVENT_FORM,
       who: `${r.first_name} ${r.last_name} · ${eventTitle.get(r.event_id) ?? "Event"}`,
       at: r.created_at,
-      href: `/dashboard/socials?tab=events#event-${r.event_id}`,
+      href: `/dashboard/socials?tab=events&event=${r.event_id}#event-${r.event_id}`,
     })),
   ].sort((x, y) => y.at.localeCompare(x.at));
   const countBy = new Map<string, number>();
@@ -377,7 +377,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
                         Preview
                       </a>
                       <CopyLinkButton link={`${origin}/events/${e.id}`} />
-                      <Link href={`/dashboard/socials?tab=events#event-${e.id}`} className={action} title="Edited in Social Media > Events">
+                      <Link href={`/dashboard/socials?tab=events&event=${e.id}#event-${e.id}`} className={action} title="Edited in Social Media > Events">
                         Open
                       </Link>
                     </div>

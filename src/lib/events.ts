@@ -70,3 +70,28 @@ export function eventIcs(ev: CalendarEvent, startsAt: string, pageUrl: string) {
     .filter(Boolean)
     .join("\r\n");
 }
+
+// The tag registrants get (in Contacts), which the date campaign goes to.
+export const eventTag = (title: string) => `Event: ${title}`;
+
+// The "it's set" campaign for a chosen date: the date, the join link and
+// add-to-calendar links. Filled in when a date is chosen; edited and sent
+// from Campaigns.
+export function eventDateCampaign(ev: CalendarEvent, startsAt: string, pageUrl: string) {
+  const when = eventWhen(startsAt);
+  return {
+    name: `${ev.title}: date announcement`.slice(0, 200),
+    subject: `${ev.title}: ${when}`,
+    preview_text: `It's set! Save the date and add it to your calendar.`,
+    body: [
+      "Hi {{first_name|there}},",
+      `Thanks for registering for **${ev.title}**. It's set for **${when}** (${ev.duration_minutes} minutes).`,
+      ev.join_url ? `[button: Join the webinar](${ev.join_url})` : "",
+      `Add it to your calendar so you don't miss it:`,
+      `- [Add to Google Calendar](${googleCalendarUrl(ev, startsAt)})\n- [Add to Apple or Outlook calendar](${pageUrl}/calendar)`,
+      "See you there!",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
