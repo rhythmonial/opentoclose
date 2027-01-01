@@ -1203,6 +1203,26 @@ function ContactCard({
                       })}
                     </ul>
                   )}
+                  {!blocked && (
+                    <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs">
+                      <span className={unsubscribed ? "font-semibold text-danger" : "text-ink-soft"}>
+                        {unsubscribed ? "Unsubscribed from all campaigns" : "Gets campaigns"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (unsubscribed || window.confirm("Unsubscribe them from all campaigns?")) void toggleSubscribed();
+                        }}
+                        className={`rounded-md border px-2.5 py-1 font-semibold ${
+                          unsubscribed
+                            ? "border-border bg-surface text-accent hover:border-accent"
+                            : "border-danger/40 bg-surface text-danger hover:bg-danger hover:text-white"
+                        }`}
+                      >
+                        {unsubscribed ? "Resubscribe" : "Unsubscribe from all"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
