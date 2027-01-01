@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { siteOrigin } from "@/lib/site-origin";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
-import { eventWhen } from "@/lib/events";
+import { easternLocalInput, eventWhen } from "@/lib/events";
 import { shortDay } from "@/lib/staff";
 import { DateTimeInputs } from "./DateTimeInputs";
 import {
@@ -12,6 +12,7 @@ import {
   deleteEvent,
   deleteEventDate,
   deleteRegistration,
+  resendEventDate,
   saveEvent,
   setEventOpen,
 } from "./event-actions";
@@ -24,7 +25,32 @@ const smallButton = "rounded-md border border-border bg-surface px-2.5 py-1 text
 
 // Social Media > Events: webinars with a public registration form (name,
 // email and a poll of the dates offered) to share on social media.
-export async function EventsSection() {
+// Poll closing time, join link and length, on the new and edit forms.
+function DetailFields({ closes, joinUrl, minutes }: { closes?: string | null; joinUrl?: string; minutes?: number }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <label className={labelClass}>
+        Voting closes (ET, optional)
+        <input
+          name="poll_closes_at"
+          type="datetime-local"
+          defaultValue={closes ? easternLocalInput(closes) : ""}
+          className={inputClass}
+        />
+      </label>
+      <label className={`${labelClass} sm:col-span-2`}>
+        Link to join (Zoom etc., sent with the chosen date)
+        <input name="join_url" type="url" maxLength={1000} defaultValue={joinUrl ?? ""} placeholder="https://" className={inputClass} />
+      </label>
+      <label className={labelClass}>
+        Length (minutes)
+        <input name="duration_minutes" type="number" min={5} max={600} defaultValue={minutes ?? 60} className={inputClass} />
+      </label>
+    </div>
+  );
+}
+
+export async function EventsSection({ emailed }: { emailed?: string }) {
   const supabase = await createClient();
   const origin = await siteOrigin();
   const [{ data: events }, { data: dates }, { data: regs }] = await Promise.all([
@@ -35,6 +61,11 @@ export async function EventsSection() {
 
   return (
     <div className="mt-6 flex flex-col gap-6">
+      {emailed !== undefined && (
+        <div className="rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-sm text-success">
+          Emailed the date to {emailed} {emailed === "1" ? "person" : "people"}.
+        </div>
+      )}
       <section className="rounded-xl border border-border bg-surface p-5">
         <h2 className="font-display text-lg font-bold text-ink">New event</h2>
         <p className="mt-1 text-sm text-ink-soft">
@@ -57,6 +88,9 @@ export async function EventsSection() {
             <DateTimeInputs inputClass={inputClass} />
           </div>
           <div className="sm:col-span-2">
+            <DetailFields />
+          </div>
+          <div className="sm:col-span-2">
             <button type="submit" className={buttonClass}>
               Create event
             </button>
@@ -74,7 +108,7 @@ export async function EventsSection() {
         const most = Math.max(1, ...evDates.map((d) => votes(d.id).length));
         const whenById = new Map(evDates.map((d) => [d.id, d.starts_at]));
         return (
-          <section key={ev.id} className="rounded-xl border border-border bg-surface p-5">
+          <section key={ev.id} id={`event-${ev.id}`} className="scroll-mt-4 rounded-xl border border-border bg-surface p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-ink">{ev.title}</h2>
@@ -89,6 +123,15 @@ export async function EventsSection() {
                   <span>
                     {evRegs.length} registered · created {shortDay(ev.created_at)}
                   </span>
+                  {ev.poll_closes_at && <span>· voting closes {eventWhen(ev.poll_closes_at)}</span>}
+                  <span>· {ev.duration_minutes} min</span>
+                  {ev.join_url ? (
+                    <a href={ev.join_url} target="_blank" rel="noreferrer" className="font-semibold text-accent hover:underline">
+                      · join link
+                    </a>
+                  ) : (
+                    <span className="text-warning">· no join link yet</span>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -120,11 +163,12 @@ export async function EventsSection() {
             </div>
 
             <details className="mt-3">
-              <summary className="cursor-pointer text-xs font-semibold text-accent">Edit title and description</summary>
+              <summary className="cursor-pointer text-xs font-semibold text-accent">Edit details</summary>
               <form action={saveEvent} className="mt-2 flex flex-col gap-2">
                 <input type="hidden" name="id" value={ev.id} />
                 <input name="title" required maxLength={200} defaultValue={ev.title} className={inputClass} />
                 <textarea name="description" rows={3} maxLength={4000} defaultValue={ev.description} className={inputClass} />
+                <DetailFields closes={ev.poll_closes_at} joinUrl={ev.join_url} minutes={ev.duration_minutes} />
                 <button type="submit" className={`${buttonClass} self-start`}>
                   Save
                 </button>
@@ -132,9 +176,23 @@ export async function EventsSection() {
             </details>
 
             <h3 className="mt-5 text-sm font-bold text-ink">Dates and times</h3>
-            {ev.chosen_date_id && whenById.has(ev.chosen_date_id) && (
+            {ev.chosen_date_id && whenById.has(ev.chosen_date_id) ? (
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                <span>
+                  Everyone registered was emailed the date. The form now shows only that date, and new registrants
+                  get the date email too.
+                </span>
+                <form action={resendEventDate}>
+                  <input type="hidden" name="event_id" value={ev.id} />
+                  <button type="submit" className={`${smallButton} text-accent`}>
+                    Email the date again
+                  </button>
+                </form>
+              </div>
+            ) : (
               <p className="mt-1 text-xs text-ink-soft">
-                The form now shows only the chosen date. Un-choose it to go back to the poll.
+                Choosing a date emails everyone registered the date, the join link and add-to-calendar links
+                {ev.join_url ? "." : ", so add the join link first."}
               </p>
             )}
             <ul className="mt-2 flex flex-col gap-2">

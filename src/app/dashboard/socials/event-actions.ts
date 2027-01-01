@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { easternToISO } from "@/lib/staff";
+import { sendEventDateEmail } from "@/lib/eventEmails";
 
 async function dev() {
   const supabase = await createClient();
@@ -19,6 +21,18 @@ const isLocal = (v: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v);
 // Datetime-local values typed in Eastern time, as instants.
 const startTimes = (f: FormData) =>
   [...new Set(f.getAll("starts_at").map(String).filter(isLocal))].map((v) => easternToISO(v));
+// Poll closing time, join link and length, from the new/edit forms.
+const details = (f: FormData) => {
+  const closes = text(f, "poll_closes_at");
+  const url = text(f, "join_url", 1000);
+  const minutes = Math.trunc(Number(f.get("duration_minutes")));
+  return {
+    description: text(f, "description", 4000),
+    poll_closes_at: isLocal(closes) ? easternToISO(closes) : null,
+    join_url: /^https?:\/\/\S+$/i.test(url) ? url : "",
+    duration_minutes: minutes >= 5 && minutes <= 600 ? minutes : 60,
+  };
+};
 const refresh = (id?: string) => {
   revalidatePath("/dashboard/socials");
   if (id) revalidatePath(`/events/${id}`);
@@ -30,7 +44,7 @@ export async function createEvent(formData: FormData) {
   if (!supabase || !title) return;
   const { data: event } = await supabase
     .from("events")
-    .insert({ title, description: text(formData, "description", 4000) })
+    .insert({ title, ...details(formData) })
     .select("id")
     .single();
   if (!event) return;
@@ -44,7 +58,7 @@ export async function saveEvent(formData: FormData) {
   const id = text(formData, "id");
   const title = text(formData, "title");
   if (!supabase || !id || !title) return;
-  await supabase.from("events").update({ title, description: text(formData, "description", 4000) }).eq("id", id);
+  await supabase.from("events").update({ title, ...details(formData) }).eq("id", id);
   refresh(id);
 }
 
@@ -88,12 +102,30 @@ export async function deleteEventDate(formData: FormData) {
 }
 
 // The date the event will happen on (or none, to go back to the poll).
+// Choosing a new date emails everyone registered the date, the join link and
+// add-to-calendar links.
 export async function chooseEventDate(formData: FormData) {
   const supabase = await dev();
   const eventId = text(formData, "event_id");
   if (!supabase || !eventId) return;
-  await supabase.from("events").update({ chosen_date_id: text(formData, "id") || null }).eq("id", eventId);
+  const id = text(formData, "id") || null;
+  const { data: before } = await supabase.from("events").select("chosen_date_id").eq("id", eventId).maybeSingle();
+  if (!before) return;
+  await supabase.from("events").update({ chosen_date_id: id }).eq("id", eventId);
   refresh(eventId);
+  if (id && id !== before.chosen_date_id) {
+    const sent = await sendEventDateEmail(eventId);
+    redirect(`/dashboard/socials?tab=events&emailed=${sent}#event-${eventId}`);
+  }
+}
+
+// Sends the chosen date email again (e.g. after adding the join link).
+export async function resendEventDate(formData: FormData) {
+  const supabase = await dev();
+  const eventId = text(formData, "event_id");
+  if (!supabase || !eventId) return;
+  const sent = await sendEventDateEmail(eventId);
+  redirect(`/dashboard/socials?tab=events&emailed=${sent}#event-${eventId}`);
 }
 
 export async function deleteRegistration(formData: FormData) {

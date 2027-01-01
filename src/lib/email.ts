@@ -25,6 +25,7 @@ export async function sendEmail({
   body,
   ctaLabel,
   ctaUrl,
+  links = [],
 }: {
   to: string;
   subject: string;
@@ -32,6 +33,8 @@ export async function sendEmail({
   body: string;
   ctaLabel: string;
   ctaUrl: string;
+  // Extra links shown under the button (e.g. "Add to Google Calendar").
+  links?: { label: string; url: string }[];
 }) {
   if (!sesConfigured()) {
     console.warn(`Amazon SES not set up; skipped email "${subject}" to ${to}`);
@@ -43,7 +46,8 @@ export async function sendEmail({
   <div style="background:#e9eaec;border-radius:10px;padding:14px 16px;white-space:pre-wrap;font-size:14px;line-height:1.5">${escapeHtml(body)}</div>
   <p style="margin:20px 0">
     <a href="${ctaUrl}" style="background:#00275e;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;font-size:14px">${escapeHtml(ctaLabel)}</a>
-  </p>
+  </p>${links.length ? `
+  <p style="margin:0 0 20px;font-size:13px">${links.map((l) => `<a href="${escapeHtml(l.url)}" style="color:#00275e;font-weight:bold">${escapeHtml(l.label)}</a>`).join(" &middot; ")}</p>` : ""}
   <p style="color:#597ea2;font-size:12px">TC Optimize &middot; Save Time, Make Cents</p>
 </div>`;
 
@@ -51,7 +55,7 @@ export async function sendEmail({
     to,
     subject,
     html,
-    text: `${heading}\n\n${body}\n\n${ctaLabel}: ${ctaUrl}`,
+    text: `${heading}\n\n${body}\n\n${ctaLabel}: ${ctaUrl}${links.map((l) => `\n${l.label}: ${l.url}`).join("")}`,
     fromName: FROM_NAME,
   });
   if (!res.ok) console.error(`Email "${subject}" to ${to} failed: ${res.error}`);

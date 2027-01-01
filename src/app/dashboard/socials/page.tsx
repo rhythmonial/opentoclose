@@ -41,9 +41,9 @@ const num = (n: number) => n.toLocaleString("en-US");
 export default async function SocialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; month?: string }>;
+  searchParams: Promise<{ tab?: string; month?: string; emailed?: string }>;
 }) {
-  const { tab: tabParam, month: monthParam } = await searchParams;
+  const { tab: tabParam, month: monthParam, emailed } = await searchParams;
   const tab = tabParam === "group" || tabParam === "events" ? tabParam : "calendar";
   const supabase = await createClient();
   const {
@@ -303,7 +303,7 @@ export default async function SocialsPage({
       {tab === "calendar" ? (
         calendar
       ) : tab === "events" ? (
-        <EventsSection />
+        <EventsSection emailed={emailed} />
       ) : (
         <div className="mt-6 flex flex-col gap-6">
           <section className="rounded-xl border border-border bg-surface p-5">

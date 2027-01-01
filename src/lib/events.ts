@@ -27,3 +27,46 @@ export const easternLocalInput = (iso: string) => {
   );
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 };
+
+type CalendarEvent = { id: string; title: string; description: string; join_url: string; duration_minutes: number };
+
+const icsStamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const endOf = (ev: CalendarEvent, startsAt: string) => new Date(new Date(startsAt).getTime() + ev.duration_minutes * 60_000);
+const calendarDetails = (ev: CalendarEvent) =>
+  [ev.description, ev.join_url && `Join: ${ev.join_url}`].filter(Boolean).join("\n\n");
+
+// "Add to Google Calendar" for the chosen date.
+export function googleCalendarUrl(ev: CalendarEvent, startsAt: string) {
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: ev.title,
+    dates: `${icsStamp(new Date(startsAt))}/${icsStamp(endOf(ev, startsAt))}`,
+    details: calendarDetails(ev),
+  });
+  if (ev.join_url) q.set("location", ev.join_url);
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+// A calendar file (Apple Calendar, Outlook and the rest) for the chosen date.
+export function eventIcs(ev: CalendarEvent, startsAt: string, pageUrl: string) {
+  const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//TC Optimize//Events//EN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${ev.id}@tcoptimize.com`,
+    `DTSTAMP:${icsStamp(new Date())}`,
+    `DTSTART:${icsStamp(new Date(startsAt))}`,
+    `DTEND:${icsStamp(endOf(ev, startsAt))}`,
+    `SUMMARY:${esc(ev.title)}`,
+    `DESCRIPTION:${esc(calendarDetails(ev))}`,
+    ev.join_url ? `LOCATION:${esc(ev.join_url)}` : "",
+    `URL:${pageUrl}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ]
+    .filter(Boolean)
+    .join("\r\n");
+}

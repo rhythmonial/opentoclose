@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { eventWhen } from "@/lib/events";
+import { sendEventDateEmail } from "@/lib/eventEmails";
 
 const text = (form: FormData, key: string, max = 200) =>
   String(form.get(key) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -27,12 +28,17 @@ export async function registerForEvent(form: FormData) {
 
   const db = createAdminClient();
   const [{ data: event }, { data: dates }] = await Promise.all([
-    db.from("events").select("id, title, open").eq("id", eventId).maybeSingle(),
+    db.from("events").select("id, title, open, chosen_date_id, poll_closes_at").eq("id", eventId).maybeSingle(),
     db.from("event_dates").select("id, starts_at").eq("event_id", eventId).order("starts_at"),
   ]);
   if (!event) redirect("/");
   if (!event.open) redirect(back);
-  const offered = new Map((dates ?? []).map((d) => [d.id, d.starts_at]));
+  // Voting on dates ends at the poll's closing time; once a date is chosen,
+  // people can register for that date.
+  if (!event.chosen_date_id && event.poll_closes_at && new Date(event.poll_closes_at).getTime() < Date.now()) redirect(back);
+  const offered = new Map(
+    (dates ?? []).filter((d) => !event.chosen_date_id || d.id === event.chosen_date_id).map((d) => [d.id, d.starts_at]),
+  );
   const picked = form.getAll("date_id").map(String).filter((id) => offered.has(id));
   if (offered.size > 0 && picked.length === 0) {
     redirect(`${back}?error=${encodeURIComponent("Please pick at least one date that works for you.")}`);
@@ -52,6 +58,11 @@ export async function registerForEvent(form: FormData) {
     : await db.from("event_registrations").insert({ event_id: eventId, first_name: first, last_name: last, email, date_ids: picked });
   if (error) redirect(`${back}?error=${encodeURIComponent("Something went wrong. Please try again.")}`);
 
+  // With a date chosen, they get the date, the join link and calendar links.
+  if (event.chosen_date_id) {
+    await sendEventDateEmail(eventId, [{ first_name: first, email }]);
+    redirect(`${back}?done=1`);
+  }
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
   await sendEmail({
     to: email,

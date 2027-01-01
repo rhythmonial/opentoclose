@@ -13,10 +13,13 @@ async function load(id: string) {
   if (!isId(id)) return null;
   const db = createAdminClient();
   const [{ data: event }, { data: dates }] = await Promise.all([
-    db.from("events").select("id, title, description, open, chosen_date_id").eq("id", id).maybeSingle(),
+    db.from("events").select("id, title, description, open, chosen_date_id, poll_closes_at").eq("id", id).maybeSingle(),
     db.from("event_dates").select("id, starts_at").eq("event_id", id).order("starts_at"),
   ]);
-  return event ? { event, dates: dates ?? [] } : null;
+  if (!event) return null;
+  const pollClosed =
+    !event.chosen_date_id && !!event.poll_closes_at && new Date(event.poll_closes_at).getTime() < Date.now();
+  return { event, dates: dates ?? [], pollClosed };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -67,6 +70,14 @@ export default async function EventRegistrationPage({
               form again with the same email.
             </p>
           </div>
+        ) : found.pollClosed ? (
+          <div className="rounded-xl border border-border bg-surface p-6 text-center">
+            <h2 className="font-display text-xl font-bold text-ink">Voting has closed</h2>
+            <p className="mt-2 text-sm text-ink-soft">
+              Voting on dates closed {eventWhen(event.poll_closes_at!)}. Everyone who registered will get the final
+              date by email.
+            </p>
+          </div>
         ) : !event.open ? (
           <div className="rounded-xl border border-border bg-surface p-6 text-center">
             <h2 className="font-display text-xl font-bold text-ink">Registration is closed</h2>
@@ -99,6 +110,11 @@ export default async function EventRegistrationPage({
                   <legend className="text-sm font-medium text-ink">
                     {chosen ? "Date and time" : "Which dates and times work for you? Pick all that work."}
                   </legend>
+                  {!chosen && event.poll_closes_at && (
+                    <p className="text-xs text-ink-soft">
+                      Voting closes {eventWhen(event.poll_closes_at)}. We&rsquo;ll email you the final date.
+                    </p>
+                  )}
                   {dates.map((d) => (
                     <label
                       key={d.id}
