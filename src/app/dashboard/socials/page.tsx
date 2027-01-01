@@ -14,6 +14,7 @@ import {
   saveGroupDay,
   setMemberStatus,
 } from "./actions";
+import { EventsSection } from "./EventsSection";
 
 export const metadata: Metadata = { title: "Social Media | OTC Setup with Josie" };
 
@@ -43,7 +44,7 @@ export default async function SocialsPage({
   searchParams: Promise<{ tab?: string; month?: string }>;
 }) {
   const { tab: tabParam, month: monthParam } = await searchParams;
-  const tab = tabParam === "group" ? "group" : "calendar";
+  const tab = tabParam === "group" || tabParam === "events" ? tabParam : "calendar";
   const supabase = await createClient();
   const {
     data: { user },
@@ -296,10 +297,13 @@ export default async function SocialsPage({
       <nav className="mt-6 flex gap-6 border-b border-border">
         {tabLink("calendar", "Social Calendar")}
         {tabLink("group", "Facebook Group")}
+        {tabLink("events", "Events")}
       </nav>
 
       {tab === "calendar" ? (
         calendar
+      ) : tab === "events" ? (
+        <EventsSection />
       ) : (
         <div className="mt-6 flex flex-col gap-6">
           <section className="rounded-xl border border-border bg-surface p-5">

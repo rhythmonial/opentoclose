@@ -14,6 +14,87 @@ export type Database = {
   }
   public: {
     Tables: {
+      event_registrations: {
+        Row: {
+          id: string
+          event_id: string
+          first_name: string
+          last_name: string
+          email: string
+          date_ids: string[]
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          event_id: string
+          first_name: string
+          last_name: string
+          email: string
+          date_ids?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          event_id?: string
+          first_name?: string
+          last_name?: string
+          email?: string
+          date_ids?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      event_dates: {
+        Row: {
+          id: string
+          event_id: string
+          starts_at: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          event_id: string
+          starts_at: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          event_id?: string
+          starts_at?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      events: {
+        Row: {
+          id: string
+          title: string
+          description: string
+          open: boolean
+          chosen_date_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          description?: string
+          open?: boolean
+          chosen_date_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          description?: string
+          open?: boolean
+          chosen_date_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       task_template_items: {
         Row: {
           id: string

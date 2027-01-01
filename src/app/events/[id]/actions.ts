@@ -1,0 +1,72 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail } from "@/lib/email";
+import { eventWhen } from "@/lib/events";
+
+const text = (form: FormData, key: string, max = 200) =>
+  String(form.get(key) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+// A registration from an event's public form: name, email and every offered
+// date that works. Registering again with the same email updates the picks.
+// New registrations are added to Contacts (by a database trigger).
+export async function registerForEvent(form: FormData) {
+  const eventId = text(form, "event_id", 40);
+  if (!/^[0-9a-f-]{36}$/i.test(eventId)) redirect("/");
+  const back = `/events/${eventId}`;
+  // Bots fill the hidden field; they get the thank-you without being saved.
+  if (text(form, "website")) redirect(`${back}?done=1`);
+
+  const first = text(form, "first_name", 100);
+  const last = text(form, "last_name", 100);
+  const email = text(form, "email").toLowerCase();
+  if (!first || !last || !/^\S+@\S+\.\S+$/.test(email)) {
+    redirect(`${back}?error=${encodeURIComponent("Please fill in your first name, last name and email.")}`);
+  }
+
+  const db = createAdminClient();
+  const [{ data: event }, { data: dates }] = await Promise.all([
+    db.from("events").select("id, title, open").eq("id", eventId).maybeSingle(),
+    db.from("event_dates").select("id, starts_at").eq("event_id", eventId).order("starts_at"),
+  ]);
+  if (!event) redirect("/");
+  if (!event.open) redirect(back);
+  const offered = new Map((dates ?? []).map((d) => [d.id, d.starts_at]));
+  const picked = form.getAll("date_id").map(String).filter((id) => offered.has(id));
+  if (offered.size > 0 && picked.length === 0) {
+    redirect(`${back}?error=${encodeURIComponent("Please pick at least one date that works for you.")}`);
+  }
+
+  const { data: existing } = await db
+    .from("event_registrations")
+    .select("id")
+    .eq("event_id", eventId)
+    .ilike("email", email)
+    .maybeSingle();
+  const { error } = existing
+    ? await db
+        .from("event_registrations")
+        .update({ first_name: first, last_name: last, date_ids: picked, updated_at: new Date().toISOString() })
+        .eq("id", existing.id)
+    : await db.from("event_registrations").insert({ event_id: eventId, first_name: first, last_name: last, email, date_ids: picked });
+  if (error) redirect(`${back}?error=${encodeURIComponent("Something went wrong. Please try again.")}`);
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
+  await sendEmail({
+    to: email,
+    subject: `You're registered: ${event.title}`,
+    heading: `Thanks for registering, ${first}!`,
+    body: [
+      `You're on the list for ${event.title}.`,
+      picked.length > 0 && `\nTimes that work for you:\n${picked.map((id) => `• ${eventWhen(offered.get(id)!)}`).join("\n")}`,
+      "\nWe'll email you the final date and time and the link to join.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    ctaLabel: "Change my times",
+    ctaUrl: `${site}${back}`,
+  });
+
+  redirect(`${back}?done=1`);
+}

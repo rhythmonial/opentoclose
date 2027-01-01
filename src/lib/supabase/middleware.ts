@@ -12,6 +12,7 @@ const PUBLIC_PATHS = [
   "/privacy",
   "/terms",
   "/founding",
+  "/events/",
   "/invite",
   "/owner-details/",
   "/welcome/",
