@@ -29,15 +29,16 @@ const smallButton = "rounded-md border border-border bg-surface px-2.5 py-1 text
 function DetailFields({ closes, joinUrl, minutes }: { closes?: string | null; joinUrl?: string; minutes?: number }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      <label className={labelClass}>
+      <div className={labelClass}>
         Voting closes (ET, optional)
-        <input
+        <DateTimeInputs
+          inputClass={inputClass}
           name="poll_closes_at"
-          type="datetime-local"
-          defaultValue={closes ? easternLocalInput(closes) : ""}
-          className={inputClass}
+          multiple={false}
+          defaultValue={closes ? easternLocalInput(closes) : undefined}
+          defaultTime="23:59"
         />
-      </label>
+      </div>
       <label className={`${labelClass} sm:col-span-2`}>
         Link to join (Zoom etc., sent with the chosen date)
         <input name="join_url" type="url" maxLength={1000} defaultValue={joinUrl ?? ""} placeholder="https://" className={inputClass} />
@@ -241,7 +242,7 @@ export async function EventsSection({ emailed }: { emailed?: string }) {
               <summary className="cursor-pointer text-xs font-semibold text-accent">+ Add dates</summary>
               <form action={addEventDates} className="mt-2 flex flex-col gap-2 sm:max-w-sm">
                 <input type="hidden" name="id" value={ev.id} />
-                <DateTimeInputs inputClass={inputClass} />
+                <DateTimeInputs inputClass={inputClass} marked={evDates.map((d) => easternLocalInput(d.starts_at))} />
                 <button type="submit" className={`${buttonClass} self-start`}>
                   Add
                 </button>
