@@ -256,7 +256,7 @@ export async function saveGroupDay(formData: FormData) {
       log_date: day,
       posts_made: count(formData, "posts_made"),
       replies: count(formData, "replies"),
-      new_members: count(formData, "new_members"),
+      members: String(formData.get("members") ?? "").trim() === "" ? null : count(formData, "members"),
       notes: orNull(text(formData, "notes")),
     },
     { onConflict: "log_date" },

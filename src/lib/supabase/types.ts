@@ -1288,6 +1288,7 @@ export type Database = {
       }
       social_group_log: {
         Row: {
+          members: number | null
           id: string
           log_date: string
           posts_made: number
@@ -1297,6 +1298,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          members?: number | null
           id?: string
           log_date: string
           posts_made?: number
@@ -1306,6 +1308,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          members?: number | null
           id?: string
           log_date?: string
           posts_made?: number

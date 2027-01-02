@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { easternYmd } from "@/lib/audits";
+import { groupGrowth } from "@/lib/groupGrowth";
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from "@/lib/socials";
 import {
   addMember,
@@ -35,6 +36,7 @@ const addDays = (ymd: string, days: number) => {
 const shortDate = (ymd: string | null) =>
   ymd ? new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
 const num = (n: number) => n.toLocaleString("en-US");
+const fmtGain = (n: number | null) => (n === null ? "–" : `${n > 0 ? "+" : ""}${n.toLocaleString("en-US")}`);
 
 // Content > Socials: the posting calendar (items from Resources > Production)
 // and the Facebook group's daily activity.
@@ -59,7 +61,7 @@ export default async function SocialsPage({
   const [{ data: videoRows }, { data: postRows }, { data: logRows }, { data: memberRows }] = await Promise.all([
     supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
     supabase.from("social_posts").select("*"),
-    supabase.from("social_group_log").select("*").order("log_date", { ascending: false }).limit(120),
+    supabase.from("social_group_log").select("*").order("log_date", { ascending: false }).limit(400),
     supabase.from("social_group_members").select("*").order("created_at", { ascending: false }),
   ]);
   const members: Member[] = memberRows ?? [];
@@ -72,7 +74,8 @@ export default async function SocialsPage({
   const weekViews = postedThisWeek.reduce((sum, p) => sum + p.views, 0);
   const groupWeek = log.filter((l) => l.log_date >= weekStart);
   const groupDaysActive = groupWeek.filter((l) => l.posts_made + l.replies > 0).length;
-  const groupNewMembers = groupWeek.reduce((sum, l) => sum + l.new_members, 0);
+  const growth = groupGrowth(log, today);
+  const groupNewMembers = growth.newSince(weekStart);
   // Days in a row with something posted or something done in the group.
   const activeDays = new Set<string>([
     ...posts.flatMap((p) => (p.posted_date ? [p.posted_date] : [])),
@@ -306,10 +309,38 @@ export default async function SocialsPage({
         <EventsSection openId={openEvent} />
       ) : (
         <div className="mt-6 flex flex-col gap-6">
-          <section className="rounded-xl border border-border bg-surface p-5">
-            <h2 className="font-display text-lg font-bold text-ink">Log a day</h2>
+          <section>
+            <h2 className="font-display text-lg font-bold text-ink">Group growth</h2>
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {stat(
+                "Members",
+                growth.latest?.members != null ? num(growth.latest.members) : "–",
+                growth.latest ? `As of ${shortDate(growth.latest.log_date)}` : "Log a day with the member count",
+              )}
+              {[7, 30, 90].map((days) => {
+                const p = growth.period(days);
+                const pct = p.gain !== null && p.start ? ` (${p.gain >= 0 ? "+" : ""}${Math.round((p.gain / p.start) * 1000) / 10}%)` : "";
+                return (
+                  <div key={days}>
+                    {stat(
+                      `Last ${days} days`,
+                      p.gain === null ? "–" : `${fmtGain(p.gain)}${pct}`,
+                      p.gain === null
+                        ? "Needs a count from then"
+                        : p.prevGain === null
+                          ? `From ${num(p.start ?? 0)}`
+                          : `vs ${fmtGain(p.prevGain)} the ${days} days before`,
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <details className="rounded-xl border border-border bg-surface p-5">
+            <summary className="cursor-pointer font-display text-lg font-bold text-ink">Log a day</summary>
             <p className="mt-1 text-sm text-ink-soft">
-              Daily habit: post something, reply to comments, welcome new members. Saving a date again updates it.
+              Daily habit: post something, reply to comments, welcome new members. Members is the group&rsquo;s total; new members are worked out from it. Saving a date again updates it.
             </p>
             <form action={saveGroupDay} className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
               <label className={`${labelClass} sm:col-span-2`}>
@@ -325,8 +356,15 @@ export default async function SocialsPage({
                 <input name="replies" type="number" min={0} defaultValue={todayLog?.replies ?? 0} className={inputClass} />
               </label>
               <label className={labelClass}>
-                New members
-                <input name="new_members" type="number" min={0} defaultValue={todayLog?.new_members ?? 0} className={inputClass} />
+                Members
+                <input
+                  name="members"
+                  type="number"
+                  min={0}
+                  defaultValue={todayLog?.members ?? growth.latest?.members ?? ""}
+                  placeholder="Total in the group"
+                  className={inputClass}
+                />
               </label>
               <div className="flex items-end">
                 <button type="submit" className={buttonClass}>
@@ -338,7 +376,7 @@ export default async function SocialsPage({
                 <input name="notes" defaultValue={todayLog?.notes ?? ""} className={inputClass} />
               </label>
             </form>
-          </section>
+          </details>
 
           <section>
             <h2 className="font-display text-lg font-bold text-ink">Recent days</h2>
@@ -349,7 +387,8 @@ export default async function SocialsPage({
                     <th className="px-5 py-3">Day</th>
                     <th className="px-5 py-3">Posts</th>
                     <th className="px-5 py-3">Replies</th>
-                    <th className="px-5 py-3">New members</th>
+                    <th className="px-5 py-3">Members</th>
+                    <th className="px-5 py-3">New</th>
                     <th className="px-5 py-3">Notes</th>
                     <th className="px-5 py-3" />
                   </tr>
@@ -360,7 +399,8 @@ export default async function SocialsPage({
                       <td className="whitespace-nowrap px-5 py-3 font-semibold text-ink">{shortDate(l.log_date)}</td>
                       <td className="px-5 py-3 text-ink-soft">{l.posts_made}</td>
                       <td className="px-5 py-3 text-ink-soft">{l.replies}</td>
-                      <td className="px-5 py-3 text-ink-soft">{l.new_members}</td>
+                      <td className="px-5 py-3 text-ink-soft">{l.members ?? "–"}</td>
+                      <td className="px-5 py-3 text-ink-soft">{fmtGain(growth.newOn(l))}</td>
                       <td className="px-5 py-3 text-ink-soft">{l.notes ?? ""}</td>
                       <td className="px-5 py-3 text-right">
                         <form action={deleteGroupDay}>
@@ -374,7 +414,7 @@ export default async function SocialsPage({
                   ))}
                   {log.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-5 py-6 text-sm text-ink-soft">
+                      <td colSpan={7} className="px-5 py-6 text-sm text-ink-soft">
                         No days logged yet.
                       </td>
                     </tr>
@@ -384,10 +424,10 @@ export default async function SocialsPage({
             </div>
           </section>
 
-          <section>
-            <h2 className="font-display text-lg font-bold text-ink">
+          <details>
+            <summary className="cursor-pointer font-display text-lg font-bold text-ink">
               Follow up <span className="text-sm font-normal text-ink-faint">({members.filter((m) => m.status === "to_follow_up").length})</span>
-            </h2>
+            </summary>
             <p className="mt-1 text-sm text-ink-soft">
               Group members worth a conversation. Make one a lead once you have their email.
             </p>
@@ -460,7 +500,7 @@ export default async function SocialsPage({
               ))}
               {members.length === 0 && <li className="px-5 py-6 text-sm text-ink-soft">No one yet.</li>}
             </ul>
-          </section>
+          </details>
         </div>
       )}
     </main>
