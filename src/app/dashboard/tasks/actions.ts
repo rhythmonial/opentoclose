@@ -7,6 +7,11 @@ import { staffUser } from "@/lib/staff";
 const RECUR = ["none", "daily", "weekly", "monthly", "yearly"] as const;
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// A page of the site picked for the task ("" for none).
+const linkOf = (form: FormData) => {
+  const v = String(form.get("link") ?? "").trim();
+  return /^\/[^\s]{0,299}$/.test(v) && !v.startsWith("//") ? v : null;
+};
 
 function refresh() {
   revalidatePath("/dashboard/tasks");
@@ -29,6 +34,7 @@ export async function addTask(form: FormData) {
     due_date: DATE.test(due) ? due : null,
     recurrence: (RECUR as readonly string[]).includes(recurrence) ? recurrence : "none",
     client_account_id: UUID.test(client) ? client : null,
+    link: linkOf(form),
   });
   refresh();
 }
@@ -61,6 +67,7 @@ export async function setTaskDone(form: FormData) {
       due_date: nextDue(task.due_date, task.recurrence),
       recurrence: task.recurrence,
       client_account_id: task.client_account_id,
+      link: task.link,
     });
   }
   refresh();
@@ -83,6 +90,7 @@ export async function updateTask(form: FormData) {
       due_date: DATE.test(due) ? due : null,
       recurrence: (RECUR as readonly string[]).includes(recurrence) ? recurrence : "none",
       client_account_id: UUID.test(client) ? client : null,
+      link: linkOf(form),
     })
     .eq("id", id);
   refresh();

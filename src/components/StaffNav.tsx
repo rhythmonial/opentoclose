@@ -6,60 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-// The staff menus. `dev` items are for Josie only (dev_admin staff don't
-// see them); a menu with nothing left for someone doesn't show.
-type NavLink = { href: string; label: string; dev?: boolean; also?: string[] };
-type NavGroup = { label: string; links: NavLink[] };
-const GROUPS: NavGroup[] = [
-  {
-    label: "Projects",
-    links: [
-      { href: "/dashboard/projects", label: "Setups" },
-      { href: "/dashboard/documents", label: "Documents", dev: true },
-    ],
-  },
-  {
-    label: "CRM",
-    links: [
-      { href: "/dashboard/contacts", label: "Contacts", dev: true },
-      { href: "/dashboard/contacts/leads", label: "Leads", dev: true },
-      { href: "/dashboard/clients", label: "Clients" },
-    ],
-  },
-  {
-    label: "Clients",
-    links: [
-      { href: "/dashboard/onboarding", label: "Onboarding" },
-      { href: "/dashboard/intake", label: "Intake Forms" },
-      { href: "/dashboard/communications", label: "Communications" },
-      { href: "/dashboard/deliverables", label: "Deliverables" },
-      { href: "/dashboard/feedback", label: "Feedback" },
-      { href: "/dashboard/offboarding", label: "Offboarding" },
-    ],
-  },
-  {
-    label: "Market",
-    links: [
-      { href: "/dashboard/campaigns", label: "Campaigns", dev: true },
-      { href: "/dashboard/socials", label: "Social Media", dev: true },
-    ],
-  },
-  {
-    label: "Content",
-    links: [
-      { href: "/dashboard/production", label: "Production", dev: true },
-      { href: "/dashboard/library", label: "Library", dev: true },
-    ],
-  },
-  {
-    label: "Finance",
-    links: [
-      { href: "/dashboard/stripe", label: "Stripe", dev: true },
-      { href: "/dashboard/payments", label: "Payments", dev: true },
-      { href: "/dashboard/revenue", label: "Revenue", dev: true },
-    ],
-  },
-];
+import { NAV_GROUPS as GROUPS } from "@/lib/sitePages";
 
 export function StaffNav({ isDev = false }: { isDev?: boolean }) {
   const pathname = usePathname();

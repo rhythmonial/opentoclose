@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { requireStaffPage, shortDay, todayISO } from "@/lib/staff";
+import { requireStaffPage, todayISO } from "@/lib/staff";
 import { clientDirectory } from "@/lib/clientDirectory";
 import { ClientPicker } from "@/components/ClientPicker";
+import { SITE_PAGES, pageLabel } from "@/lib/sitePages";
 import { addTask, deleteTask, setTaskDone, updateTask } from "./actions";
 import {
   addTemplateItem,
@@ -36,6 +37,35 @@ function Pencil() {
   );
 }
 
+function RepeatIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m17 2 4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+      <path d="m7 22-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+    </svg>
+  );
+}
+
+function LinkIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </svg>
+  );
+}
+
+// "Tu 01/05" (with the year when it isn't this year). Dates are Eastern.
+const DOW = ["Su", "M", "Tu", "W", "Th", "F", "Sa"];
+function taskDay(d: string, thisYear: string) {
+  const ymd = d.length === 10 ? d : new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const dow = DOW[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
+  return `${dow} ${ymd.slice(5, 7)}/${ymd.slice(8, 10)}${ymd.slice(0, 4) === thisYear ? "" : `/${ymd.slice(2, 4)}`}`;
+}
+
 function EditPopover({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <details className="relative shrink-0">
@@ -63,12 +93,28 @@ export default async function MyTasksPage({
   const params = await searchParams;
   const view: View = params.view === "templates" ? "templates" : params.view === "completed" ? "completed" : "due";
   const supabase = await createClient();
-  const [{ data: tasks }, directory, { data: templates }] = await Promise.all([
+  const [{ data: tasks }, directory, { data: templates }, { data: events }] = await Promise.all([
     supabase.from("staff_tasks").select("*").eq("owner_id", me.id).order("due_date", { ascending: true, nullsFirst: false }),
     clientDirectory(),
     supabase.from("task_templates").select("id, name, created_at").eq("owner_id", me.id).order("name"),
+    supabase.from("events").select("id, slug, title").order("created_at", { ascending: false }),
   ]);
+  // The pages a task can link to, with each event's page and registration form.
+  const pages = [
+    ...SITE_PAGES,
+    {
+      group: "Events",
+      pages: (events ?? []).flatMap((e) => [
+        { href: `/dashboard/socials?tab=events&event=${e.id}#event-${e.id}`, label: `${e.title} (Events tab)` },
+        { href: `/events/${e.slug}`, label: `${e.title} (registration form)` },
+      ]),
+    },
+  ].filter((g) => g.pages.length > 0);
+  const labelOf = (href: string) =>
+    pages.flatMap((g) => g.pages).find((p) => p.href === href)?.label ?? pageLabel(href);
+
   const today = todayISO();
+  const thisYear = today.slice(0, 4);
   const tomorrow = new Date(`${today}T12:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const tomorrowISO = tomorrow.toISOString().slice(0, 10);
@@ -83,6 +129,22 @@ export default async function MyTasksPage({
   const overdueCount = groups[0].items.length;
   const accountName = new Map(directory.map((a) => [a.id, a.name]));
   const pickable = directory.filter((a) => a.status !== "churned");
+
+  const pageSelect = (value: string | null) => (
+    <select name="link" defaultValue={value ?? ""} className={INPUT} aria-label="Quick link">
+      <option value="">No page link</option>
+      {value && !pages.some((g) => g.pages.some((p) => p.href === value)) && <option value={value}>{value}</option>}
+      {pages.map((g) => (
+        <optgroup key={g.group} label={g.group}>
+          {g.pages.map((p) => (
+            <option key={p.href} value={p.href}>
+              {p.label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
 
   const recurSelect = (value: string) => (
     <select name="recurrence" defaultValue={value} className={INPUT}>
@@ -118,11 +180,8 @@ export default async function MyTasksPage({
         </form>
         <div className="min-w-0 flex-1">
           <div className={`text-sm font-semibold ${t.done_at ? "text-ink-faint line-through" : "text-ink"}`}>{t.title}</div>
-          {(t.recurrence !== "none" || (t.client_account_id && accountName.get(t.client_account_id))) && (
+          {t.client_account_id && accountName.get(t.client_account_id) && (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              {t.recurrence !== "none" && (
-                <span className="rounded-full bg-accent-soft px-2 py-px font-semibold text-accent">Repeats {RECUR_LABEL[t.recurrence].toLowerCase()}</span>
-              )}
               {t.client_account_id && accountName.get(t.client_account_id) && (
                 <Link href={`/dashboard/clients/${t.client_account_id}`} className="text-accent hover:underline">
                   {accountName.get(t.client_account_id)}
@@ -132,8 +191,24 @@ export default async function MyTasksPage({
           )}
           {t.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-ink-soft">{t.notes}</p>}
         </div>
-        <span className={`mt-0.5 shrink-0 text-xs ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>
-          {t.done_at ? `Done ${shortDay(t.done_at)}` : t.due_date ? shortDay(t.due_date) : "No date"}
+        <span className={`mt-0.5 flex shrink-0 items-center gap-1 text-xs tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>
+          {t.done_at ? (
+            <>
+              <span className="text-success" aria-label="Done" title="Done">
+                &#10003;
+              </span>
+              {taskDay(t.done_at, thisYear)}
+            </>
+          ) : (
+            <>
+              {t.recurrence !== "none" && (
+                <span className="text-accent" title={`Repeats ${RECUR_LABEL[t.recurrence].toLowerCase()}`} aria-label={`Repeats ${RECUR_LABEL[t.recurrence].toLowerCase()}`}>
+                  <RepeatIcon />
+                </span>
+              )}
+              {t.due_date ? taskDay(t.due_date, thisYear) : "No date"}
+            </>
+          )}
         </span>
         <EditPopover label="Edit task">
           <form action={updateTask} className="flex flex-col gap-2">
@@ -141,6 +216,7 @@ export default async function MyTasksPage({
             <input name="title" defaultValue={t.title} required className={INPUT} />
             <input type="date" name="due_date" defaultValue={t.due_date ?? ""} className={INPUT} aria-label="Due date" />
             {recurSelect(t.recurrence)}
+            {pageSelect(t.link)}
             <ClientPicker accounts={pickable} people={false} defaultAccountId={t.client_account_id} placeholder="Client (optional)" />
             <textarea name="notes" defaultValue={t.notes} rows={3} placeholder="Notes" className={INPUT} />
             <button type="submit" className={BTN}>
@@ -154,6 +230,18 @@ export default async function MyTasksPage({
             </button>
           </form>
         </EditPopover>
+        {t.link ? (
+          <Link
+            href={t.link}
+            title={`Open ${labelOf(t.link)}`}
+            aria-label={`Open ${labelOf(t.link)}`}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-accent hover:bg-bg"
+          >
+            <LinkIcon />
+          </Link>
+        ) : (
+          <span className="w-7 shrink-0" aria-hidden />
+        )}
       </li>
     );
   };
@@ -167,6 +255,7 @@ export default async function MyTasksPage({
           <input name="title" required placeholder="Add a task" className={`${INPUT} min-w-[220px] flex-1`} />
           <input type="date" name="due_date" defaultValue={today} className={INPUT} aria-label="Due date" />
           {recurSelect("none")}
+          {pageSelect(null)}
           <div className="w-64">
             <ClientPicker accounts={pickable} people={false} placeholder="Client (optional)" />
           </div>

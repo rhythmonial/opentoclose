@@ -355,6 +355,7 @@ export type Database = {
       }
       staff_tasks: {
         Row: {
+          link: string | null
           id: string
           owner_id: string
           title: string
@@ -366,6 +367,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          link?: string | null
           id?: string
           owner_id: string
           title: string
@@ -377,6 +379,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          link?: string | null
           id?: string
           owner_id?: string
           title?: string

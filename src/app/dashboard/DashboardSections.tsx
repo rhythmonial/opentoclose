@@ -43,7 +43,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     db.from("leads").select("id, name, email, status, source, created_at, updated_at").is("archived_at", null).neq("source", "signup").not("status", "in", "(won,lost)").order("created_at", { ascending: false }),
     db.from("support_tickets").select("id, client_id, subject, created_at").eq("status", "open").order("created_at"),
     db.from("setup_requests").select("id, client_account_id, step_id, created_at").is("done_at", null).order("created_at"),
-    db.from("staff_tasks").select("id, title, due_date").eq("owner_id", userId).is("done_at", null).not("due_date", "is", null).lte("due_date", in14).order("due_date"),
+    db.from("staff_tasks").select("id, title, due_date, link").eq("owner_id", userId).is("done_at", null).not("due_date", "is", null).lte("due_date", in14).order("due_date"),
     db.from("client_deliverables").select("id, title, due_date, client_account_id").in("status", ["not_started", "in_progress"]).not("due_date", "is", null).lte("due_date", in14).order("due_date"),
     db.from("hour_lots").select("client_account_id, hours, expires_at").is("expired_at", null).lte("expires_at", in30),
     isDev
@@ -105,7 +105,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
   // 4. Deadlines in the next two weeks (and anything overdue).
   type Deadline = { key: string; date: string; title: string; sub: string; href: string };
   const deadlines: Deadline[] = [
-    ...(tasks ?? []).map((t) => ({ key: `k${t.id}`, date: t.due_date!, title: t.title, sub: "My task", href: "/dashboard/tasks" })),
+    ...(tasks ?? []).map((t) => ({ key: `k${t.id}`, date: t.due_date!, title: t.title, sub: "My task", href: t.link ?? "/dashboard/tasks" })),
     ...(deliverables ?? []).map((d) => ({
       key: `d${d.id}`,
       date: d.due_date!,
