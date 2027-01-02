@@ -21,12 +21,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Clients",
     links: [
-      { href: "/dashboard/onboarding", label: "Onboarding" },
       { href: "/dashboard/intake", label: "Intake Forms" },
+      { href: "/dashboard/onboarding", label: "Onboarding" },
       { href: "/dashboard/communications", label: "Communications" },
-      { href: "/dashboard/deliverables", label: "Deliverables" },
-      { href: "/dashboard/feedback", label: "Feedback" },
-      { href: "/dashboard/offboarding", label: "Offboarding" },
+      { href: "/dashboard/offboarding", label: "Offboarding", also: ["/dashboard/deliverables", "/dashboard/feedback"] },
     ],
   },
   {
@@ -73,6 +71,11 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/socials?tab=calendar", label: "Social Calendar" },
     { href: "/dashboard/socials?tab=group", label: "Facebook Group" },
     { href: "/dashboard/socials?tab=events", label: "Events" },
+  ],
+  "/dashboard/offboarding": [
+    { href: "/dashboard/offboarding?view=deliverables", label: "Deliverables" },
+    { href: "/dashboard/offboarding?view=feedback", label: "Feedback" },
+    { href: "/dashboard/offboarding?view=offboarding", label: "Offboarding checklist" },
   ],
   "/dashboard/production": [
     { href: "/dashboard/production?view=new", label: "New Setups" },

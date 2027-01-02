@@ -66,7 +66,7 @@ export async function addDeliverable(form: FormData) {
     due_date: DATE.test(due) ? due : null,
     people: readPeople(form.get("people")) as unknown as Json,
   });
-  refresh("/dashboard/deliverables");
+  refresh("/dashboard/offboarding");
 }
 
 export async function updateDeliverable(form: FormData) {
@@ -92,7 +92,7 @@ export async function updateDeliverable(form: FormData) {
     if (data?.delivered_at) patch.delivered_at = data.delivered_at;
   }
   await supabase.from("client_deliverables").update(patch).eq("id", id);
-  refresh("/dashboard/deliverables");
+  refresh("/dashboard/offboarding");
 }
 
 export async function deleteDeliverable(form: FormData) {
@@ -101,7 +101,7 @@ export async function deleteDeliverable(form: FormData) {
   if (!me || !UUID.test(id)) return;
   const supabase = await createClient();
   await supabase.from("client_deliverables").delete().eq("id", id);
-  refresh("/dashboard/deliverables");
+  refresh("/dashboard/offboarding");
 }
 
 // --- Feedback (staff entering feedback they got another way) ---
@@ -119,7 +119,7 @@ export async function addFeedback(form: FormData) {
     source: "staff",
     people: readPeople(form.get("people")) as unknown as Json,
   });
-  refresh("/dashboard/feedback");
+  refresh("/dashboard/offboarding");
 }
 
 export async function deleteFeedback(form: FormData) {
@@ -128,7 +128,7 @@ export async function deleteFeedback(form: FormData) {
   if (!me || !UUID.test(id)) return;
   const supabase = await createClient();
   await supabase.from("client_feedback").delete().eq("id", id);
-  refresh("/dashboard/feedback");
+  refresh("/dashboard/offboarding");
 }
 
 // --- Offboarding ---
@@ -279,7 +279,7 @@ export async function requestFeedback(form: FormData) {
     created_by: me.id,
     people: to.map((p) => ({ id: p.id, name: p.name || p.first_name || p.email, email: p.email })) as unknown as Json,
   });
-  refresh("/dashboard/feedback", "/dashboard/communications");
+  refresh("/dashboard/offboarding", "/dashboard/communications");
 }
 
 // --- Onboarding ---

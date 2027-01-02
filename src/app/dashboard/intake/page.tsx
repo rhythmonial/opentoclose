@@ -130,7 +130,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
       form: "Client feedback",
       who: `${accountName.get(f.client_account_id ?? "") ?? f.name ?? "Client"}${f.rating ? ` · ${f.rating}/5` : ""}`,
       at: f.created_at,
-      href: "/dashboard/feedback",
+      href: "/dashboard/offboarding?view=feedback",
     })),
     ...(eventRegs ?? []).map((r) => ({
       key: `e${r.id}`,

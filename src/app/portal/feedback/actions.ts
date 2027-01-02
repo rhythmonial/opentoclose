@@ -33,7 +33,7 @@ export async function submitFeedback(form: FormData) {
     heading: "A client left feedback",
     body: `${name || "A client"}${rating >= 1 ? ` rated their setup ${rating} out of 5` : " left feedback"}.${comment ? `\n\n"${comment}"` : ""}`,
     ctaLabel: "See feedback",
-    ctaUrl: `${site}/dashboard/feedback`,
+    ctaUrl: `${site}/dashboard/offboarding?view=feedback`,
   });
   redirect("/portal/feedback?sent=1");
 }

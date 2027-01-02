@@ -111,7 +111,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       date: d.due_date!,
       title: d.title,
       sub: `Deliverable · ${accountName.get(d.client_account_id) ?? ""}`,
-      href: "/dashboard/deliverables",
+      href: "/dashboard/offboarding?view=deliverables",
     })),
     ...(lots ?? []).map((l, i) => ({
       key: `h${i}`,
@@ -162,7 +162,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       key: `b${f.id}`,
       title: `New feedback${f.rating ? ` (${f.rating}/5)` : ""}: ${accountName.get(f.client_account_id ?? "") ?? "a client"}`,
       sub: shortDay(f.created_at),
-      href: "/dashboard/feedback",
+      href: "/dashboard/offboarding?view=feedback",
     })),
     ...(audits ?? [])
       .filter((a) => a.created_at < new Date(now - 5 * DAY).toISOString())
