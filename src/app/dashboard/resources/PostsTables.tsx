@@ -34,7 +34,7 @@ export async function PostsTables({ openPost, tab, open }: { openPost?: string; 
   const base = `/dashboard/content?view=published${tab ? `&tab=${encodeURIComponent(tab)}` : ""}`;
 
   return (
-    <UrlDetails param="posts" open={Boolean(open || openPost)} className="mt-6 scroll-mt-4 rounded-xl border border-border bg-surface p-4">
+    <UrlDetails param="posts" defaultOpen open={Boolean(open || openPost)} className="mt-6 scroll-mt-4 rounded-xl border border-border bg-surface p-4">
       <summary id="posts" className="cursor-pointer font-display text-lg font-bold text-ink">Social Media Postings</summary>
       <p className="mt-1 text-sm text-ink-soft">
         Everything from Production that&rsquo;s posted or planned, by platform. Click an item for its planned date, views

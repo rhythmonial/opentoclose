@@ -5,11 +5,11 @@ import { deleteFeedback, setFeedbackReviewed, updateFeedback } from "../client-s
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
 
-// A feedback card's last line: who added it and when, edit, and the
-// reviewed checkbox (off the dashboard once checked). Delete is in the edit
-// form, beside Save and Cancel.
+// A feedback card: clicking it opens its edit form (delete sits beside Save
+// and Cancel). Its last line: who added it and when, and the reviewed
+// checkbox (off the dashboard once checked).
 // Feedback we added can be changed; a client's can only get our note.
-export function FeedbackFooter({
+export function FeedbackCard({
   id,
   addedBy,
   ours,
@@ -18,7 +18,9 @@ export function FeedbackFooter({
   comment,
   note,
   reviewed,
+  children,
 }: {
+  children: React.ReactNode;
   id: string;
   addedBy: string;
   ours: boolean;
@@ -30,21 +32,16 @@ export function FeedbackFooter({
 }) {
   const [editing, setEditing] = useState(false);
   return (
-    <>
+    <li
+      onClick={(e) => {
+        if (editing || (e.target as Element).closest("a, button, form, input, select, textarea")) return;
+        setEditing(true);
+      }}
+      className={`rounded-xl border bg-surface px-4 py-3 ${editing ? "border-accent" : "cursor-pointer border-border hover:border-accent/50"}`}
+    >
+      {children}
       <div className="mt-1 flex items-center gap-1">
         <span className="flex-1 text-xs text-ink-faint">{addedBy}</span>
-        <button
-          type="button"
-          onClick={() => setEditing(!editing)}
-          aria-label={ours ? "Edit this feedback" : "Add a note"}
-          title={ours ? "Edit or add a note" : "Add a note"}
-          className={`flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent/10 hover:text-accent ${editing ? "text-accent" : "text-ink-faint"}`}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
-        </button>
         <form action={setFeedbackReviewed}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="reviewed" value={reviewed ? "0" : "1"} />
@@ -114,6 +111,6 @@ export function FeedbackFooter({
           </div>
         </form>
       )}
-    </>
+    </li>
   );
 }

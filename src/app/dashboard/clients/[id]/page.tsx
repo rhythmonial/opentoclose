@@ -1012,20 +1012,22 @@ export default async function ClientDetailPage({
             </div>
           ))}
         </dl>
-        <form action={markOnboarded} className="mt-2 flex flex-wrap items-center gap-2">
-          <input type="hidden" name="account_id" value={account.id} />
-          <input
-            type="date"
-            name="onboarded_on"
-            required={!account.onboarded_at}
-            defaultValue={account.onboarded_at ? new Date(account.onboarded_at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}
-            aria-label="Onboarded on"
-            className="rounded-lg border border-border bg-bg px-2.5 py-1 text-sm text-ink"
-          />
-          <button type="submit" className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-white">
-            {account.onboarded_at ? "Change" : "Onboard"}
-          </button>
-        </form>
+        {!account.onboarded_at && (
+          <form action={markOnboarded} className="mt-2 flex flex-wrap items-center gap-2">
+            <input type="hidden" name="account_id" value={account.id} />
+            <input
+              type="date"
+              name="onboarded_on"
+              required
+              defaultValue={new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}
+              aria-label="Onboarded on"
+              className="rounded-lg border border-border bg-bg px-2.5 py-1 text-sm text-ink"
+            />
+            <button type="submit" className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-white">
+              Onboard
+            </button>
+          </form>
+        )}
       </div>
       <div className="border-t border-border-soft px-5 py-3">
         <h3 className="mb-2 text-sm font-bold text-ink">Offboarding</h3>

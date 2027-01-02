@@ -97,6 +97,7 @@ export async function addFollowUp(formData: FormData) {
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
   const channel = String(formData.get("channel") ?? "note");
   const date = String(formData.get("occurred_on") ?? "");
+  const remind = String(formData.get("remind_on") ?? "");
   if (!user || !/^[0-9a-f-]{36}$/i.test(leadId) || !body) return;
   const { data: lead } = await supabase.from("leads").select("email").eq("id", leadId).maybeSingle();
   if (!lead) return;
@@ -107,6 +108,7 @@ export async function addFollowUp(formData: FormData) {
     body,
     occurred_at: /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T12:00:00-05:00` : new Date().toISOString(),
     created_by: user.id,
+    remind_on: /^\d{4}-\d{2}-\d{2}$/.test(remind) ? remind : null,
   });
   await supabase.from("leads").update({ updated_at: new Date().toISOString() }).eq("id", leadId);
   revalidatePath("/dashboard/contacts/leads");

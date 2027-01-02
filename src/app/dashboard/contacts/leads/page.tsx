@@ -68,7 +68,7 @@ export default async function LeadsTabPage({ searchParams }: { searchParams: Pro
       .order("created_at", { ascending: false }),
     supabase.from("hours_log").select("client_id, hours"),
     supabase.from("audit_requests").select("id, email, team_name, created_at").order("created_at", { ascending: false }),
-    supabase.from("contact_followups").select("id, email, channel, body, occurred_at").order("occurred_at", { ascending: false }),
+    supabase.from("contact_followups").select("id, email, channel, body, occurred_at, remind_on").order("occurred_at", { ascending: false }),
   ]);
 
   // A lead counts as won once marked won or once its linked account is on a
@@ -189,7 +189,7 @@ export default async function LeadsTabPage({ searchParams }: { searchParams: Pro
     if (lead.converted_client_account_id) return { href: `/dashboard/clients/${lead.converted_client_account_id}`, label: "Their setup" };
     const audit = auditByEmail.get(lower(lead.email));
     if (audit) return { href: `/admin/audits/${audit.id}`, label: `Their audit${audit.team_name ? ` (${audit.team_name})` : ""}` };
-    if (lead.social_post_id) return { href: `/dashboard/content?view=published&posts=open&post=${lead.social_post_id}#posts`, label: "The post they came from" };
+    if (lead.social_post_id) return { href: `/dashboard/content?view=published&post=${lead.social_post_id}#posts`, label: "The post they came from" };
     return null;
   }
   function summaryOf(lead: Lead) {

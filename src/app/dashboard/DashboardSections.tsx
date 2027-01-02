@@ -89,7 +89,16 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
   const newLeads = (leads ?? []).filter((l) => l.status === "new");
 
   // 3. Follow-ups: waiting on us, or gone quiet.
-  const quietLeads = (leads ?? []).filter((l) => l.status !== "new" && l.updated_at < weekAgo);
+  // A lead's latest follow-up with a reminder keeps it off until that day,
+  // then brings it back; otherwise it shows once it's gone a week quiet.
+  const { data: followUpRows } = await db.from("contact_followups").select("email, remind_on, body, created_at").order("created_at", { ascending: false });
+  const latestFollowUp = new Map<string, NonNullable<typeof followUpRows>[number]>();
+  for (const f of followUpRows ?? []) if (!latestFollowUp.has(f.email.trim().toLowerCase())) latestFollowUp.set(f.email.trim().toLowerCase(), f);
+  const reminderOf = (l: { email: string }) => latestFollowUp.get(l.email.trim().toLowerCase())?.remind_on ?? null;
+  const quietLeads = (leads ?? []).filter((l) => {
+    const remind = reminderOf(l);
+    return remind ? remind <= today : l.status !== "new" && l.updated_at < weekAgo;
+  });
   type Line = { key: string; title: string; sub: string; href: string; late?: boolean };
   const followUps: Line[] = [
     ...(tickets ?? []).map((t) => ({
@@ -108,7 +117,10 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     ...quietLeads.map((l) => ({
       key: `l${l.id}`,
       title: `Follow up with ${l.name || l.email}`,
-      sub: `Lead · ${l.status.replace(/_/g, " ")} · no change since ${shortDay(l.updated_at)}`,
+      sub: reminderOf(l)
+        ? `Reminder for ${shortDay(reminderOf(l)!)}: ${(latestFollowUp.get(l.email.trim().toLowerCase())?.body ?? "").slice(0, 90)}`
+        : `Lead · ${l.status.replace(/_/g, " ")} · no change since ${shortDay(l.updated_at)}`,
+      late: Boolean(reminderOf(l)),
       href: `/dashboard/contacts/leads?lead=${l.id}`,
     })),
   ];

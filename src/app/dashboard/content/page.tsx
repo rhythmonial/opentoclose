@@ -50,8 +50,8 @@ export default async function ProductionPage({
         <SourcesSection openSources={Object.keys(params).filter((k) => (k.startsWith("source-") || k.startsWith("edit-")) && params[k] === "open")} />
       ) : (
         <div className="mt-6">
-          <PublishedResources open={params.rc === "open"} />
-          <PostsTables openPost={params.post} open={params.posts === "open"} />
+          <PublishedResources open={params.rc !== "closed"} />
+          <PostsTables openPost={params.post} open={params.posts !== "closed"} />
         </div>
       )}
     </main>

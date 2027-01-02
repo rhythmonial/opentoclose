@@ -197,8 +197,8 @@ export async function OffboardingSection({ openId, accountId }: { openId?: strin
         <input type="hidden" name="client_account_id" value={accountId} />
         <input type="hidden" name="people" value={JSON.stringify(people)} />
         <input type="hidden" name="title" value={DELIVERABLE} />
-        <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
-        <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+        <input name="due_date" type="date" defaultValue={today} className="rounded-lg border border-border bg-bg px-2.5 py-1 text-sm text-ink" aria-label="Deliverable date" />
+        <button type="submit" className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-white">
           Offboard
         </button>
       </form>
@@ -212,8 +212,8 @@ export async function OffboardingSection({ openId, accountId }: { openId?: strin
           <ClientPicker accounts={pickable} required />
         </div>
         <input type="hidden" name="title" value={DELIVERABLE} />
-        <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
-        <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+        <input name="due_date" type="date" defaultValue={today} className="rounded-lg border border-border bg-bg px-2.5 py-1 text-sm text-ink" aria-label="Deliverable date" />
+        <button type="submit" className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-white">
           Offboard
         </button>
       </form>

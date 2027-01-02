@@ -18,7 +18,7 @@ export type LeadSummary = {
   notes: string | null;
   lines: string[];
 };
-export type FollowUp = { id: string; channel: string; body: string; occurred_at: string };
+export type FollowUp = { id: string; channel: string; body: string; occurred_at: string; remind_on: string | null };
 
 const CHANNELS: [string, string][] = [
   ["call", "Call"],
@@ -148,6 +148,10 @@ export function LeadRow({
                       ))}
                     </select>
                     <input type="date" name="occurred_on" defaultValue={today} aria-label="When" className={INPUT} />
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+                      Remind me on
+                      <input type="date" name="remind_on" min={today} className={INPUT} />
+                    </label>
                   </div>
                   <textarea name="body" required rows={3} placeholder="What happened, and what's next" className={INPUT} />
                   <button type="submit" className="self-start rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
@@ -162,6 +166,7 @@ export function LeadRow({
                       <div className="flex items-center gap-2 text-xs text-ink-faint">
                         <span className="font-semibold text-ink-soft">{CHANNELS.find((c) => c[0] === f.channel)?.[1] ?? "Note"}</span>
                         <span>{day(f.occurred_at)}</span>
+                        {f.remind_on && <span className="text-accent">Remind {day(`${f.remind_on}T12:00:00-05:00`)}</span>}
                         <form action={deleteFollowUp} className="ml-auto">
                           <input type="hidden" name="id" value={f.id} />
                           <button type="submit" className="text-xs font-semibold text-ink-faint hover:text-danger">

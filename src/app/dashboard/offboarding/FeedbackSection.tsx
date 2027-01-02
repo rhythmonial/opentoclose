@@ -4,7 +4,7 @@ import { ClientPicker } from "@/components/ClientPicker";
 import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { easternYmd } from "@/lib/audits";
 import { addFeedback } from "../client-service/actions";
-import { FeedbackFooter } from "./FeedbackFooter";
+import { FeedbackCard } from "./FeedbackCard";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
 const mdy = (iso: string) => {
@@ -77,7 +77,17 @@ export async function FeedbackSection() {
 
       <ul className="mt-5 flex flex-col gap-2">
         {(feedback ?? []).map((f) => (
-          <li key={f.id} className="rounded-xl border border-border bg-surface px-4 py-3">
+            <FeedbackCard
+              key={f.id}
+              id={f.id}
+              addedBy={`Added by ${f.source === "staff" ? "us" : "client"} on ${mdy(f.created_at)}`}
+              ours={f.source === "staff"}
+              name={f.name}
+              rating={f.rating}
+              comment={f.comment}
+              note={f.note}
+              reviewed={Boolean(f.reviewed_at)}
+            >
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1 text-sm font-semibold text-ink">
                 {f.name || parsePeople(f.people)[0]?.name || "Someone"}
@@ -100,17 +110,7 @@ export async function FeedbackSection() {
                 <span className="font-semibold">Our note:</span> {f.note}
               </p>
             )}
-            <FeedbackFooter
-              id={f.id}
-              addedBy={`Added by ${f.source === "staff" ? "us" : "client"} on ${mdy(f.created_at)}`}
-              ours={f.source === "staff"}
-              name={f.name}
-              rating={f.rating}
-              comment={f.comment}
-              note={f.note}
-              reviewed={Boolean(f.reviewed_at)}
-            />
-          </li>
+            </FeedbackCard>
         ))}
         {(feedback ?? []).length === 0 && <li className="text-sm text-ink-faint">No feedback yet.</li>}
       </ul>

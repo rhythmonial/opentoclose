@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/staff";
 import { dueIn, dueThisMonth, ensureExpenseTasks, money, shiftMonth } from "@/lib/expenses";
+import { CategoryPicker } from "./CategoryPicker";
 import { createExpense, deleteExpense, recordExpense, saveExpense, setExpenseActive } from "./actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
@@ -29,16 +30,14 @@ function ExpenseFields({ e, categories, year }: { e?: Expense; categories: Categ
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-4">
-        <label className={LABEL}>
+        <div className={LABEL}>
           Category
-          <input
-            name="category"
-            list="expense-categories"
+          <CategoryPicker
+            categories={categories.map((c) => c.name)}
             defaultValue={categories.find((c) => c.id === e?.category_id)?.name ?? ""}
-            placeholder="Search or add"
             className={INPUT}
           />
-        </label>
+        </div>
         <label className={LABEL}>
           Name
           <input name="name" required defaultValue={e?.name} className={INPUT} />
@@ -338,11 +337,6 @@ export async function ExpensesSection({ month: monthParam, expense: openId }: { 
         </table>
       </div>
 
-      <datalist id="expense-categories">
-        {categories.map((c) => (
-          <option key={c.id} value={c.name} />
-        ))}
-      </datalist>
       <h2 className="mt-10 font-display text-lg font-bold text-ink">All expenses</h2>
       <p className="mt-1 text-xs text-ink-faint">Type a new name in Category to add a category.</p>
       <details className="mt-3 rounded-xl border border-border bg-surface p-4">

@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       contact_followups: {
         Row: {
+          remind_on: string | null
           id: string
           email: string
           lead_id: string | null
@@ -26,6 +27,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          remind_on?: string | null
           id?: string
           email: string
           lead_id?: string | null
@@ -36,6 +38,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          remind_on?: string | null
           id?: string
           email?: string
           lead_id?: string | null

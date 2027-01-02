@@ -260,11 +260,11 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
               <button type="button" className={MENU_ITEM} onClick={() => setPop("new-doc")}>
                 Document
               </button>
-              <button type="button" className={MENU_ITEM} onClick={() => setPop("new-placeholder")}>
-                Placeholder
-              </button>
               <button type="button" className={MENU_ITEM} onClick={() => setPop("new-link")}>
                 Linked Doc
+              </button>
+              <button type="button" className={MENU_ITEM} onClick={() => setPop("new-placeholder")}>
+                Placeholder
               </button>
             </div>
           )}
@@ -322,11 +322,11 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
                       <button type="button" className={MENU_ITEM} onClick={() => setPop(`in-${f.id}-doc`)}>
                         Document
                       </button>
-                      <button type="button" className={MENU_ITEM} onClick={() => setPop(`in-${f.id}-ph`)}>
-                        Placeholder
-                      </button>
                       <button type="button" className={MENU_ITEM} onClick={() => setPop(`in-${f.id}-link`)}>
                         Linked Doc
+                      </button>
+                      <button type="button" className={MENU_ITEM} onClick={() => setPop(`in-${f.id}-ph`)}>
+                        Placeholder
                       </button>
                     </div>
                   )}

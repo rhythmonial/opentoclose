@@ -13,7 +13,7 @@ export async function PublishedResources({ open }: { open?: boolean }) {
   ]);
   const videoOf = new Map((videos ?? []).map((v) => [v.resource_item_id!, v.id]));
   return (
-    <UrlDetails param="rc" open={Boolean(open)} className="rounded-xl border border-border bg-surface p-4">
+    <UrlDetails param="rc" defaultOpen open={Boolean(open)} className="rounded-xl border border-border bg-surface p-4">
       <summary className="cursor-pointer font-display text-lg font-bold text-ink">Resource Center</summary>
       <p className="mt-1 text-sm text-ink-soft">
         What clients see in their Resource Center. Add or change these from Creation (Finalizing); Library shows them the way
