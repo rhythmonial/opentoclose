@@ -100,9 +100,9 @@ export async function deleteClientAccount(formData: FormData) {
     );
   }
 
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   revalidatePath("/dashboard");
-  redirect("/dashboard/clients");
+  redirect("/dashboard/setups");
 }
 
 // Staff: adds someone to a client's team without emailing them. They get a
@@ -167,7 +167,7 @@ export async function addTeamMember(input: {
     .eq("id", created.user.id);
 
   revalidatePath(`/dashboard/clients/${accountId}`);
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   return { ok: true };
 }
 

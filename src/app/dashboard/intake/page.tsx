@@ -101,7 +101,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
         form: "New Setup questionnaire",
         who: (acct && accountName.get(acct)) || q.business_name || `${q.first_name} ${q.last_name}`,
         at: q.created_at,
-        href: acct ? `/dashboard/clients/${acct}` : "/dashboard/clients",
+        href: acct ? `/dashboard/clients/${acct}` : "/dashboard/setups",
       };
     }),
     ...(audits ?? []).map((a) => ({
@@ -116,7 +116,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
       form: "Founding Group application",
       who: `${f.first_name} ${f.last_name}${f.business_name ? ` · ${f.business_name}` : ""}`,
       at: f.created_at,
-      href: "/dashboard/clients",
+      href: "/dashboard/setups",
     })),
     ...(leads ?? []).map((l) => ({
       key: `l${l.id}`,

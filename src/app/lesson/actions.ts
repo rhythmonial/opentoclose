@@ -64,7 +64,8 @@ export async function toggleLessonComplete(formData: FormData) {
       .eq("client_account_id", profile.client_account_id)
       .eq("step_id", stepId)
       .is("done_at", null);
-    revalidatePath("/dashboard/clients", "layout");
+    revalidatePath("/dashboard/setups", "layout");
+    revalidatePath("/dashboard/setups");
   }
 
   revalidatePath(`/lesson/${stepId}`);

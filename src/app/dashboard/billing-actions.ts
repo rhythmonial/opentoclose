@@ -41,7 +41,7 @@ export async function cancelClientSubscription(
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Couldn't cancel." };
   }
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   revalidatePath(`/dashboard/clients/${accountId}`);
   return { ok: true };
 }

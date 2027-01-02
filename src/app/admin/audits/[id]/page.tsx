@@ -74,7 +74,7 @@ export default async function AuditRequestPage({
     <main className="flex flex-1 justify-center bg-bg px-4 py-10">
       <div className="w-full max-w-3xl">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/dashboard/clients" className="text-sm font-medium text-accent">
+          <Link href="/dashboard/setups" className="text-sm font-medium text-accent">
             &larr; Back to clients
           </Link>
           <StatusBadge status={r.status} />

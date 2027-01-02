@@ -103,7 +103,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
   const clientsWaiting = askingCount + requestingCount;
   const badges: Record<string, { n: number; title: string }> = {
     "/dashboard/contacts/leads": { n: isDev ? newLeadCount : 0, title: `${newLeadCount} new lead${newLeadCount === 1 ? "" : "s"}` },
-    "/dashboard/clients": {
+    "/dashboard/setups": {
       n: clientsWaiting,
       title: [
         askingCount > 0 && `${askingCount} client${askingCount === 1 ? "" : "s"} with a question`,
@@ -356,8 +356,10 @@ function NavMenu({
 
 // Which of these links is the current page: the longest one the address
 // starts with (so Leads, not Contacts, on /dashboard/contacts/leads).
-export function currentHref(pathname: string, items: { href: string }[]) {
+// A link's "also" addresses count as it too.
+export function currentHref(pathname: string, items: { href: string; also?: string[] }[]) {
+  const under = (h: string) => pathname === h || pathname.startsWith(`${h}/`);
   return items
-    .filter((l) => pathname === l.href || pathname.startsWith(`${l.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+    .flatMap((l) => [l.href, ...(l.also ?? [])].filter(under).map((h) => ({ href: l.href, len: h.length })))
+    .sort((a, b) => b.len - a.len)[0]?.href;
 }

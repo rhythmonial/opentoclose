@@ -88,7 +88,7 @@ export async function GET(request: Request) {
         ]
           .filter(Boolean)
           .join("\n\n"),
-        link: `${site}/dashboard/clients`,
+        link: `${site}/dashboard/setups`,
       },
     {
       to: SUPPORT_INBOX,
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
         .filter(Boolean)
         .join("\n\n"),
       ctaLabel: "Open Clients",
-      ctaUrl: `${site}/dashboard/clients`,
+      ctaUrl: `${site}/dashboard/setups`,
     });
   }
   // Once: payments already in Stripe onto their contacts.

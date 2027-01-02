@@ -15,7 +15,7 @@ export async function addLead(formData: FormData) {
   });
 
   revalidatePath("/dashboard/contacts/leads");
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function updateLeadStatus(formData: FormData) {
@@ -37,7 +37,7 @@ export async function updateLeadStatus(formData: FormData) {
     .eq("id", leadId);
 
   revalidatePath("/dashboard/contacts/leads");
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   revalidatePath("/dashboard");
 }
 
@@ -52,7 +52,7 @@ export async function updateLeadNotes(formData: FormData) {
     .eq("id", leadId);
 
   revalidatePath("/dashboard/contacts/leads");
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function deleteLead(formData: FormData) {
@@ -62,7 +62,7 @@ export async function deleteLead(formData: FormData) {
   await supabase.from("leads").delete().eq("id", leadId);
 
   revalidatePath("/dashboard/contacts/leads");
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   revalidatePath("/dashboard");
 }
 
@@ -80,6 +80,6 @@ export async function setLeadArchived(formData: FormData) {
     .eq("id", leadId);
 
   revalidatePath("/dashboard/contacts/leads");
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   revalidatePath("/dashboard");
 }

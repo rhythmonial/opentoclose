@@ -91,6 +91,6 @@ export async function setDeliveredDate(auditId: string, ymd: string | null): Pro
     .eq("id", auditId);
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/admin/audits/${auditId}`);
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   return { ok: true };
 }

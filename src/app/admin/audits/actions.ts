@@ -15,7 +15,7 @@ const isLink = (v: string) => /^https?:\/\//i.test(v);
 
 function refresh(id: string) {
   revalidatePath(`/admin/audits/${id}`);
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
 }
 
 // Saves an audit request from its page: status, audit date, delivered
@@ -98,8 +98,8 @@ export async function autosaveAuditRequest(form: FormData) {
 export async function updateAuditRequest(form: FormData) {
   const id = String(form.get("id") ?? "");
   const res = await saveAudit(form);
-  if (!res.ok) redirect(UUID.test(id) ? `/admin/audits/${id}?error=${encodeURIComponent(res.error ?? "Couldn't save.")}` : "/dashboard/clients");
-  redirect("/dashboard/clients");
+  if (!res.ok) redirect(UUID.test(id) ? `/admin/audits/${id}?error=${encodeURIComponent(res.error ?? "Couldn't save.")}` : "/dashboard/setups");
+  redirect("/dashboard/setups");
 }
 
 // Deletes an audit request (its page asks to confirm first), then back to
@@ -109,8 +109,8 @@ export async function deleteAuditRequest(id: string): Promise<{ ok: boolean; err
   const supabase = await requireStaff();
   const { error } = await supabase.from("audit_requests").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/dashboard/clients");
-  redirect("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
+  redirect("/dashboard/setups");
 }
 
 // From the Clients page table: a request's status or audit date, saved as

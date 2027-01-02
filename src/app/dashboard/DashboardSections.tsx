@@ -208,10 +208,10 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     <div className="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
       {card(
         "Important notifications",
-        "/dashboard/clients",
+        "/dashboard/setups",
         notes.length,
         notes.length ? lines(notes, 8) : empty("Nothing needs your attention."),
-        "Clients",
+        "Setups",
       )}
       {card(
         "Outstanding follow-ups",
@@ -249,8 +249,8 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
         "My Tasks",
       )}
       {card(
-        "Active projects",
-        "/dashboard/projects",
+        "Active setups",
+        "/dashboard/setups",
         active.length,
         active.length ? (
           <ul className="divide-y divide-border-soft">
@@ -273,7 +273,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
             })}
           </ul>
         ) : (
-          empty("No active projects.")
+          empty("No active setups.")
         ),
       )}
       {card(

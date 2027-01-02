@@ -110,7 +110,7 @@ export default async function EmailsPage({
         links: [
           item(siteUrl("/admin/audits/[audit]"), "The audit (new audit request, setup paid, audit invoice paid)"),
           item(siteUrl("/dashboard/clients/[client]"), "The client (set up request, owner details, Setup Initiation, invoice paid)"),
-          item(siteUrl("/dashboard/clients"), "Clients (founding application, hours expiring)"),
+          item(siteUrl("/dashboard/setups"), "Setups (founding application, hours expiring)"),
           item(siteUrl("/dashboard"), "Dashboard (support questions and replies)"),
           item(siteUrl("/dashboard/intake?form=[form]"), "The intake form's answers (intake form in)"),
           item(siteUrl("/dashboard/offboarding?view=feedback"), "Feedback (client feedback in)"),

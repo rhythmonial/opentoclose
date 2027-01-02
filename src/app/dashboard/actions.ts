@@ -29,7 +29,8 @@ export async function approveSubmission(formData: FormData) {
     .eq("step_id", stepId);
 
   revalidatePath("/dashboard");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function returnSubmission(formData: FormData) {
@@ -60,7 +61,8 @@ export async function returnSubmission(formData: FormData) {
     .eq("step_id", stepId);
 
   revalidatePath("/dashboard");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function markStaffStepComplete(formData: FormData) {
@@ -94,7 +96,8 @@ export async function markStaffStepComplete(formData: FormData) {
   }
 
   revalidatePath("/dashboard");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function markUpgraded(formData: FormData) {
@@ -119,7 +122,8 @@ export async function markUpgraded(formData: FormData) {
   }
 
   revalidatePath("/dashboard");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function updateClientStatus(formData: FormData) {
@@ -133,7 +137,8 @@ export async function updateClientStatus(formData: FormData) {
     .eq("id", accountId);
 
   revalidatePath("/dashboard");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function updateClientOutcome(formData: FormData) {
@@ -146,7 +151,8 @@ export async function updateClientOutcome(formData: FormData) {
     .update({ outcome: outcome || null })
     .eq("id", accountId);
 
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 // Staff: an account's special pricing (founding member, or past client /
@@ -204,7 +210,7 @@ export async function setFoundingStatus(
       },
     });
   }
-  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/setups");
   return { ok: true };
 }
 
@@ -224,6 +230,5 @@ export async function updateSetupPath(formData: FormData) {
     await supabase.from("audit_requests").update({ client_account_id: accountId }).eq("id", auditId);
   }
   revalidatePath(`/dashboard/clients/${accountId}`);
-  revalidatePath("/dashboard/clients");
-  revalidatePath("/dashboard/projects");
+  revalidatePath("/dashboard/setups");
 }

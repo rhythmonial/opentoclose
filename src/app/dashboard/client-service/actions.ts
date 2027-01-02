@@ -233,7 +233,7 @@ export async function completeOffboarding(form: FormData) {
     .from("client_accounts")
     .update({ status: "completed", ...(outcome ? { outcome } : {}) })
     .eq("id", account);
-  refresh("/dashboard/offboarding", "/dashboard/clients", "/dashboard/projects", `/dashboard/clients/${account}`);
+  refresh("/dashboard/offboarding", "/dashboard/setups", `/dashboard/clients/${account}`);
 }
 
 export async function cancelOffboarding(form: FormData) {

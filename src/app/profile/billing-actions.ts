@@ -114,6 +114,7 @@ export async function cancelComplimentaryPlan() {
     .eq("id", profile.client_account_id)
     .in("status", ["active", "paused"]);
   revalidatePath("/profile");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
   back("billing=canceled");
 }

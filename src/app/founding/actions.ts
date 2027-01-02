@@ -57,7 +57,7 @@ export async function submitFoundingApplication(form: FormData) {
       team: business,
       structure,
       details: lines.slice(2).join("\n"),
-      link: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app"}/dashboard/clients`,
+      link: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app"}/dashboard/setups`,
     },
     {
     to: process.env.FOUNDING_INBOX_EMAIL ?? "rhythmonial@gmail.com",
@@ -65,7 +65,7 @@ export async function submitFoundingApplication(form: FormData) {
     heading: "New founding group application",
     body: lines.join("\n"),
     ctaLabel: "See founding members",
-    ctaUrl: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app"}/dashboard/clients`,
+    ctaUrl: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app"}/dashboard/setups`,
   });
   redirect("/founding?sent=1");
 }

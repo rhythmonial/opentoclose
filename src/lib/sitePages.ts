@@ -15,9 +15,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Clients",
     links: [
-      { href: "/dashboard/projects", label: "Setups" },
-      // Until Setups and Clients are one page.
-      { href: "/dashboard/clients", label: "Clients" },
+      // Each client's own page (under /dashboard/clients) counts as Setups.
+      { href: "/dashboard/setups", label: "Setups", also: ["/dashboard/clients", "/dashboard/projects"] },
       { href: "/dashboard/intake", label: "Intake Forms" },
       { href: "/dashboard/onboarding", label: "Onboarding" },
       { href: "/dashboard/communications", label: "Communications" },

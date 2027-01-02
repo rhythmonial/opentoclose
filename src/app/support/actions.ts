@@ -56,7 +56,8 @@ async function clientLabel(supabase: Supabase, clientId: string) {
 function revalidate() {
   revalidatePath("/support");
   revalidatePath("/dashboard");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function createTicket(formData: FormData) {
@@ -126,14 +127,14 @@ export async function createTicket(formData: FormData) {
   const client = await clientLabel(supabase, userId);
   await sendCanned(
     "auto_support_question",
-    { name: client.label, question: subject, message: withAttachmentNote(message, attachments), link: `${await siteOrigin()}/dashboard/clients` },
+    { name: client.label, question: subject, message: withAttachmentNote(message, attachments), link: `${await siteOrigin()}/dashboard/setups` },
     {
     to: SUPPORT_INBOX,
     subject: `New support question: ${subject}`,
     heading: `${client.label} asked a question`,
     body: withAttachmentNote(message, attachments),
     ctaLabel: "Open the support center",
-    ctaUrl: `${await siteOrigin()}/dashboard/clients`,
+    ctaUrl: `${await siteOrigin()}/dashboard/setups`,
   });
 
   revalidate();

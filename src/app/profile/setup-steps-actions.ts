@@ -10,7 +10,8 @@ function revalidateAll() {
   revalidatePath("/portal");
   revalidatePath("/home");
   revalidatePath("/resources");
-  revalidatePath("/dashboard/clients", "layout");
+  revalidatePath("/dashboard/setups", "layout");
+  revalidatePath("/dashboard/setups");
 }
 
 export async function updateStep(formData: FormData) {
