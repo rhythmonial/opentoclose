@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { setUrlParam } from "@/lib/urlState";
-import { emailHtml, emailPlain } from "@/lib/auditEmails";
-import { cannedValues, fillCanned as fill, mailtoHref } from "@/lib/cannedFill";
+import { emailHtml } from "@/lib/auditEmails";
+import { cannedValues, fillCanned as fill } from "@/lib/cannedFill";
+import { SendEmailButton, hasFormatting } from "@/components/SendEmailButton";
 
 export type DraftTemplate = { id: string; category: string; label: string; subject: string; body: string };
 export type DraftClient = {
@@ -34,7 +35,6 @@ export function DraftEmail({
   const [personId, setPersonId] = useState(initial.person);
   const [edit, setEdit] = useState<{ subject: string; body: string } | null>(null);
   const [editing, setEditing] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const template = templates.find((t) => t.id === templateId);
   const client = clients.find((c) => c.id === clientId);
@@ -49,24 +49,8 @@ export function DraftEmail({
   const subject = edit?.subject ?? (template ? fill(template.subject, values) : "");
   const body = edit?.body ?? (template ? fill(template.body, values) : "");
   const cc = person?.cc ?? [];
-  const mailto = mailtoHref(person?.email ? [person.email] : [], cc, subject, body);
 
   const groups = [...new Set(templates.map((t) => t.category))];
-
-  async function copy() {
-    try {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "text/html": new Blob([emailHtml(body)], { type: "text/html" }),
-          "text/plain": new Blob([emailPlain(body)], { type: "text/plain" }),
-        }),
-      ]);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
 
   return (
     <div className="mt-5 flex flex-col gap-4">
@@ -197,16 +181,15 @@ export function DraftEmail({
             >
               {editing ? "Preview" : "Edit"}
             </button>
-            <button type="button" onClick={copy} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
-              {copied ? "Copied" : "Copy with links"}
-            </button>
-            <a href={mailto} className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+            <SendEmailButton to={person?.email ? [person.email] : []} cc={cc} subject={subject} body={body} className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
               Send
-            </a>
+            </SendEmailButton>
           </div>
-          <p className="mt-2 text-right text-[11px] text-ink-faint">
-            Send opens it in your email app as plain text (links show as their address). For clickable links, copy it and paste into the email instead.
-          </p>
+          {hasFormatting(body) && (
+            <p className="mt-2 text-right text-[11px] text-ink-faint">
+              This one has linked words, so Send copies it and opens the email with To, Cc and subject filled in. Paste it in (Ctrl or &#8984; V).
+            </p>
+          )}
         </div>
       )}
     </div>

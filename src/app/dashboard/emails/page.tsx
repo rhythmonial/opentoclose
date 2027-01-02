@@ -8,24 +8,39 @@ import type { DraftClient } from "./DraftEmail";
 import { ValueDetails } from "@/components/ValueDetails";
 import { DraftEmail } from "./DraftEmail";
 import { addCannedEmail, deleteCannedEmail, updateCannedEmail } from "./actions";
+import { CannedEditor, type LinkGroup } from "./CannedEditor";
+import { sitePages } from "@/lib/sitePages";
+import { MERGE_LINKS, siteUrl } from "@/lib/cannedFill";
 
 export const metadata: Metadata = { title: "Emails | OTC Setup with Josie" };
 
-const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
 const VIEWS = [
   ["drafting", "Drafting"],
-  ["canned", "Canned emails"],
+  ["canned", "Canned responses"],
 ] as const;
-const ORDER = ["Audit", "Offboarding", "My canned emails", "Sent automatically to clients", "Sent automatically to you"];
-const NOTE: Record<string, string> = {
-  Audit: "These are the emails on each audit's page; edits here show up there.",
-  "Sent automatically to clients": "Copies of what the site sends on its own, to draft from. Editing them here doesn't change what the site sends.",
-  "Sent automatically to you": "Copies of the notices the site sends you, for reference. Editing them here doesn't change what the site sends.",
+// Sections in menu order; new ones you add go after these.
+const ORDER = [
+  "Audits",
+  "New Setups",
+  "Existing Setups",
+  "Onboarding",
+  "Intake Forms",
+  "Events",
+  "Support",
+  "Offboarding",
+  "Clients",
+  "Payments",
+  "Programs",
+  "Other",
+];
+const SENT_NOTE: Record<string, string> = {
+  client: "Sent automatically to clients. This is a copy to draft from; editing it doesn't change what the site sends.",
+  you: "Sent automatically to you. A copy for reference; editing it doesn't change what the site sends.",
 };
 
-// HQ > Emails: Drafting (a canned email filled in for a client, sent from
-// your email app) and Canned emails (every email the site uses, to edit,
-// plus your own). The tab and picks are in the address.
+// HQ > Emails: Drafting (a canned response filled in for a client, sent from
+// your email app) and Canned responses (every email the site uses, by
+// section, to edit, plus your own). The tab and picks are in the address.
 export default async function EmailsPage({
   searchParams,
 }: {
@@ -38,6 +53,38 @@ export default async function EmailsPage({
   const { data: rows } = await db.from("canned_emails").select("*").order("sort_order").order("label");
   const emails = rows ?? [];
   const categories = [...ORDER.filter((c) => emails.some((e) => e.category === c)), ...new Set(emails.map((e) => e.category).filter((c) => !ORDER.includes(c)))];
+  const sections = [...new Set([...categories, "Other"])];
+
+  // Links to insert: the merge links, the client portal, open events'
+  // pages, and every page of the site.
+  let links: LinkGroup[] = [];
+  if (view === "canned") {
+    const [{ data: eventRows }, { data: eventDates }] = await Promise.all([
+      db.from("events").select("slug, title, chosen_date_id, duration_minutes"),
+      db.from("event_dates").select("id, starts_at"),
+    ]);
+    const nowMs = Date.parse(new Date().toISOString());
+    const openEvents = (eventRows ?? []).filter((e) => {
+      const at = (eventDates ?? []).find((d) => d.id === e.chosen_date_id)?.starts_at;
+      return !at || Date.parse(at) + e.duration_minutes * 60_000 > nowMs;
+    });
+    const site = sitePages();
+    links = [
+      { group: "Filled in for each email", links: MERGE_LINKS.map((l) => ({ url: `{{${l.key}}}`, label: l.label, depth: 0 })) },
+      {
+        group: "Client portal",
+        links: [
+          { url: siteUrl("/portal"), label: "Portal home", depth: 0 },
+          { url: siteUrl("/portal/initiation"), label: "Setup Initiation", depth: 1 },
+          { url: siteUrl("/portal/forms"), label: "Intake forms", depth: 1 },
+          { url: siteUrl("/portal/feedback"), label: "Feedback", depth: 1 },
+          { url: siteUrl("/support"), label: "Support", depth: 1 },
+        ],
+      },
+      ...(openEvents.length ? [{ group: "Events", links: openEvents.map((e) => ({ url: siteUrl(`/events/${e.slug}`), label: e.title, depth: 0 })) }] : []),
+      ...[...site.slice(-1), ...site.slice(0, -1)].map((g) => ({ group: g.group, links: g.pages.map((p) => ({ url: siteUrl(p.href), label: p.label, depth: p.depth })) })),
+    ];
+  }
 
   let clients: DraftClient[] = [];
   if (view === "drafting") {
@@ -69,7 +116,7 @@ export default async function EmailsPage({
         hours_purchased: `${(bought.get(a.id) ?? 0).toFixed(1)} hours`,
       }));
   }
-  const drafting = emails.filter((e) => e.category !== "Sent automatically to you");
+  const drafting = emails.filter((e) => e.sent_to !== "you");
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -100,37 +147,16 @@ export default async function EmailsPage({
       {view === "canned" && (
         <div className="mt-5 flex flex-col gap-6">
           <details className="rounded-xl border border-border bg-surface p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-accent">+ New canned email</summary>
-            <form action={addCannedEmail} className="mt-3 flex flex-col gap-2">
-              <div className="flex flex-wrap gap-2">
-                <input name="label" required placeholder="Name" className={`${INPUT} min-w-[200px] flex-1`} />
-                <input name="category" list="email-categories" placeholder="Section (My canned emails)" className={`${INPUT} min-w-[200px]`} />
-              </div>
-              <input name="subject" placeholder="Subject" className={INPUT} />
-              <textarea name="body" rows={8} placeholder="Email" className={INPUT} />
-              <p className="text-xs text-ink-faint">
-                Fill-ins: {"{{first_name}}"}, {"{{name}}"}, {"{{email}}"}, {"{{team}}"} (the business), {"{{hours_used}}"}, {"{{hours_purchased}}"}. **Bold** and
-                [link words](https://&hellip;) work too.
-              </p>
-              <div>
-                <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-                  Add
-                </button>
-              </div>
-            </form>
-            <datalist id="email-categories">
-              {categories
-                .filter((c) => !c.startsWith("Sent automatically"))
-                .map((c) => (
-                  <option key={c} value={c} />
-                ))}
-            </datalist>
+            <summary className="cursor-pointer text-sm font-semibold text-accent">+ New canned response</summary>
+            <div className="mt-3">
+              <CannedEditor sections={sections} category="Other" links={links} action={addCannedEmail} submitLabel="Add" />
+            </div>
           </details>
 
           {categories.map((c) => (
             <section key={c}>
               <h2 className="font-display text-base font-bold text-ink">{c}</h2>
-              {NOTE[c] && <p className="mt-0.5 text-xs text-ink-faint">{NOTE[c]}</p>}
+              {c === "Audits" && <p className="mt-0.5 text-xs text-ink-faint">The audit emails here are the ones on each audit&rsquo;s page; edits show up there.</p>}
               <div className="mt-2 flex flex-col gap-2">
                 {emails
                   .filter((e) => e.category === c)
@@ -149,34 +175,36 @@ export default async function EmailsPage({
                             <span className="block truncate text-sm font-semibold text-ink">{e.label}</span>
                             <span className="block truncate text-xs text-ink-faint">{e.subject}</span>
                           </span>
-                          {e.automatic && <span className="shrink-0 rounded-full bg-border-soft px-2 py-0.5 text-[11px] font-semibold text-ink-soft">Automatic</span>}
+                          {e.sent_to && (
+                            <span className="shrink-0 rounded-full bg-border-soft px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                              {e.sent_to === "you" ? "Automatic to you" : "Automatic"}
+                            </span>
+                          )}
                         </>
                       }
                     >
-                      <form action={updateCannedEmail} className="flex flex-col gap-2 border-t border-border-soft px-4 py-3">
-                        <input type="hidden" name="id" value={e.id} />
-                        <div className="flex flex-wrap gap-2">
-                          <input name="label" required defaultValue={e.label} aria-label="Name" className={`${INPUT} min-w-[200px] flex-1`} />
-                          {!e.key && (
-                            <input name="category" list="email-categories" defaultValue={e.category} aria-label="Section" className={`${INPUT} min-w-[200px]`} />
-                          )}
-                        </div>
-                        <input name="subject" defaultValue={e.subject} aria-label="Subject" className={INPUT} />
-                        <textarea name="body" defaultValue={e.body} rows={12} aria-label="Email" className={`${INPUT} font-mono text-[13px]`} />
-                        <div className="flex items-center justify-end gap-4">
-                          {!e.key && (
-                            <button type="submit" formAction={deleteCannedEmail} formNoValidate className="text-xs font-semibold text-ink-soft hover:text-danger">
-                              Delete
-                            </button>
-                          )}
-                          <Link href={`/dashboard/emails?view=drafting&template=${e.id}`} className="text-xs font-semibold text-accent hover:underline">
-                            Draft with it
-                          </Link>
-                          <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-                            Save
-                          </button>
-                        </div>
-                      </form>
+                      <div className="border-t border-border-soft px-4 py-3">
+                        {e.sent_to && <p className="mb-2 text-xs text-ink-faint">{SENT_NOTE[e.sent_to]}</p>}
+                        <CannedEditor
+                          id={e.id}
+                          label={e.label}
+                          category={e.category}
+                          subject={e.subject}
+                          body={e.body}
+                          sections={sections}
+                          links={links}
+                          action={updateCannedEmail}
+                          onDelete={e.key ? undefined : deleteCannedEmail}
+                          submitLabel="Save"
+                          extra={
+                            e.sent_to !== "you" ? (
+                              <Link href={`/dashboard/emails?view=drafting&template=${e.id}`} className="text-xs font-semibold text-accent hover:underline">
+                                Draft with it
+                              </Link>
+                            ) : null
+                          }
+                        />
+                      </div>
                     </ValueDetails>
                   ))}
               </div>

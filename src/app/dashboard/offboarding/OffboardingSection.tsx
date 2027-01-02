@@ -4,7 +4,8 @@ import { ClientPicker } from "@/components/ClientPicker";
 import { ValueDetails } from "@/components/ValueDetails";
 import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { easternYmd } from "@/lib/audits";
-import { cannedValues, fillCanned, mailtoHref } from "@/lib/cannedFill";
+import { cannedValues, fillCanned } from "@/lib/cannedFill";
+import { SendEmailButton } from "@/components/SendEmailButton";
 import { connectedEmails } from "@/lib/emailRecipients";
 import { DeliverableDate, DeliverableTitle } from "./DeliverableHeader";
 import { OffboardingNote } from "./OffboardingNote";
@@ -77,7 +78,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
       hours_used: `${(used.get(accountId) ?? 0).toFixed(1)} hours`,
       hours_purchased: `${Number(a.hours_purchased).toFixed(1)} hours`,
     });
-    return { label: e.label, href: mailtoHref(to, cc, fillCanned(c.subject, values), fillCanned(c.body, values)) };
+    return { label: e.label, to, cc, subject: fillCanned(c.subject, values), body: fillCanned(c.body, values) };
   };
 
   return (
@@ -165,9 +166,17 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                         {(() => {
                           const email = emailFor(a.id, s.key);
                           return email ? (
-                            <a href={email.href} className="ml-auto rounded-md border border-border px-2 py-0.5 text-xs font-semibold text-accent hover:border-accent">
-                              {email.label}
-                            </a>
+                            <span className="ml-auto">
+                              <SendEmailButton
+                                to={email.to}
+                                cc={email.cc}
+                                subject={email.subject}
+                                body={email.body}
+                                className="rounded-md border border-border px-2 py-0.5 text-xs font-semibold text-accent hover:border-accent"
+                              >
+                                {email.label}
+                              </SendEmailButton>
+                            </span>
                           ) : null;
                         })()}
                       </form>

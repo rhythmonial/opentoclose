@@ -19,7 +19,7 @@ export async function addCannedEmail(form: FormData) {
   const supabase = await createClient();
   await supabase.from("canned_emails").insert({
     label,
-    category: str(form, "category", 100) || "My canned emails",
+    category: str(form, "category", 100) || "Other",
     subject: str(form, "subject", 500),
     body: str(form, "body"),
     sort_order: 100,
@@ -33,15 +33,13 @@ export async function updateCannedEmail(form: FormData) {
   const label = str(form, "label", 200);
   if (!me || !UUID.test(id) || !label) return;
   const supabase = await createClient();
-  const { data: row } = await supabase.from("canned_emails").select("key").eq("id", id).single();
   await supabase
     .from("canned_emails")
     .update({
       label,
       subject: str(form, "subject", 500),
       body: str(form, "body"),
-      // The built-in ones keep their section.
-      ...(row?.key ? {} : { category: str(form, "category", 100) || "My canned emails" }),
+      category: str(form, "category", 100) || "Other",
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
