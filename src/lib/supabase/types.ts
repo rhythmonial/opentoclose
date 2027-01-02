@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      task_template_repeats: {
+        Row: {
+          id: string
+          owner_id: string
+          template_id: string
+          recurrence: string
+          month_day: number | null
+          next_date: string
+          event_id: string | null
+          client_account_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          template_id?: string
+          recurrence?: string
+          month_day?: number | null
+          next_date?: string
+          event_id?: string | null
+          client_account_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          template_id?: string
+          recurrence?: string
+          month_day?: number | null
+          next_date?: string
+          event_id?: string | null
+          client_account_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       services: {
         Row: {
           id: string
@@ -148,6 +184,7 @@ export type Database = {
       }
       task_template_items: {
         Row: {
+          after_item_id: string | null
           anchor: string
           id: string
           template_id: string
@@ -157,6 +194,7 @@ export type Database = {
           sort_order: number
         }
         Insert: {
+          after_item_id?: string | null
           anchor?: string
           id?: string
           template_id: string
@@ -166,6 +204,7 @@ export type Database = {
           sort_order?: number
         }
         Update: {
+          after_item_id?: string | null
           anchor?: string
           id?: string
           template_id?: string
@@ -394,6 +433,8 @@ export type Database = {
       }
       staff_tasks: {
         Row: {
+          after_task_id: string | null
+          after_days: number | null
           link: string | null
           id: string
           owner_id: string
@@ -406,6 +447,8 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          after_task_id?: string | null
+          after_days?: number | null
           link?: string | null
           id?: string
           owner_id: string
@@ -418,6 +461,8 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          after_task_id?: string | null
+          after_days?: number | null
           link?: string | null
           id?: string
           owner_id?: string

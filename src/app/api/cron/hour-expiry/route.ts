@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { hoursUsedBy, withRemaining } from "@/lib/hourLots";
 import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
 import { backfillContactPayments, syncRecentRefunds } from "@/lib/contactPayments";
+import { runRepeatingLaunches } from "@/lib/templateLaunch";
 
 // Run daily by Vercel (vercel.json). Hours are good for 12 months: a month
 // before a batch runs out with hours left, Josie gets an email; when it runs
@@ -19,6 +20,8 @@ export async function GET(request: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   const db = createAdminClient();
+  // Repeating task templates due today.
+  await runRepeatingLaunches(db).catch(() => undefined);
   const now = new Date();
   const warnBy = new Date(now.getTime() + WARN_DAYS * 86400000).toISOString();
   // Accounts with a batch that's due a warning or has run out.

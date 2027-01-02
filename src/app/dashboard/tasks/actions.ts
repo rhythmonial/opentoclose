@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { staffUser } from "@/lib/staff";
+import { startFollowingTasks } from "@/lib/templateLaunch";
 
 const RECUR = ["none", "daily", "weekly", "monthly", "yearly"] as const;
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -59,6 +60,7 @@ export async function setTaskDone(form: FormData) {
   const { data: task } = await supabase.from("staff_tasks").select("*").eq("id", id).single();
   if (!task) return;
   await supabase.from("staff_tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
+  if (done && !task.done_at) await startFollowingTasks(supabase, id);
   if (done && !task.done_at && task.recurrence !== "none") {
     await supabase.from("staff_tasks").insert({
       owner_id: task.owner_id,

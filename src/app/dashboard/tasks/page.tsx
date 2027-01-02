@@ -6,7 +6,10 @@ import { clientDirectory } from "@/lib/clientDirectory";
 import { ClientPicker } from "@/components/ClientPicker";
 import { sitePages } from "@/lib/sitePages";
 import { easternYmd } from "@/lib/audits";
-import { WHEN_OPTIONS, whenLabel, whenValue } from "@/lib/taskTemplates";
+import { whenLabel, whenValue } from "@/lib/taskTemplates";
+import { runRepeatingLaunches } from "@/lib/templateLaunch";
+import { PagePicker } from "./PagePicker";
+import { WhenFields } from "./WhenFields";
 import { addTask, deleteTask, setTaskDone, updateTask } from "./actions";
 import {
   addTemplateItem,
@@ -14,6 +17,7 @@ import {
   deleteTemplate,
   deleteTemplateItem,
   launchTemplate,
+  stopTemplateRepeat,
   renameTemplate,
   updateTemplateItem,
 } from "./template-actions";
@@ -86,6 +90,8 @@ export default async function MyTasksPage({
   const params = await searchParams;
   const view: View = params.view === "templates" ? "templates" : params.view === "completed" ? "completed" : "due";
   const supabase = await createClient();
+  // Repeating template launches due today go in first.
+  await runRepeatingLaunches(supabase, me.id);
   const [{ data: tasks }, directory, { data: templates }, { data: eventRows }, { data: eventDates }] = await Promise.all([
     supabase.from("staff_tasks").select("*").eq("owner_id", me.id).order("due_date", { ascending: true, nullsFirst: false }),
     clientDirectory(),
@@ -128,22 +134,8 @@ export default async function MyTasksPage({
   const accountName = new Map(directory.map((a) => [a.id, a.name]));
   const pickable = directory.filter((a) => a.status !== "churned");
 
-  const pageSelect = (value: string | null, full = false) => (
-    <select name="link" defaultValue={value ?? ""} className={`${INPUT} ${full ? "w-full" : "w-44"}`} aria-label="Page link">
-      <option value="">No page link</option>
-      {value && !pages.some((g) => g.pages.some((p) => p.href === value)) && <option value={value}>{value}</option>}
-      {pages.map((g) => (
-        <optgroup key={g.group} label={g.group}>
-          {g.pages.map((p) => (
-            <option key={p.href} value={p.href}>
-              {"\u00a0\u00a0\u00a0".repeat(p.depth)}
-              {p.label}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
-  );
+  const pageSelect = (value: string | null, full = false) => <PagePicker groups={pages} defaultValue={value} full={full} />;
+  const titleOf = new Map((tasks ?? []).map((t) => [t.id, t.title]));
 
   const recurSelect = (value: string) => (
     <select name="recurrence" defaultValue={value} className={INPUT}>
@@ -188,7 +180,28 @@ export default async function MyTasksPage({
               )}
             </div>
           )}
+          {!t.done_at && !t.due_date && t.after_task_id && (
+            <p className="mt-0.5 text-xs text-ink-faint">
+              Due {t.after_days ?? 0} day{t.after_days === 1 ? "" : "s"} after &ldquo;{titleOf.get(t.after_task_id) ?? "another task"}&rdquo; is done
+            </p>
+          )}
           {t.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-ink-soft">{t.notes}</p>}
+        </div>
+        <div className={`w-14 shrink-0 text-center text-xs leading-tight tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>
+          {t.done_at ? (
+            <div className="pt-1.5">{taskDate(t.done_at, thisYear).md}</div>
+          ) : t.due_date ? (
+            <>
+              <div className="font-semibold">{taskDate(t.due_date, thisYear).dow}</div>
+              <div>{taskDate(t.due_date, thisYear).md}</div>
+            </>
+          ) : t.after_task_id ? (
+            <div className="pt-1.5" title={`Due ${t.after_days ?? 0} days after "${titleOf.get(t.after_task_id) ?? "another task"}" is done`}>
+              Waiting
+            </div>
+          ) : (
+            <div className="pt-1.5">No date</div>
+          )}
         </div>
         {t.link && (
           <Link
@@ -200,18 +213,6 @@ export default async function MyTasksPage({
             <LinkIcon />
           </Link>
         )}
-        <div className={`w-14 shrink-0 text-right text-xs leading-tight tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>
-          {t.done_at ? (
-            <div className="pt-1.5">{taskDate(t.done_at, thisYear).md}</div>
-          ) : t.due_date ? (
-            <>
-              <div className="font-semibold">{taskDate(t.due_date, thisYear).dow}</div>
-              <div>{taskDate(t.due_date, thisYear).md}</div>
-            </>
-          ) : (
-            <div className="pt-1.5">No date</div>
-          )}
-        </div>
         <EditPopover label="Edit task">
           <form action={updateTask} className="flex flex-col gap-2">
             <input type="hidden" name="id" value={t.id} />
@@ -327,34 +328,35 @@ async function Templates({
   const current = templates.find((t) => t.id === openId);
   const supabase = await createClient();
   const { data: items } = current
-    ? await supabase.from("task_template_items").select("*").eq("template_id", current.id).order("day_offset").order("sort_order")
+    ? await supabase.from("task_template_items").select("*").eq("template_id", current.id).order("sort_order")
     : { data: [] };
   const { data: counts } = await supabase.from("task_template_items").select("template_id");
   const countBy = new Map<string, number>();
   for (const c of counts ?? []) countBy.set(c.template_id, (countBy.get(c.template_id) ?? 0) + 1);
-  const usesEvent = (items ?? []).some((i) => i.anchor !== "launch");
-  const usesLaunch = (items ?? []).some((i) => i.anchor === "launch");
-  const whenFields = (anchor = "launch", offset = 0) => {
-    const v = whenValue(anchor, offset);
-    return (
-      <span className="flex items-center gap-1.5">
-        <input type="number" name="days" min={0} defaultValue={v.days} className={`${INPUT} w-16`} aria-label="Days" />
-        <select name="when" defaultValue={v.when} className={INPUT} aria-label="From">
-          {WHEN_OPTIONS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </span>
-    );
-  };
+  const usesEvent = (items ?? []).some((i) => i.anchor === "poll_close" || i.anchor === "event_date");
+  const itemTitle = new Map((items ?? []).map((i) => [i.id, i.title]));
+  const { data: repeats } = current
+    ? await supabase.from("task_template_repeats").select("*").eq("template_id", current.id).order("created_at")
+    : { data: [] };
+  const whenFields = (self?: { id: string; anchor: string; day_offset: number; after_item_id: string | null }) => (
+    <WhenFields
+      {...(self ? whenValue(self.anchor, self.day_offset, self.after_item_id) : {})}
+      tasks={(items ?? []).filter((i) => i.id !== self?.id).map((i) => ({ id: i.id, title: i.title }))}
+    />
+  );
   const eventOn = (e: (typeof events)[number]) =>
     [e.poll_closes_at && `voting closes ${easternYmd(e.poll_closes_at).slice(5).replace("-", "/")}`, e.startsAt && `event ${easternYmd(e.startsAt).slice(5).replace("-", "/")}`]
       .filter(Boolean)
       .join(", ");
 
   return (
+    <>
+    <form action={createTemplate} className="mt-5 flex gap-2 rounded-xl border border-border bg-surface p-3">
+      <input name="name" required placeholder="New template name" className={`${INPUT} min-w-0 flex-1`} />
+      <button type="submit" className={BTN}>
+        Add template
+      </button>
+    </form>
     <div className="mt-5 grid gap-5 md:grid-cols-[220px_1fr]">
       <div>
         <ul className="flex flex-col gap-1">
@@ -372,12 +374,6 @@ async function Templates({
             </li>
           ))}
         </ul>
-        <form action={createTemplate} className="mt-3 flex gap-2">
-          <input name="name" required placeholder="New template" className={`${INPUT} min-w-0 flex-1`} />
-          <button type="submit" className="rounded-lg border border-border px-3 text-sm font-semibold text-ink">
-            Add
-          </button>
-        </form>
       </div>
 
       {!current ? (
@@ -408,7 +404,7 @@ async function Templates({
               <tbody className="divide-y divide-border-soft">
                 {(items ?? []).map((i) => (
                   <tr key={i.id}>
-                    <td className="px-3 py-2 align-top text-ink-soft">{whenLabel(i.anchor, i.day_offset)}</td>
+                    <td className="px-3 py-2 align-top text-ink-soft">{whenLabel(i.anchor, i.day_offset, i.after_item_id ? itemTitle.get(i.after_item_id) : undefined)}</td>
                     <td className="px-3 py-2">
                       <div className="font-semibold text-ink">{i.title}</div>
                       {i.notes && <div className="whitespace-pre-wrap text-xs text-ink-soft">{i.notes}</div>}
@@ -417,7 +413,7 @@ async function Templates({
                       <EditPopover label="Edit task">
                         <form action={updateTemplateItem} className="flex flex-col gap-2">
                           <input type="hidden" name="id" value={i.id} />
-                          {whenFields(i.anchor, i.day_offset)}
+                          {whenFields(i)}
                           <input name="title" defaultValue={i.title} required className={INPUT} />
                           <textarea name="notes" defaultValue={i.notes} rows={3} placeholder="Notes" className={INPUT} />
                           <button type="submit" className={BTN}>
@@ -437,7 +433,7 @@ async function Templates({
                 {(items ?? []).length === 0 && (
                   <tr>
                     <td colSpan={3} className="px-3 py-3 text-ink-faint">
-                      No tasks yet. Add the first one below (0 days after launch is the launch day).
+                      No tasks yet. Add the first one below. 0 days after the launch date is the launch day.
                     </td>
                   </tr>
                 )}
@@ -458,15 +454,17 @@ async function Templates({
             <input type="hidden" name="template_id" value={current.id} />
             <h3 className="text-[15px] font-bold text-ink">Launch</h3>
             <p className="mt-0.5 text-xs text-ink-soft">
-              Adds these tasks to Due, each dated from the launch date{usesEvent ? " or the event you pick" : ""}.
+              Adds these tasks to Due, dated from the launch date{usesEvent ? " or the event you pick" : ""}. Tasks that follow another
+              get their due date when that one is done.
               {usesEvent && " Tasks from an event date with no date chosen yet have no due date until you set one."}
             </p>
             <div className="mt-3 flex flex-wrap items-start gap-2">
-              {usesLaunch || !usesEvent ? (
-                <input type="date" name="start_date" required defaultValue={today} className={INPUT} aria-label="Launch date" />
-              ) : (
-                <input type="hidden" name="start_date" value={today} />
-              )}
+              <input type="date" name="start_date" required defaultValue={today} className={INPUT} aria-label="Launch date" />
+              <select name="repeat" defaultValue="" className={INPUT} aria-label="Repeat">
+                <option value="">Launch once</option>
+                <option value="weekly">Repeat weekly (same weekday)</option>
+                <option value="monthly">Repeat monthly (same day)</option>
+              </select>
               {usesEvent && (
                 <select name="event_id" required defaultValue="" className={INPUT} aria-label="Event">
                   <option value="" disabled>
@@ -489,6 +487,35 @@ async function Templates({
             </div>
           </form>
 
+          {(repeats ?? []).length > 0 && (
+            <div className="mt-4 rounded-xl border border-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold text-ink">Repeating launches</h3>
+              <ul className="mt-2 divide-y divide-border-soft text-sm">
+                {(repeats ?? []).map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="text-ink">
+                      {r.recurrence === "weekly"
+                        ? `Every ${new Date(`${r.next_date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}`
+                        : `Monthly on day ${r.month_day}`}
+                      <span className="text-ink-faint">
+                        {" "}
+                        · next {new Date(`${r.next_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+                        {r.client_account_id && accounts.find((a) => a.id === r.client_account_id) ? ` · ${accounts.find((a) => a.id === r.client_account_id)?.name}` : ""}
+                        {r.event_id && events.find((e) => e.id === r.event_id) ? ` · ${events.find((e) => e.id === r.event_id)?.title}` : ""}
+                      </span>
+                    </span>
+                    <form action={stopTemplateRepeat}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <button type="submit" className="text-xs font-semibold text-danger hover:underline">
+                        Stop repeating
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <form action={deleteTemplate} className="mt-3 text-right">
             <input type="hidden" name="id" value={current.id} />
             <button type="submit" className="text-xs font-semibold text-danger hover:underline">
@@ -498,5 +525,6 @@ async function Templates({
         </div>
       )}
     </div>
+    </>
   );
 }

@@ -1,36 +1,55 @@
-// When a template task is due: days after the launch date, or days before or
-// after an event's voting close or event date. Stored as an anchor and a
-// signed number of days.
-export const WHEN_OPTIONS = [
-  ["launch", "days after launch"],
-  ["poll_before", "days before voting closes"],
-  ["poll_after", "days after voting closes"],
-  ["event_before", "days before the event"],
-  ["event_after", "days after the event"],
+// When a template task is due: a number of days before or after a date (the
+// launch date, or an event's voting close or event date), or a number of days
+// after another task in the template is done. Stored as an anchor, a signed
+// number of days and, for a task, the item it follows.
+export type Anchor = "launch" | "poll_close" | "event_date" | "task";
+export const DATE_ANCHORS = [
+  ["launch", "Launch date"],
+  ["poll_close", "Voting closes"],
+  ["event_date", "Event date"],
 ] as const;
+const DATE_NAMES: Record<string, string> = { launch: "launch", poll_close: "voting closes", event_date: "the event" };
+const UUID = /^[0-9a-f-]{36}$/i;
 
-export type Anchor = "launch" | "poll_close" | "event_date";
-
-export function parseWhen(days: FormDataEntryValue | null, when: FormDataEntryValue | null): { anchor: Anchor; day_offset: number } {
-  const n = Math.max(0, Math.min(3650, Math.floor(Number(days) || 0)));
-  const w = String(when ?? "launch");
-  if (w === "poll_before") return { anchor: "poll_close", day_offset: -n };
-  if (w === "poll_after") return { anchor: "poll_close", day_offset: n };
-  if (w === "event_before") return { anchor: "event_date", day_offset: -n };
-  if (w === "event_after") return { anchor: "event_date", day_offset: n };
-  return { anchor: "launch", day_offset: n };
+export function parseWhen(form: FormData, selfId?: string): { anchor: Anchor; day_offset: number; after_item_id: string | null } {
+  const n = Math.max(0, Math.min(3650, Math.floor(Number(form.get("days")) || 0)));
+  const after = String(form.get("after_item_id") ?? "");
+  if (form.get("kind") === "task" && UUID.test(after) && after !== selfId) return { anchor: "task", day_offset: n, after_item_id: after };
+  const a = String(form.get("date_anchor") ?? "launch");
+  const anchor: Anchor = a === "poll_close" || a === "event_date" ? a : "launch";
+  return { anchor, day_offset: form.get("dir") === "before" ? -n : n, after_item_id: null };
 }
 
 // The form's values for a stored item.
-export function whenValue(anchor: string, offset: number) {
-  const base = anchor === "poll_close" ? "poll" : anchor === "event_date" ? "event" : null;
-  return { days: Math.abs(offset), when: base ? `${base}_${offset < 0 ? "before" : "after"}` : "launch" };
+export function whenValue(anchor: string, offset: number, afterItemId: string | null) {
+  return {
+    days: Math.abs(offset),
+    dir: offset < 0 ? "before" : "after",
+    kind: anchor === "task" ? "task" : "date",
+    dateAnchor: anchor === "task" ? "launch" : anchor,
+    afterItemId: afterItemId ?? "",
+  };
 }
 
-export function whenLabel(anchor: string, offset: number) {
-  if (anchor === "launch") return `Day ${offset}`;
-  const what = anchor === "poll_close" ? "voting closes" : "the event";
-  if (offset === 0) return anchor === "poll_close" ? "Voting closes" : "Event day";
+export function whenLabel(anchor: string, offset: number, afterTitle?: string) {
   const n = Math.abs(offset);
-  return `${n} day${n === 1 ? "" : "s"} ${offset < 0 ? "before" : "after"} ${what}`;
+  const days = `${n} day${n === 1 ? "" : "s"}`;
+  if (anchor === "task") return afterTitle ? (n === 0 ? `When "${afterTitle}" is done` : `${days} after "${afterTitle}" is done`) : `${days} after launch`;
+  if (offset === 0) return anchor === "launch" ? "Launch day" : anchor === "poll_close" ? "Voting closes" : "Event day";
+  return `${days} ${offset < 0 ? "before" : "after"} ${DATE_NAMES[anchor] ?? "launch"}`;
+}
+
+// The next launch of a repeating template after `ymd`: a week later, or the
+// same day of the next month (its last day when the month is shorter).
+export function nextRepeatDate(ymd: string, recurrence: string, monthDay: number | null) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  if (recurrence === "weekly") {
+    d.setUTCDate(d.getUTCDate() + 7);
+    return d.toISOString().slice(0, 10);
+  }
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const next = new Date(Date.UTC(y, m, Math.min(monthDay ?? d.getUTCDate(), last), 12));
+  return next.toISOString().slice(0, 10);
 }
