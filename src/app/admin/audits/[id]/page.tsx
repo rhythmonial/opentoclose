@@ -16,6 +16,7 @@ import { auditReportLink } from "@/lib/auditReportFile";
 import { UpsellFields } from "./UpsellFields";
 import { AuditEmails } from "./AuditEmails";
 import { auditTemplates } from "@/lib/cannedEmails";
+import { recipientsFor } from "@/lib/emailRecipients";
 import { auditPayLink } from "@/lib/auditCheckout";
 import { siteOrigin } from "@/lib/site-origin";
 
@@ -47,8 +48,10 @@ export default async function AuditRequestPage({
         .eq("id", r.owner_contact_id)
         .maybeSingle()
     : { data: null };
-  // The team owner is copied on the emails (unless they're who it goes to).
-  const ownerCc = owner && owner.email.toLowerCase() !== r.email.toLowerCase() ? owner.email : null;
+  // The team owner and the contact's connections are copied on the emails
+  // (not whoever it goes to).
+  const { cc: copied } = await recipientsFor(supabase, [r.email], owner ? [owner.email] : []);
+  const ownerCc = copied.length ? copied.join(",") : null;
   const { data: emailRows } = await supabase.from("audit_emails").select("*").eq("audit_id", r.id).order("created_at", { ascending: false });
   const drafts: Record<string, { subject: string; body: string }> = {};
   for (const e of emailRows ?? []) if (!e.sent_at) drafts[e.template_key] = { subject: e.subject, body: e.body };
@@ -116,7 +119,14 @@ export default async function AuditRequestPage({
                 {r.paid_at ? (
                   <EasternWhen iso={r.paid_at} />
                 ) : (
-                  <PayLink link={auditPayLink(origin, r.id)} email={r.email} cc={ownerCc} />
+                  <PayLink
+                    link={auditPayLink(origin, r.id)}
+                    email={r.email}
+                    cc={ownerCc}
+                    name={r.name}
+                    team={r.team_name}
+                    template={templates.find((t) => t.key === "payment_link") ?? templates[0]}
+                  />
                 )}
               </div>
             </div>

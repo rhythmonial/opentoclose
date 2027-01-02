@@ -162,7 +162,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       key: `b${f.id}`,
       title: `New feedback${f.rating ? ` (${f.rating}/5)` : ""}: ${accountName.get(f.client_account_id ?? "") ?? "a client"}`,
       sub: shortDay(f.created_at),
-      href: "/dashboard/offboarding#feedback",
+      href: "/dashboard/offboarding?view=feedback",
     })),
     ...(audits ?? [])
       .filter((a) => a.created_at < new Date(now - 5 * DAY).toISOString())

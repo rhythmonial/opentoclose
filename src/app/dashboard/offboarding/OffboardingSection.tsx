@@ -2,22 +2,30 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ClientPicker } from "@/components/ClientPicker";
 import { ValueDetails } from "@/components/ValueDetails";
-import { clientDirectory } from "@/lib/clientDirectory";
-import { shortDay, todayISO } from "@/lib/staff";
+import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
+import { easternYmd } from "@/lib/audits";
+import { cannedValues, fillCanned, mailtoHref } from "@/lib/cannedFill";
+import { connectedEmails } from "@/lib/emailRecipients";
+import { DeliverableDate, DeliverableTitle } from "./DeliverableHeader";
+import { OffboardingNote } from "./OffboardingNote";
+import { todayISO } from "@/lib/staff";
 import { OFFBOARDING_STEPS } from "@/lib/clientService";
 import {
   addOffboardingNote,
   cancelOffboarding,
   completeOffboarding,
-  deleteOffboardingNote,
   startOffboarding,
   toggleOffboardingStep,
-  updateDeliverable,
-  updateOffboardingNote,
 } from "../client-service/actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
-const mmdd = (ymd: string | null) => (ymd ? `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}` : "No date");
+const mmdd = (ymd: string) => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
+// The checklist steps with a canned email (HQ > Emails) and their button.
+const STEP_EMAIL: Record<string, { key: string; label: string }> = {
+  hours_report: { key: "offboarding_hours", label: "Send" },
+  feedback: { key: "auto_feedback_request", label: "Ask" },
+  farewell: { key: "offboarding_thanks", label: "Send" },
+};
 
 // Clients > Offboarding: wrapping up a client. Starting adds their
 // deliverable; each deliverable's tile opens to the offboarding checklist,
@@ -33,6 +41,8 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
     db.from("client_deliverables").select("id, title, due_date, client_account_id"),
     db.from("client_offboarding_notes").select("*").order("created_at"),
   ]);
+  const { data: canned } = await db.from("canned_emails").select("key, subject, body").in("key", Object.values(STEP_EMAIL).map((e) => e.key));
+  const cannedBy = new Map((canned ?? []).map((c) => [c.key!, c]));
   const account = new Map((accounts ?? []).map((a) => [a.id, a]));
   const deliverable = new Map((deliverables ?? []).map((d) => [d.id, d]));
   const accountOf = new Map((members ?? []).map((m) => [m.id, m.client_account_id!]));
@@ -49,6 +59,26 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
   const pickable = (await clientDirectory()).filter((a) => activeIds.has(a.id));
   const ready = active.filter((a) => !a.comped && Number(a.hours_purchased) > 0 && (used.get(a.id) ?? 0) >= Number(a.hours_purchased));
   const today = todayISO();
+  // Everyone on each offboarding, and their connections to copy.
+  const peopleOf = new Map(inProgress.map((r) => [r.client_account_id, parsePeople(r.people).filter((p) => p.email)]));
+  const connected = await connectedEmails(db, [...peopleOf.values()].flat().map((p) => p.email));
+  const emailFor = (accountId: string, stepKey: string) => {
+    const e = STEP_EMAIL[stepKey];
+    const c = e && cannedBy.get(e.key);
+    const a = account.get(accountId);
+    if (!c || !a) return null;
+    const people = peopleOf.get(accountId) ?? [];
+    const to = people.map((p) => p.email.toLowerCase());
+    const cc = [...new Set(to.flatMap((t) => connected.get(t) ?? []))].filter((x) => !to.includes(x));
+    const values = cannedValues({
+      name: people[0]?.name,
+      email: people[0]?.email,
+      team: a.name,
+      hours_used: `${(used.get(accountId) ?? 0).toFixed(1)} hours`,
+      hours_purchased: `${Number(a.hours_purchased).toFixed(1)} hours`,
+    });
+    return { label: e.label, href: mailtoHref(to, cc, fillCanned(c.subject, values), fillCanned(c.body, values)) };
+  };
 
   return (
     <div>
@@ -96,15 +126,12 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
               param="client"
               value={a.id}
               defaultOpen={openId === a.id}
-              className="scroll-mt-24 rounded-xl border border-border bg-surface"
+              className="group scroll-mt-24 rounded-xl border border-border bg-surface"
               summaryClassName="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden"
               summary={
                 <>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-ink">{d?.title ?? "Offboarding"}</span>
-                  <span className="block truncate text-xs text-ink-faint">{a.name}</span>
-                </span>
-                <span className={`shrink-0 text-xs tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>{mmdd(d?.due_date ?? null)}</span>
+                <DeliverableTitle id={d?.id ?? null} title={d?.title ?? "Offboarding"} company={a.name} />
+                <DeliverableDate id={d?.id ?? null} date={d?.due_date ?? null} late={Boolean(late)} />
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                     count === OFFBOARDING_STEPS.length ? "bg-success-soft text-success" : "bg-border-soft text-ink-soft"
@@ -134,7 +161,15 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                           &#10003;
                         </button>
                         <span className={`text-sm ${steps[s.key] ? "text-ink-faint line-through" : "text-ink"}`}>{s.label}</span>
-                        {steps[s.key] && <span className="text-xs text-ink-faint">{shortDay(steps[s.key])}</span>}
+                        {steps[s.key] && <span className="text-xs text-ink-faint">{mmdd(easternYmd(steps[s.key]))}</span>}
+                        {(() => {
+                          const email = emailFor(a.id, s.key);
+                          return email ? (
+                            <a href={email.href} className="ml-auto rounded-md border border-border px-2 py-0.5 text-xs font-semibold text-accent hover:border-accent">
+                              {email.label}
+                            </a>
+                          ) : null;
+                        })()}
                       </form>
                     </li>
                   ))}
@@ -152,33 +187,8 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                 {(notes ?? [])
                   .filter((n) => n.client_account_id === a.id)
                   .map((n) => (
-                    <div key={n.id} className="mt-2 rounded-lg border border-border-soft bg-bg p-2">
-                      <form action={updateOffboardingNote} className="flex flex-col gap-1">
-                        <input type="hidden" name="id" value={n.id} />
-                        <textarea name="body" defaultValue={n.body} rows={2} className="w-full bg-transparent text-sm text-ink outline-none" aria-label="Note" />
-                        <div className="flex items-center gap-3 text-xs">
-                          <span className="text-ink-faint">{shortDay(n.created_at)}</span>
-                          <button type="submit" className="font-semibold text-accent hover:underline">
-                            Save
-                          </button>
-                          <button type="submit" formAction={deleteOffboardingNote} className="font-semibold text-danger hover:underline">
-                            Delete
-                          </button>
-                        </div>
-                      </form>
-                    </div>
+                    <OffboardingNote key={n.id} id={n.id} body={n.body} date={mmdd(easternYmd(n.created_at))} />
                   ))}
-
-                {d && (
-                  <form action={updateDeliverable} className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                    <input type="hidden" name="id" value={d.id} />
-                    <input name="title" defaultValue={d.title} className={`${INPUT} min-w-[180px] flex-1`} aria-label="Deliverable" />
-                    <input name="due_date" type="date" defaultValue={d.due_date ?? ""} className={INPUT} aria-label="Deliverable date" />
-                    <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
-                      Save deliverable
-                    </button>
-                  </form>
-                )}
 
                 <form action={completeOffboarding} className="mt-4 flex flex-col gap-2 border-t border-border-soft pt-3">
                   <input type="hidden" name="client_account_id" value={a.id} />
@@ -211,7 +221,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                   </Link>
                   <span className="block text-xs text-ink-faint">{account.get(r.client_account_id)?.name}</span>
                 </span>
-                <span className="text-xs text-ink-faint">Completed {shortDay(r.completed_at)}</span>
+                <span className="text-xs text-ink-faint">Completed {r.completed_at ? mmdd(easternYmd(r.completed_at)) : ""}</span>
               </li>
             ))}
           </ul>

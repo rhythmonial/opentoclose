@@ -3,19 +3,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ClientPicker } from "@/components/ClientPicker";
 import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { shortDay } from "@/lib/staff";
-import { addFeedback, deleteFeedback, requestFeedback } from "../client-service/actions";
+import { addFeedback, deleteFeedback } from "../client-service/actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
 const stars = (n: number | null) => (n ? "\u2605".repeat(n) + "\u2606".repeat(5 - n) : "No rating");
 
-// Clients > Feedback: what clients said (from their portal's feedback page,
-// or entered here), the average rating, and a way to ask for it.
+// Offboarding > Feedback: the average rating (the paper airplane drafts the
+// feedback request in HQ > Emails), feedback you got another way, and
+// everything clients said.
 export async function FeedbackSection() {
   const db = createAdminClient();
   const [{ data: feedback }, { data: accounts }] = await Promise.all([
     db.from("client_feedback").select("*").order("created_at", { ascending: false }),
     db.from("client_accounts").select("id, name, status").order("name"),
   ]);
+  const { data: ask } = await db.from("canned_emails").select("id").eq("key", "auto_feedback_request").maybeSingle();
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const rated = (feedback ?? []).filter((f) => f.rating);
   const avg = rated.length ? rated.reduce((s, f) => s + (f.rating ?? 0), 0) / rated.length : null;
@@ -23,28 +25,29 @@ export async function FeedbackSection() {
 
   return (
     <div>
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <div className="text-xs font-semibold text-ink-soft">Average rating</div>
-          <div className="mt-1 font-display text-2xl font-bold text-ink">{avg ? `${avg.toFixed(1)} / 5` : "\u2014"}</div>
-          <div className="mt-0.5 text-xs text-ink-faint">{rated.length} rating{rated.length === 1 ? "" : "s"}</div>
+      <div className="mt-5 flex items-center gap-3">
+        <div className="flex items-baseline gap-2">
+          <span className="text-xs font-semibold text-ink-soft">Average rating</span>
+          <span className="font-display text-2xl font-bold text-ink">{avg ? `${avg.toFixed(1)} / 5` : "\u2014"}</span>
+          <span className="text-xs text-ink-faint">
+            {rated.length} rating{rated.length === 1 ? "" : "s"}
+          </span>
         </div>
-        <form action={requestFeedback} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 sm:col-span-2">
-          <div className="text-xs font-semibold text-ink-soft">Ask a client for feedback</div>
-          <div className="flex flex-wrap gap-2">
-            <div className="min-w-[240px] flex-1">
-              <ClientPicker accounts={pickable} required />
-            </div>
-            <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-              Email them
-            </button>
-          </div>
-          <p className="text-xs text-ink-faint">Everyone picked gets a link to the feedback page in their portal. It&rsquo;s logged in Communications.</p>
-        </form>
+        <Link
+          href={ask ? `/dashboard/emails?view=drafting&template=${ask.id}` : "/dashboard/emails?view=drafting"}
+          title="Ask a client for feedback"
+          aria-label="Ask a client for feedback"
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-accent hover:bg-accent/10"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M22 2 11 13" />
+            <path d="M22 2 15 22l-4-9-9-4Z" />
+          </svg>
+        </Link>
       </div>
 
       <details className="mt-4 rounded-xl border border-border bg-surface">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Add feedback you got another way</summary>
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Add feedback</summary>
         <form action={addFeedback} className="grid grid-cols-1 gap-2 border-t border-border-soft p-4 sm:grid-cols-3">
           <div className="min-w-[240px] flex-1">
             <ClientPicker accounts={pickable} required />

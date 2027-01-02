@@ -63,6 +63,10 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/emails?view=drafting", label: "Drafting" },
     { href: "/dashboard/emails?view=canned", label: "Canned emails" },
   ],
+  "/dashboard/offboarding": [
+    { href: "/dashboard/offboarding?view=deliverables", label: "Deliverables" },
+    { href: "/dashboard/offboarding?view=feedback", label: "Feedback" },
+  ],
   "/dashboard/intake": [
     { href: "/dashboard/intake?view=existing", label: "Existing" },
     { href: "/dashboard/intake?view=submitted", label: "Submitted" },

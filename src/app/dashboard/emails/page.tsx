@@ -3,6 +3,8 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaffPage } from "@/lib/staff";
 import { clientDirectory } from "@/lib/clientDirectory";
+import { connectedEmails } from "@/lib/emailRecipients";
+import type { DraftClient } from "./DraftEmail";
 import { ValueDetails } from "@/components/ValueDetails";
 import { DraftEmail } from "./DraftEmail";
 import { addCannedEmail, deleteCannedEmail, updateCannedEmail } from "./actions";
@@ -37,7 +39,7 @@ export default async function EmailsPage({
   const emails = rows ?? [];
   const categories = [...ORDER.filter((c) => emails.some((e) => e.category === c)), ...new Set(emails.map((e) => e.category).filter((c) => !ORDER.includes(c)))];
 
-  let clients: { id: string; name: string; people: { id: string; name: string; email: string }[]; hours_used: string; hours_purchased: string }[] = [];
+  let clients: DraftClient[] = [];
   if (view === "drafting") {
     const [directory, { data: accounts }, { data: members }, { data: log }] = await Promise.all([
       clientDirectory(),
@@ -52,10 +54,17 @@ export default async function EmailsPage({
       const a = accountOf.get(h.client_id);
       if (a) used.set(a, (used.get(a) ?? 0) + Number(h.hours));
     }
-    clients = directory
-      .filter((a) => a.status !== "churned")
+    const live = directory.filter((a) => a.status !== "churned");
+    const connected = await connectedEmails(db, live.flatMap((a) => a.people.map((p) => p.email)));
+    clients = live
       .map((a) => ({
-        ...a,
+        id: a.id,
+        name: a.name,
+        people: a.people.map((p) => {
+          const me = p.email.toLowerCase();
+          const cc = [...a.people.map((o) => o.email.toLowerCase()), ...(connected.get(me) ?? [])].filter((e) => e && e !== me);
+          return { ...p, cc: [...new Set(cc)] };
+        }),
         hours_used: `${(used.get(a.id) ?? 0).toFixed(1)} hours`,
         hours_purchased: `${(bought.get(a.id) ?? 0).toFixed(1)} hours`,
       }));

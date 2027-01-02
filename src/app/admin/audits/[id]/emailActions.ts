@@ -70,7 +70,7 @@ export async function logEmailSent(
     subject: clean(subject, 300),
     body: clean(body, 20000),
     to_email: clean(to, 254) || null,
-    cc_email: cc ? clean(cc, 254) : null,
+    cc_email: cc ? clean(cc, 2000) : null,
     sent_at: now,
   });
   if (error) return { ok: false, error: error.message };

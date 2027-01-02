@@ -123,7 +123,7 @@ Hi {{first_name}},
 
 Thank you for working with us on your Open to Close setup. Would you take a minute to tell us how it went? Your feedback helps us make every setup better.
 
-[Leave feedback]({{link}})$cx$, true, 2),
+[Leave feedback]({{feedback_link}})$cx$, true, 2),
   ($cx$auto_team_invite$cx$, $cx$Sent automatically to clients$cx$, $cx$Team member invite$cx$, $cx$You're invited to {{team}}'s OTC Setup$cx$, $cx${{owner_name}} invited you
 
 Choose a password to sign in and follow your team's OTC setup with Josie.

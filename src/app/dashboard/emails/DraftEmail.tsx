@@ -3,26 +3,20 @@
 import { useState } from "react";
 import { setUrlParam } from "@/lib/urlState";
 import { emailHtml, emailPlain } from "@/lib/auditEmails";
-import { UPSELL_BUNDLE, UPSELL_HOURLY_RATE } from "@/lib/audits";
+import { cannedValues, fillCanned as fill, mailtoHref } from "@/lib/cannedFill";
 
 export type DraftTemplate = { id: string; category: string; label: string; subject: string; body: string };
 export type DraftClient = {
   id: string;
   name: string;
-  people: { id: string; name: string; email: string }[];
+  // cc: who's copied when this person is emailed (the rest of the client's
+  // team and their connections in Contacts).
+  people: { id: string; name: string; email: string; cc: string[] }[];
   hours_used: string;
   hours_purchased: string;
 };
 
 const SELECT = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent";
-
-// Fills {{fields}} we know for the client; the rest show as [field] to fill
-// in by hand. {{#block}} markers are dropped and their text kept.
-function fill(text: string, values: Record<string, string>) {
-  return text
-    .replace(/\{\{[#/][a-z_]+\}\}\n?/g, "")
-    .replace(/\{\{([a-z_]+)\}\}/g, (_all, k: string) => values[k] || `[${k.replace(/_/g, " ")}]`);
-}
 
 // HQ > Emails > Drafting: pick a canned email and a client to see it filled
 // in, then Send opens it in your email app. The picks are kept in the address.
@@ -45,22 +39,17 @@ export function DraftEmail({
   const template = templates.find((t) => t.id === templateId);
   const client = clients.find((c) => c.id === clientId);
   const person = client?.people.find((p) => p.id === personId) ?? client?.people[0];
-  const first = person?.name.trim().split(/\s+/)[0] ?? "";
-  const values: Record<string, string> = {
-    first_name: first,
-    greeting: first,
-    name: person?.name ?? "",
-    email: person?.email ?? "",
-    team: client?.name ?? "",
-    hours_used: client?.hours_used ?? "",
-    hours_purchased: client?.hours_purchased ?? "",
-    hourly_rate: String(UPSELL_HOURLY_RATE),
-    bundle_price: String(UPSELL_BUNDLE.price),
-    bundle_savings: `$${UPSELL_BUNDLE.hours * UPSELL_HOURLY_RATE - UPSELL_BUNDLE.price}`,
-  };
+  const values = cannedValues({
+    name: person?.name,
+    email: person?.email,
+    team: client?.name,
+    hours_used: client?.hours_used,
+    hours_purchased: client?.hours_purchased,
+  });
   const subject = edit?.subject ?? (template ? fill(template.subject, values) : "");
   const body = edit?.body ?? (template ? fill(template.body, values) : "");
-  const mailto = `mailto:${encodeURIComponent(person?.email ?? "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailPlain(body))}`;
+  const cc = person?.cc ?? [];
+  const mailto = mailtoHref(person?.email ? [person.email] : [], cc, subject, body);
 
   const groups = [...new Set(templates.map((t) => t.category))];
 
@@ -173,6 +162,11 @@ export function DraftEmail({
                 <div>
                   <span className="font-semibold">To:</span> {person?.email || "\u2014"}
                 </div>
+                {cc.length > 0 && (
+                  <div>
+                    <span className="font-semibold">Cc:</span> {cc.join(", ")}
+                  </div>
+                )}
                 <div>
                   <span className="font-semibold">Subject:</span> <span className="text-ink">{subject}</span>
                 </div>
