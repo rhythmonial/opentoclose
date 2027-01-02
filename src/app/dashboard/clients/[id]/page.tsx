@@ -23,6 +23,7 @@ import {
   updatePriceOffer,
   updateSetupPath,
 } from "../../actions";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./actions";
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { UrlDetails } from "@/components/UrlDetails";
@@ -419,6 +420,17 @@ export default async function ClientDetailPage({
   const ownerPerson = owner ? memberDetails(owner) : null;
   const clientName =
     [ownerPerson?.first, ownerPerson?.last].filter(Boolean).join(" ").trim() || linkedAudit?.name?.trim() || "";
+  // Under the title: the team, owner first.
+  const teamNames = [owner, ...(members ?? []).filter((m) => m !== owner)]
+    .filter((m): m is NonNullable<typeof m> => Boolean(m))
+    .map((m) => {
+      const d = memberDetails(m);
+      return [d.first, d.last].filter(Boolean).join(" ").trim() || m.email;
+    })
+    .filter(Boolean);
+  const shortDate = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "2-digit", timeZone: "America/New_York" });
+  const trim2 = (n: number) => String(Number(n.toFixed(2)));
   // Staff always see the full task list for a client regardless of plan;
   // free clients follow the DIY rules.
   const ownershipPlan: PlanType = engagementType === "custom" ? "custom" : "diy";
@@ -455,7 +467,7 @@ export default async function ClientDetailPage({
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
       <Link href="/dashboard/setups" className="text-sm font-medium text-accent">
-        &larr; Back to clients
+        &larr; Back to setups
       </Link>
 
       {error && (
@@ -465,41 +477,9 @@ export default async function ClientDetailPage({
       )}
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-              {clientName || account.name}
-              {clientName && clientName !== account.name && (
-                <span className="ml-2 text-lg font-normal text-ink-soft sm:text-xl">({account.name})</span>
-              )}
-            </h1>
-            {canDelete && (
-              <form action={deleteClientAccount}>
-                <input type="hidden" name="account_id" value={account.id} />
-                <ConfirmSubmitButton
-                  confirmMessage={`Permanently delete ${account.name}? This removes the account, every login on it, and all of its progress, hours, initiation form and support questions. This cannot be undone.`}
-                  title="Delete this client account"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-danger"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 6h18" />
-                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                    <path d="M10 11v6" />
-                    <path d="M14 11v6" />
-                  </svg>
-                </ConfirmSubmitButton>
-              </form>
-            )}
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <h1 className="truncate whitespace-nowrap font-display text-2xl font-bold text-ink sm:text-[28px]">{account.name}</h1>
             {canDelete && (members ?? []).length > 0 && (
               <a
                 href={`/portal?as=${account.id}`}
@@ -516,6 +496,9 @@ export default async function ClientDetailPage({
               </a>
             )}
           </div>
+          {(teamNames.length > 0 || clientName) && (
+            <p className="mt-0.5 text-xs text-ink-soft">{teamNames.length > 0 ? teamNames.join(", ") : clientName}</p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <TechSupportButton
@@ -587,46 +570,20 @@ export default async function ClientDetailPage({
           </div>
             )}
           </TechSupportButton>
-        {owner && (
-          <LogHoursButton
-            accountId={account.id}
-            clientId={owner.id}
-            action={logHours}
-            // Only the lessons they've asked our team to set up.
-            lessons={sortedSteps
-              .filter((st) => everRequestedStepIds.has(st.id))
-              .map((st) => ({
-              id: st.id,
-              title: st.title,
-              phase: st.phase ?? "General",
-              section: st.section,
-              done: statusByStepId.get(st.id) === "approved",
-            }))}
-          />
-        )}
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <div className="text-sm text-ink-soft">Hours</div>
-          <div className="mt-1 font-display text-xl font-bold text-ink">
-            {hoursUsed.toFixed(1)} / {Number(account.hours_purchased).toFixed(1)}
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+          <div className="font-display text-xl font-bold text-ink">
+            {Math.max(0, Number(account.hours_purchased) - hoursUsed).toFixed(2)} Hours
           </div>
-          {hoursExpiring && (
-            <div className="mt-1 text-xs text-ink-faint">
-              {Number(hoursExpiring.hours.toFixed(2))} hrs expire{" "}
-              {new Date(hoursExpiring.on).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-            </div>
-          )}
-        </div>
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <div className="text-sm text-ink-soft">Team size</div>
-          <div className="mt-1 font-display text-xl font-bold text-ink">
-            {members?.length ?? 0}
+          <div className="mt-1 text-sm text-ink-soft">
+            {trim2(hoursUsed)}/{trim2(Number(account.hours_purchased))}
           </div>
+          {hoursExpiring && <div className="mt-0.5 text-xs text-ink-faint">expires {shortDate(hoursExpiring.on)}</div>}
         </div>
-        <div className="rounded-xl border border-border bg-surface p-5">
+        <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
           <div className="text-sm text-ink-soft">Tasks complete</div>
           <div className="mt-1 font-display text-xl font-bold text-ink">
             {tasksProgress.done}
@@ -1497,7 +1454,26 @@ export default async function ClientDetailPage({
       </section>
 
       <section className="mt-9">
-        <h2 className="font-display text-lg font-bold text-ink">Work log</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-bold text-ink">Work log</h2>
+          {owner && (
+            <LogHoursButton
+              accountId={account.id}
+              clientId={owner.id}
+              action={logHours}
+              // Only the lessons they've asked our team to set up.
+              lessons={sortedSteps
+                .filter((st) => everRequestedStepIds.has(st.id))
+                .map((st) => ({
+                id: st.id,
+                title: st.title,
+                phase: st.phase ?? "General",
+                section: st.section,
+                done: statusByStepId.get(st.id) === "approved",
+              }))}
+            />
+          )}
+        </div>
 
         <div className="mt-3">
           <div className="min-w-0 overflow-x-auto rounded-xl border border-border bg-surface">
@@ -1562,6 +1538,16 @@ export default async function ClientDetailPage({
 
         </div>
       </section>
+
+      {canDelete && (
+        <form action={deleteClientAccount} className="mt-12 border-t border-border-soft pt-5">
+          <input type="hidden" name="account_id" value={account.id} />
+          <ConfirmDeleteButton
+            label="Delete"
+            title={`Delete ${account.name}: the account, every login on it, and all its progress, hours, initiation form and support questions. This can't be undone.`}
+          />
+        </form>
+      )}
     </main>
   );
 }

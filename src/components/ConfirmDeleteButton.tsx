@@ -14,9 +14,12 @@ const SIZES = {
 export function ConfirmDeleteButton({
   title,
   size = "md",
+  label,
   onConfirm,
 }: {
   title: string;
+  // A worded button ("Delete", then "Delete?") instead of the trash icon.
+  label?: string;
   size?: keyof typeof SIZES;
   // Outside a form: called on the confirming click instead of submitting.
   onConfirm?: () => void;
@@ -44,6 +47,32 @@ export function ConfirmDeleteButton({
   }, [armed]);
 
   const { box, icon } = SIZES[size];
+
+  if (label) {
+    return (
+      <button
+        ref={ref}
+        type={armed && !onConfirm ? "submit" : "button"}
+        title={armed ? "Click again to delete" : title}
+        onClick={(e) => {
+          if (!armed) {
+            e.preventDefault();
+            setArmedAt(Date.now());
+          } else if (Date.now() - armedAt < 400) {
+            e.preventDefault();
+          } else if (onConfirm) {
+            setArmedAt(null);
+            onConfirm();
+          }
+        }}
+        className={`rounded-lg border px-4 py-2 text-sm font-semibold transition-colors ${
+          armed ? "border-danger bg-danger text-white" : "border-border bg-surface text-danger hover:border-danger"
+        }`}
+      >
+        {armed ? `${label}?` : label}
+      </button>
+    );
+  }
 
   return (
     <button
