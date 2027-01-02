@@ -77,7 +77,7 @@ export async function setTaskDone(form: FormData) {
         await admin.from("hours_log").insert({
           client_id: ticket.client_id,
           hours,
-          description: `Support: ${ticket.subject}`.slice(0, 500),
+          description: `Support: ${ticket.subject} (closed ticket${hours ? "" : ", no time logged"})`.slice(0, 500),
           step_ids: ticket.step_id ? [ticket.step_id] : [],
           logged_date: todayISO(),
           logged_by: me.id,
