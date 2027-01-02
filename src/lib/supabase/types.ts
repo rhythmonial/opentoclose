@@ -679,6 +679,7 @@ export type Database = {
       }
       staff_tasks: {
         Row: {
+          support_ticket_id: string | null
           archived_at: string | null
           launch_id: string | null
           template_item_id: string | null
@@ -698,6 +699,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          support_ticket_id?: string | null
           archived_at?: string | null
           launch_id?: string | null
           template_item_id?: string | null
@@ -717,6 +719,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          support_ticket_id?: string | null
           archived_at?: string | null
           launch_id?: string | null
           template_item_id?: string | null

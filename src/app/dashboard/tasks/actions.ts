@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { staffUser } from "@/lib/staff";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { staffUser, todayISO } from "@/lib/staff";
 import { startFollowingTasks } from "@/lib/templateLaunch";
 
 const RECUR = ["none", "daily", "weekly", "monthly", "yearly"] as const;
@@ -61,6 +62,32 @@ export async function setTaskDone(form: FormData) {
   if (!task) return;
   await supabase.from("staff_tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
   if (done && !task.done_at) await startFollowingTasks(supabase, id);
+  // A support question: done closes it and goes in the client's work log
+  // (with the time spent, if given); not done puts it back in the queue.
+  if (task.support_ticket_id && done !== Boolean(task.done_at)) {
+    const admin = createAdminClient();
+    const { data: ticket } = await admin.from("support_tickets").select("client_id, subject, step_id").eq("id", task.support_ticket_id).single();
+    if (ticket) {
+      await admin
+        .from("support_tickets")
+        .update({ status: done ? "closed" : "open", updated_at: new Date().toISOString() })
+        .eq("id", task.support_ticket_id);
+      if (done) {
+        const hours = Math.max(0, Math.min(24, Math.round((Number(form.get("hours")) || 0) * 100) / 100));
+        await admin.from("hours_log").insert({
+          client_id: ticket.client_id,
+          hours,
+          description: `Support: ${ticket.subject}`.slice(0, 500),
+          step_ids: ticket.step_id ? [ticket.step_id] : [],
+          logged_date: todayISO(),
+          logged_by: me.id,
+        });
+      }
+      revalidatePath("/dashboard/clients", "layout");
+      revalidatePath("/dashboard/setups");
+      revalidatePath("/support");
+    }
+  }
   // Paying a fixed expense records its amount for the month.
   if (done && !task.done_at && task.expense_id && task.expense_month) {
     const { data: exp } = await supabase.from("expenses").select("kind, amount_cents").eq("id", task.expense_id).single();

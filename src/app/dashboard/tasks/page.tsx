@@ -9,6 +9,8 @@ import { easternYmd } from "@/lib/audits";
 import { REPEATS, whenLabel, whenValue } from "@/lib/taskTemplates";
 import { AddMenu } from "./AddMenu";
 import { ensureExpenseTasks } from "@/lib/expenses";
+import { ensureSupportTasks } from "@/lib/supportTasks";
+import { UrlDetails } from "@/components/UrlDetails";
 import { runRepeatingLaunches } from "@/lib/templateLaunch";
 import { PagePicker } from "./PagePicker";
 import { WhenFields } from "./WhenFields";
@@ -88,7 +90,7 @@ function EditPopover({ label, children }: { label: string; children: React.React
 export default async function MyTasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; template?: string; launched?: string; add?: string }>;
+  searchParams: Promise<{ view?: string; template?: string; launched?: string; add?: string; support?: string }>;
 }) {
   const me = await requireStaffPage();
   const params = await searchParams;
@@ -96,7 +98,7 @@ export default async function MyTasksPage({
   const supabase = await createClient();
   // Repeating template launches due today go in first.
   await runRepeatingLaunches(supabase, me.id);
-  if (me.isDev) await ensureExpenseTasks(supabase);
+  if (me.isDev) await Promise.all([ensureExpenseTasks(supabase), ensureSupportTasks()]);
   const [{ data: tasks }, directory, { data: templates }, { data: eventRows }, { data: eventDates }] = await Promise.all([
     supabase.from("staff_tasks").select("*").eq("owner_id", me.id).is("archived_at", null).order("due_date", { ascending: true, nullsFirst: false }),
     clientDirectory(),
@@ -128,7 +130,10 @@ export default async function MyTasksPage({
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const tomorrowISO = tomorrow.toISOString().slice(0, 10);
   const open = (tasks ?? []).filter((t) => !t.done_at);
-  const completed = (tasks ?? []).filter((t) => t.done_at).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")).slice(0, 200);
+  const allDone = (tasks ?? []).filter((t) => t.done_at).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));
+  // Finished support questions are their own group, above the rest.
+  const supportDone = allDone.filter((t) => t.support_ticket_id).slice(0, 200);
+  const completed = allDone.filter((t) => !t.support_ticket_id).slice(0, 200);
   const groups = [
     { key: "overdue", label: "Overdue", items: open.filter((t) => t.due_date && t.due_date < today) },
     { key: "today", label: "Today", items: open.filter((t) => t.due_date === today) },
@@ -156,7 +161,7 @@ export default async function MyTasksPage({
     const late = !t.done_at && t.due_date && t.due_date < today;
     return (
       <li key={t.id} className="flex items-start gap-3 px-3 py-2.5">
-        <form action={setTaskDone}>
+        <form action={setTaskDone} id={`done-${t.id}`}>
           <input type="hidden" name="id" value={t.id} />
           <input type="hidden" name="done" value={t.done_at ? "0" : "1"} />
           <button
@@ -181,6 +186,22 @@ export default async function MyTasksPage({
             )}
             {t.title}
           </div>
+          {t.support_ticket_id && !t.done_at && (
+            <label className="mt-1 flex items-center gap-1.5 text-xs text-ink-soft">
+              Time spent
+              <input
+                form={`done-${t.id}`}
+                name="hours"
+                type="number"
+                min="0"
+                max="24"
+                step="0.25"
+                placeholder="0"
+                className="w-16 rounded-md border border-border bg-bg px-1.5 py-0.5 text-xs text-ink"
+              />
+              hrs <span className="text-ink-faint">(goes in their work log when you check it off)</span>
+            </label>
+          )}
           {t.client_account_id && accountName.get(t.client_account_id) && (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               {t.client_account_id && accountName.get(t.client_account_id) && (
@@ -319,6 +340,14 @@ export default async function MyTasksPage({
             ))
         ))}
 
+      {view === "completed" && supportDone.length > 0 && (
+        <UrlDetails param="support" open={params.support === "open"} className="mt-4 rounded-xl border border-border bg-surface">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm font-bold text-ink">
+            Support tickets <span className="font-normal text-ink-faint">({supportDone.length})</span>
+          </summary>
+          <ul className="divide-y divide-border-soft border-t border-border-soft">{supportDone.map(taskRow)}</ul>
+        </UrlDetails>
+      )}
       {view === "completed" &&
         (completed.length === 0 ? (
           <p className="mt-6 text-sm text-ink-faint">Nothing completed yet.</p>

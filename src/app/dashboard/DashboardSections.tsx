@@ -7,8 +7,10 @@ import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
 const DAY = 86400000;
 const STAGE_LABEL: Record<string, string> = { planning: "Planning", prepping: "Prepping", finalizing: "Finalizing", posting: "Posting" };
 
-// The dashboard's sections: active projects, new leads, follow-ups,
-// deadlines, recent payments, content waiting to go out, and notifications.
+// The dashboard: a row of tiles (active setups, questions waiting, tasks due
+// today, revenue this month), then Needs you (notifications and
+// follow-ups), deadlines, active setups, new leads, recent payments and
+// content waiting to go out.
 // (A plain async function the page awaits, not a component: it reads the
 // clock to work out what's due.)
 export async function dashboardSections({ userId, isDev }: { userId: string; isDev: boolean }) {
@@ -56,6 +58,14 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     db.from("intake_responses").select("id, client_account_id, submitted_at").gte("submitted_at", weekAgo),
     db.from("audit_requests").select("id, team_name, name, status, created_at").in("status", ["received", "in_progress"]).order("created_at"),
   ]);
+  // This month's revenue (after refunds), for the tiles.
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const { data: monthPayments } = isDev
+    ? await db.from("contact_payments").select("paid_at, amount_cents, refunded_cents, undated").gte("paid_at", monthStart)
+    : { data: [] };
+  const revenueThisMonth = (monthPayments ?? [])
+    .filter((p) => !p.undated && new Date(p.paid_at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) >= monthStart)
+    .reduce((t, p) => t + p.amount_cents - p.refunded_cents, 0);
 
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const accountOf = new Map((members ?? []).map((m) => [m.id, m.client_account_id!]));
@@ -175,6 +185,18 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       })),
   ];
 
+  // Notifications and follow-ups together, the urgent ones (red) first.
+  const needsYou = [...notes, ...followUps].sort((a, b) => Number(Boolean(b.late)) - Number(Boolean(a.late)));
+  const dueToday = (tasks ?? []).filter((t) => t.due_date === today).length;
+  const overdue = (tasks ?? []).filter((t) => t.due_date! < today).length;
+  const tile = (label: string, value: string | number, href: string, sub?: string, alert = false) => (
+    <Link href={href} className="rounded-xl border border-border bg-surface px-4 py-3 hover:border-accent">
+      <div className="text-xs font-semibold text-ink-soft">{label}</div>
+      <div className={`mt-0.5 font-display text-2xl font-bold tabular-nums ${alert ? "text-danger" : "text-ink"}`}>{value}</div>
+      {sub && <div className={`text-xs ${alert ? "text-danger" : "text-ink-faint"}`}>{sub}</div>}
+    </Link>
+  );
+
   const card = (title: string, href: string, count: number, children: React.ReactNode, cta = "See all") => (
     <section className="flex min-w-0 flex-col rounded-xl border border-border bg-surface">
       <div className="flex items-center justify-between gap-2 border-b border-border-soft px-4 py-3">
@@ -205,19 +227,19 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
   );
 
   return (
-    <div className="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+    <>
+    <div className={`mt-6 grid grid-cols-2 gap-3 ${isDev ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      {tile("Active setups", active.length, "/dashboard/setups")}
+      {tile("Questions waiting", (tickets ?? []).length, "/dashboard/setups", (tickets ?? []).length ? "From clients" : "All answered", (tickets ?? []).length > 0)}
+      {tile("Tasks due today", dueToday, "/dashboard/tasks", overdue ? `${overdue} overdue` : undefined, overdue > 0)}
+      {isDev && tile("Revenue this month", money(revenueThisMonth), "/dashboard/tracking")}
+    </div>
+    <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
       {card(
-        "Important notifications",
+        "Needs you",
         "/dashboard/setups",
-        notes.length,
-        notes.length ? lines(notes, 8) : empty("Nothing needs your attention."),
-        "Setups",
-      )}
-      {card(
-        "Outstanding follow-ups",
-        "/dashboard/setups",
-        followUps.length,
-        followUps.length ? lines(followUps) : empty("No one is waiting on you."),
+        needsYou.length,
+        needsYou.length ? lines(needsYou, 10) : empty("Nothing needs you right now."),
         "Setups",
       )}
       {card(
@@ -350,5 +372,6 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
         "Production",
       )}
     </div>
+    </>
   );
 }

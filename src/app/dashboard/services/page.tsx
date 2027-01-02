@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaffPage } from "@/lib/staff";
+import { InvitesSection } from "./InvitesSection";
 import { createService, deleteService, moveService, saveService, setServiceActive } from "./actions";
 
 export const metadata: Metadata = { title: "Services | OTC Setup with Josie" };
@@ -54,7 +55,8 @@ function ServiceFields({ s }: { s?: Service }) {
 
 // Finance > Services: everything offered, with its price, to edit, reorder,
 // hide or add to. It's a list to keep; checkout prices live in Stripe.
-export default async function ServicesPage() {
+export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ invites?: string }> }) {
+  const sp = await searchParams;
   await requireStaffPage(true);
   const supabase = await createClient();
   const { data } = await supabase.from("services").select("*").order("sort_order").order("created_at");
@@ -135,6 +137,8 @@ export default async function ServicesPage() {
         ))}
         {services.length === 0 && <li className="text-sm text-ink-faint">No services yet.</li>}
       </ul>
+
+      <InvitesSection open={sp.invites === "open"} />
     </main>
   );
 }

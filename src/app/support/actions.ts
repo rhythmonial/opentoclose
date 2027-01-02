@@ -9,6 +9,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { cleanAttachments, type Attachment } from "@/lib/supportAttachments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDelegable } from "@/lib/stepOwnership";
+import { ensureSupportTasks } from "@/lib/supportTasks";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -53,7 +54,10 @@ async function clientLabel(supabase: Supabase, clientId: string) {
   };
 }
 
-function revalidate() {
+async function revalidate() {
+  // Questions waiting on us are tasks.
+  await ensureSupportTasks();
+  revalidatePath("/dashboard/tasks");
   revalidatePath("/support");
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/setups", "layout");
@@ -99,7 +103,7 @@ export async function createTicket(formData: FormData) {
       body: message,
       attachments: cleanAttachments(formData.get("attachments"), userId),
     });
-    revalidate();
+    await revalidate();
     redirect(`${back}&asked=1`);
   }
   if (isStaff) redirect("/dashboard");
@@ -137,7 +141,7 @@ export async function createTicket(formData: FormData) {
     ctaUrl: `${await siteOrigin()}/dashboard/setups`,
   });
 
-  revalidate();
+  await revalidate();
   redirect(back === "/support" ? "/support?sent=1" : `${back}?asked=1`);
 }
 
@@ -200,7 +204,7 @@ export async function replyToTicket(formData: FormData) {
     }
   }
 
-  revalidate();
+  await revalidate();
 }
 
 export async function resolveTicket(formData: FormData) {
@@ -213,7 +217,7 @@ export async function resolveTicket(formData: FormData) {
     .update({ status: "closed", updated_at: new Date().toISOString() })
     .eq("id", ticketId);
 
-  revalidate();
+  await revalidate();
 }
 
 // A DIY or Setup client asks our team to set up a lesson our team handles
@@ -304,7 +308,7 @@ export async function requestStepSetup(formData: FormData) {
     ctaUrl: `${await siteOrigin()}/dashboard/clients/${accountId}`,
   });
 
-  revalidate();
+  await revalidate();
   revalidatePath("/portal");
   redirect(`${back}?requested=1`);
 }

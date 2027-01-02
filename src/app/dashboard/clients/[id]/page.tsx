@@ -1484,7 +1484,7 @@ export default async function ClientDetailPage({
                 <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
                   <th className="px-5 py-3">Date</th>
                   <th className="px-5 py-3">Hours</th>
-                  <th className="px-5 py-3">Lesson</th>
+                  <th className="px-5 py-3">Work</th>
                   <th className="w-12 px-5 py-3" />
                 </tr>
               </thead>
@@ -1502,10 +1502,12 @@ export default async function ClientDetailPage({
                       {Number(entry.hours).toFixed(1)}
                     </td>
                     <td className="px-5 py-3 text-ink-soft">
-                      {((entry.step_ids ?? []) as string[])
-                        .map((sid) => stepTitleById.get(sid))
-                        .filter(Boolean)
-                        .join(", ") || "—"}
+                      {entry.description.startsWith("Support: ")
+                        ? entry.description
+                        : ((entry.step_ids ?? []) as string[])
+                            .map((sid) => stepTitleById.get(sid))
+                            .filter(Boolean)
+                            .join(", ") || "—"}
                     </td>
                     <td className="px-5 py-2 text-right">
                       <form action={deleteHoursLog}>

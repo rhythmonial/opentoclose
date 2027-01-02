@@ -67,6 +67,7 @@ export async function createInvite(
   });
   if (error) return { error: error.message };
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/services");
   return { link: `${await siteOrigin()}/invite/${code}`, note, group };
 }
 
@@ -79,4 +80,5 @@ export async function setCouponActive(formData: FormData) {
     .update({ active: formData.get("active") === "true" })
     .eq("id", String(formData.get("id") ?? ""));
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/services");
 }
