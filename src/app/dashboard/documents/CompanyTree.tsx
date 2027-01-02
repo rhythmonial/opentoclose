@@ -43,6 +43,12 @@ const Pencil = () => (
     <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
   </svg>
 );
+const CopyIcon = () => (
+  <svg {...svg}>
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+  </svg>
+);
 const UploadIcon = () => (
   <svg {...svg}>
     <path d="M12 16V4M7 9l5-5 5 5" />
@@ -51,6 +57,13 @@ const UploadIcon = () => (
 );
 function KindIcon({ kind }: { kind: string }) {
   const common = { ...svg, width: 17, height: 17, strokeWidth: 1.8 };
+  if (kind === "link")
+    return (
+      <svg {...common} className="shrink-0 text-accent">
+        <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+        <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+      </svg>
+    );
   if (kind === "folder")
     return (
       <svg {...common} className="shrink-0 text-accent">
@@ -67,7 +80,7 @@ function KindIcon({ kind }: { kind: string }) {
 
 // Files > Company: folders (open ones in the address, ?open=), each with its
 // documents and placeholders indented under it. The + adds a folder,
-// document or placeholder; a folder's + adds to that folder. Documents and
+// document, placeholder or linked doc; a folder's + adds to that folder. Documents and
 // placeholders drag (by the bar on the left) to reorder or to move folders.
 // Any open form closes on a click elsewhere.
 export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; initialOpen: string[] }) {
@@ -185,6 +198,26 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
       </button>
     </form>
   );
+  const linkForm = (folderId?: string) => (
+    <form
+      action={async (fd) => {
+        await addCompanyItem(fd);
+        const f = String(fd.get("parent_id") ?? "");
+        if (f && !open.has(f)) toggle(f, true);
+        setPop(null);
+      }}
+      className="contents"
+    >
+      <input type="hidden" name="kind" value="link" />
+      <input name="name" required autoFocus placeholder="Name" className={INPUT} />
+      <input name="url" type="url" required pattern="https://.*" placeholder="https://docs.google.com/…" className={INPUT} />
+      {folderId ? <input type="hidden" name="parent_id" value={folderId} /> : folderSelect()}
+      <input name="note" placeholder="Note (optional)" className={INPUT} />
+      <button type="submit" className={SAVE}>
+        Save
+      </button>
+    </form>
+  );
   const placeholderForm = (folderId?: string) => (
     <form
       action={async (fd) => {
@@ -230,11 +263,17 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
               <button type="button" className={MENU_ITEM} onClick={() => setPop("new-placeholder")}>
                 Placeholder
               </button>
+              <button type="button" className={MENU_ITEM} onClick={() => setPop("new-link")}>
+                Linked Doc
+              </button>
             </div>
           )}
           {pop === "new-folder" && <div className={`${PANEL} right-0`}>{folderForm}</div>}
           {pop === "new-placeholder" && (
             <div className={`${PANEL} right-0`}>{folders.length ? placeholderForm() : <p className="text-sm text-ink-soft">Add a folder first.</p>}</div>
+          )}
+          {pop === "new-link" && (
+            <div className={`${PANEL} right-0`}>{folders.length ? linkForm() : <p className="text-sm text-ink-soft">Add a folder first.</p>}</div>
           )}
           {pop === "new-doc" && (
             <div className={`${PANEL} right-0`}>
@@ -286,6 +325,9 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
                       <button type="button" className={MENU_ITEM} onClick={() => setPop(`in-${f.id}-ph`)}>
                         Placeholder
                       </button>
+                      <button type="button" className={MENU_ITEM} onClick={() => setPop(`in-${f.id}-link`)}>
+                        Linked Doc
+                      </button>
                     </div>
                   )}
                   {pop === `in-${f.id}-doc` && (
@@ -297,6 +339,7 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
                     </div>
                   )}
                   {pop === `in-${f.id}-ph` && <div className={`${PANEL} right-0`}>{placeholderForm(f.id)}</div>}
+                  {pop === `in-${f.id}-link` && <div className={`${PANEL} right-0`}>{linkForm(f.id)}</div>}
                 </div>
                 <form action={deleteCompanyItem}>
                   <input type="hidden" name="id" value={f.id} />
@@ -339,10 +382,13 @@ export function CompanyTree({ items, initialOpen }: { items: CompanyItem[]; init
                           <span className="block text-xs text-ink-faint">
                             {r.kind === "placeholder"
                               ? `To upload${r.note ? ` · ${r.note}` : ""}`
+                              : r.kind === "link"
+                                ? `Linked doc${r.note ? ` · ${r.note}` : ""}`
                               : `${size(r.size_bytes)} · ${mdy(r.updated_at)}${r.note ? ` · ${r.note}` : ""}`}
                           </span>
                         </span>
                         <span className="flex-1" />
+                        {r.kind === "link" && r.url && <CopyLink url={r.url} />}
                         {r.kind === "placeholder" && (
                           <CompanyUpload parentId={f.id} placeholderId={r.id} title={`Upload ${r.name}`} label={<UploadIcon />} className={ICON_BTN} />
                         )}
@@ -384,6 +430,9 @@ function Rename({ item, pop, setPop }: { item: CompanyItem; pop: string | null; 
         >
           <input type="hidden" name="id" value={item.id} />
           <input name="name" required autoFocus defaultValue={item.name} className={INPUT} aria-label="Name" />
+          {item.kind === "link" && (
+            <input name="url" type="url" required pattern="https://.*" defaultValue={item.url ?? ""} className={INPUT} aria-label="Link" />
+          )}
           {item.kind !== "folder" && <input name="note" defaultValue={item.note} placeholder="Note (optional)" className={INPUT} aria-label="Note" />}
           <button type="submit" className={SAVE}>
             Save
@@ -417,5 +466,33 @@ function DocForm({ folders, folderId, onDone }: { folders: CompanyItem[]; folder
         <p className="text-xs text-ink-faint">Pick the folder first.</p>
       )}
     </>
+  );
+}
+
+// A linked doc's copy button: copies the link, with a moment's check mark.
+function CopyLink({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {}
+      }}
+      title={copied ? "Copied" : "Copy the link"}
+      aria-label="Copy the link"
+      className={`${ICON_BTN} ${copied ? "text-success" : ""}`}
+    >
+      {copied ? (
+        <svg {...svg}>
+          <path d="m5 12 5 5 9-11" />
+        </svg>
+      ) : (
+        <CopyIcon />
+      )}
+    </button>
   );
 }

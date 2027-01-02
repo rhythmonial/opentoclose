@@ -21,7 +21,7 @@ export async function CompanySection({ open }: { open?: string }) {
     size_bytes: r.size_bytes,
     updated_at: r.updated_at,
     sort_order: r.sort_order,
-    url: r.storage_path ? (urlOf.get(r.storage_path) ?? null) : null,
+    url: r.kind === "link" ? r.url : r.storage_path ? (urlOf.get(r.storage_path) ?? null) : null,
   }));
   return <CompanyTree items={items} initialOpen={(open ?? "").split(",").filter(Boolean)} />;
 }

@@ -23,16 +23,20 @@ async function nextOrder(supabase: Awaited<ReturnType<typeof createClient>>, par
   return (data?.sort_order ?? 0) + 1;
 }
 
-// A folder (at the top) or a placeholder (in a folder).
+// A folder (at the top), or in a folder a placeholder or a linked doc (a
+// Google Doc or any other https link).
+const urlOf = (f: FormData) => (/^https:\/\/\S+$/.test(str(f, "url", 2000)) ? str(f, "url", 2000) : null);
 export async function addCompanyItem(form: FormData) {
-  const kind = str(form, "kind") === "placeholder" ? "placeholder" : "folder";
+  const raw = str(form, "kind");
+  const kind = raw === "placeholder" || raw === "link" ? raw : "folder";
   const name = str(form, "name");
   const parent_id = kind === "folder" ? null : parentOf(form);
-  if (!(await dev()) || !name || (kind === "placeholder" && !parent_id)) return;
+  const url = kind === "link" ? urlOf(form) : null;
+  if (!(await dev()) || !name || (kind !== "folder" && !parent_id) || (kind === "link" && !url)) return;
   const supabase = await createClient();
   await supabase
     .from("company_files")
-    .insert({ kind, name, parent_id, note: str(form, "note", 1000), sort_order: await nextOrder(supabase, parent_id) });
+    .insert({ kind, name, parent_id, url, note: str(form, "note", 1000), sort_order: await nextOrder(supabase, parent_id) });
   refresh();
 }
 
@@ -54,7 +58,11 @@ export async function renameCompanyItem(form: FormData) {
   const name = str(form, "name");
   if (!(await dev()) || !UUID.test(id) || !name) return;
   const supabase = await createClient();
-  await supabase.from("company_files").update({ name, note: str(form, "note", 1000), updated_at: new Date().toISOString() }).eq("id", id);
+  const url = urlOf(form);
+  await supabase
+    .from("company_files")
+    .update({ name, note: str(form, "note", 1000), ...(url ? { url } : {}), updated_at: new Date().toISOString() })
+    .eq("id", id);
   refresh();
 }
 
