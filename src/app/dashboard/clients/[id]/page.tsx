@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { PRICE_OFFER_LABELS } from "@/lib/pricing";
-import { UPSELL_BUNDLE } from "@/lib/audits";
 import { ABBREVIATION_TO_FULL } from "@/lib/usStates";
 import { formatPhone } from "@/lib/phone";
 import { notFound } from "next/navigation";
@@ -56,12 +55,6 @@ import {
   SupportThread,
   type SupportMessage,
 } from "@/components/SupportThread";
-
-const ENGAGEMENT_LABEL: Record<string, string> = {
-  free: "No plan",
-  custom: "Setup",
-  diy: "Monthly access",
-};
 
 const STEP_STATUS_LABEL: Record<string, string> = {
   not_started: "Not Started",
@@ -403,20 +396,7 @@ export default async function ClientDetailPage({
   };
   const hoursUsed = (hoursLog ?? []).reduce((sum, h) => sum + Number(h.hours), 0);
   const engagementType = (initiation?.engagement_type ?? "free") as EngagementType;
-  // An existing setup's plan is the hours they bought from their audit.
-  const hoursBought = Number(account.hours_purchased);
   const hoursExpiring = nextExpiring(await accountLots(createAdminClient(), account.id));
-  const bundles = hoursBought > 0 && hoursBought % UPSELL_BUNDLE.hours === 0 ? hoursBought / UPSELL_BUNDLE.hours : 0;
-  const planLabel =
-    account.setup_path === "existing"
-      ? bundles === 1
-        ? "10-hour bundle"
-        : bundles > 1
-          ? `${bundles} 10-hour bundles`
-          : hoursBought > 0
-            ? `Pay as you go (${hoursBought} hours)`
-            : "No hours yet"
-      : ENGAGEMENT_LABEL[engagementType];
   // The title: the person (owner, else whoever the audit was for), with the
   // business after it.
   const ownerPerson = owner ? memberDetails(owner) : null;
@@ -510,93 +490,91 @@ export default async function ClientDetailPage({
                 </svg>
               </a>
             )}
+            <TechSupportButton
+              openCount={openQuestionCount}
+              defaultOpen={Boolean(openedTicket)}
+            >
+              {supportTickets.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-ink-soft">
+                  No questions from this client right now.
+                </p>
+              ) : (
+            <div className="divide-y divide-border">
+              {supportTickets.map((t) => {
+                const asker = (members ?? []).find((m) => m.id === t.client_id);
+                const stepTitle = t.step_id
+                  ? (steps ?? []).find((s) => s.id === t.step_id)?.title
+                  : undefined;
+                const messages: SupportMessage[] = (supportMessages ?? [])
+                  .filter((m) => m.ticket_id === t.id)
+                  .map((m) => ({
+                    id: m.id,
+                    body: m.body,
+                    created_at: m.created_at,
+                    fromStaff: m.author_id !== t.client_id,
+                    attachments: attachmentsByMessage.get(m.id),
+                  }));
+                // Their question up top; the thread below is the replies.
+                const [question, ...replies] = messages;
+                return (
+                  <div key={t.id} className="px-5 py-4">
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                          Subject
+                        </div>
+                        <div className="font-semibold text-ink">{t.subject}</div>
+                        <div className="mt-0.5 text-xs text-ink-faint">
+                          {asker?.email ?? "Client"}
+                          {stepTitle && <> &middot; {stepTitle}</>} &middot; asked{" "}
+                          {new Date(t.created_at).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </div>
+                      </div>
+                      <SupportStatusBadge status={t.status} />
+                    </div>
+                    {question && (
+                      <div className="mb-3">
+                        <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
+                          Question
+                        </div>
+                        <p className="mt-1 whitespace-pre-wrap rounded-lg border border-border-soft bg-bg px-4 py-3 text-sm text-ink">
+                          {question.body}
+                        </p>
+                        <AttachmentList attachments={question.attachments} />
+                      </div>
+                    )}
+                    <SupportThread
+                      ticketId={t.id}
+                      status={t.status}
+                      messages={replies}
+                      viewerIsStaff
+                      clientLabel={asker?.email ?? account.name}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+              )}
+            </TechSupportButton>
           </div>
           {(teamNames.length > 0 || clientName) && (
             <p className="mt-0.5 text-xs text-ink-soft">{teamNames.length > 0 ? teamNames.join(", ") : clientName}</p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <TechSupportButton
-            openCount={openQuestionCount}
-            defaultOpen={Boolean(openedTicket)}
-          >
-            {supportTickets.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-ink-soft">
-                No questions from this client right now.
-              </p>
-            ) : (
-          <div className="divide-y divide-border">
-            {supportTickets.map((t) => {
-              const asker = (members ?? []).find((m) => m.id === t.client_id);
-              const stepTitle = t.step_id
-                ? (steps ?? []).find((s) => s.id === t.step_id)?.title
-                : undefined;
-              const messages: SupportMessage[] = (supportMessages ?? [])
-                .filter((m) => m.ticket_id === t.id)
-                .map((m) => ({
-                  id: m.id,
-                  body: m.body,
-                  created_at: m.created_at,
-                  fromStaff: m.author_id !== t.client_id,
-                  attachments: attachmentsByMessage.get(m.id),
-                }));
-              // Their question up top; the thread below is the replies.
-              const [question, ...replies] = messages;
-              return (
-                <div key={t.id} className="px-5 py-4">
-                  <div className="mb-3 flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                        Subject
-                      </div>
-                      <div className="font-semibold text-ink">{t.subject}</div>
-                      <div className="mt-0.5 text-xs text-ink-faint">
-                        {asker?.email ?? "Client"}
-                        {stepTitle && <> &middot; {stepTitle}</>} &middot; asked{" "}
-                        {new Date(t.created_at).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </div>
-                    </div>
-                    <SupportStatusBadge status={t.status} />
-                  </div>
-                  {question && (
-                    <div className="mb-3">
-                      <div className="text-xs font-bold uppercase font-caption tracking-wide text-ink-faint">
-                        Question
-                      </div>
-                      <p className="mt-1 whitespace-pre-wrap rounded-lg border border-border-soft bg-bg px-4 py-3 text-sm text-ink">
-                        {question.body}
-                      </p>
-                      <AttachmentList attachments={question.attachments} />
-                    </div>
-                  )}
-                  <SupportThread
-                    ticketId={t.id}
-                    status={t.status}
-                    messages={replies}
-                    viewerIsStaff
-                    clientLabel={asker?.email ?? account.name}
-                  />
-                </div>
-              );
-            })}
-          </div>
-            )}
-          </TechSupportButton>
-        </div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
-          <div className="font-display text-xl font-bold text-ink">
-            {hoursUsed.toFixed(2)} Hours
+          <div className="text-sm text-ink-soft">
+            {Math.max(0, Number(account.hours_purchased) - hoursUsed).toFixed(2)} Hours
           </div>
-          <div className="mt-1 text-sm text-ink-soft">
+          <div className="mt-1 font-display text-xl font-bold text-ink">
             {trim2(hoursUsed)}/{trim2(Number(account.hours_purchased))}
           </div>
-          {hoursExpiring && <div className="mt-0.5 text-xs text-ink-faint">expires {shortDate(hoursExpiring.on)}</div>}
+          {hoursExpiring && <div className="mt-0.5 text-xs text-ink-faint">Expires {shortDate(hoursExpiring.on)}</div>}
         </div>
         <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
           <div className="text-sm text-ink-soft">Tasks complete</div>
@@ -987,13 +965,36 @@ export default async function ClientDetailPage({
               }
             : undefined
         }
-        planLabel={planLabel}
         plan={
           <>
-      <p className="px-5 py-3 text-sm text-ink">
-        <span className="font-semibold">Setup Type:</span>{" "}
-        {account.unassigned ? "Unassigned (pick it above)" : account.setup_path === "existing" ? "Existing Setup" : "New Setup"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm text-ink">
+        <p>
+          <span className="font-semibold">Setup Type:</span>{" "}
+          {account.unassigned ? "Unassigned (pick it above)" : account.setup_path === "existing" ? "Existing Setup" : "New Setup"}
+        </p>
+        {/* Their Setup Initiation form: light green once sent, light red until then. */}
+        {account.setup_path === "existing" && (
+          <a
+            href={`/portal/initiation?as=${account.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={
+              initiatedAt
+                ? `Sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}: ${
+                    Object.values(initiationAnswers).filter((x) => x === "confirm").length
+                  } go ahead, ${Object.values(initiationAnswers).filter((x) => x === "deny").length} to discuss`
+                : "Their Setup Initiation isn't sent yet"
+            }
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${
+              initiatedAt
+                ? "border-success/30 bg-success-soft text-success hover:border-success"
+                : "border-danger/30 bg-danger/10 text-danger hover:border-danger"
+            }`}
+          >
+            Preview Form
+          </a>
+        )}
+      </div>
       <div className="border-t border-border-soft px-5 py-3">
         <h3 className="text-sm font-bold text-ink">Onboarding</h3>
         <dl className="mt-1.5 flex flex-col gap-1 text-sm">

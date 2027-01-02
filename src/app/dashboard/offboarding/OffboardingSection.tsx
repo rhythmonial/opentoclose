@@ -20,6 +20,8 @@ import {
 } from "../client-service/actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
+// Every setup's deliverable.
+const DELIVERABLE = "OTC Setup Project";
 const mmdd = (ymd: string) => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
 // The checklist steps with a canned email (HQ > Emails) and their button.
 const STEP_EMAIL: Record<string, { key: string; label: string }> = {
@@ -194,10 +196,10 @@ export async function OffboardingSection({ openId, accountId }: { openId?: strin
       <form action={startOffboarding} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="client_account_id" value={accountId} />
         <input type="hidden" name="people" value={JSON.stringify(people)} />
-        <input name="title" required placeholder="Deliverable" className={`${INPUT} min-w-[200px] flex-1`} />
+        <input type="hidden" name="title" value={DELIVERABLE} />
         <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
         <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-          Start offboarding
+          Offboard
         </button>
       </form>
     );
@@ -209,10 +211,10 @@ export async function OffboardingSection({ openId, accountId }: { openId?: strin
         <div className="min-w-[220px] flex-1">
           <ClientPicker accounts={pickable} required />
         </div>
-        <input name="title" required placeholder="Deliverable" className={`${INPUT} min-w-[200px] flex-1`} />
+        <input type="hidden" name="title" value={DELIVERABLE} />
         <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
         <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-          Start offboarding
+          Offboard
         </button>
       </form>
 

@@ -56,49 +56,26 @@ export function InitiationSummary({
   otcPassword,
   existingForm,
   plan,
-  planLabel,
 }: {
   initiation: Initiation | null;
   otcPassword: string | null;
-  // Existing setups: their Setup Initiation form (light green once they've
-  // sent it, light red until then) in place of "Not submitted yet".
+  // Existing setups: their Setup Initiation form (its Preview Form button
+  // sits by the setup type, in plan) in place of "Not submitted yet".
   existingForm?: { href: string; sentAt: string | null; detail: string };
-  // The setup type, audit and pricing settings, at the top, and the plan's
-  // name in the heading row.
+  // The setup type, onboarding, offboarding and pricing, at the top.
   plan?: React.ReactNode;
-  planLabel?: string;
 }) {
   return (
     <details className="mt-4 rounded-xl border border-border bg-surface">
       <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
-        <span className="text-[15px] font-bold text-ink">Setup details</span>
-        <span className="flex items-center gap-3">
-        {planLabel && <span className="text-xs text-ink-faint">{planLabel}</span>}
-        {existingForm ? (
-          <a
-            href={existingForm.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={existingForm.detail}
-            className={`self-center rounded-lg border px-3 py-1 text-xs font-semibold ${
-              existingForm.sentAt
-                ? "border-success/30 bg-success-soft text-success hover:border-success"
-                : "border-danger/30 bg-danger/10 text-danger hover:border-danger"
-            }`}
-          >
-            Preview Form
-          </a>
-        ) : (
-        <span className="text-xs text-ink-faint">
-          {initiation
-            ? `Last updated ${new Date(initiation.updated_at).toLocaleDateString(
-                "en-US",
-                { month: "short", day: "numeric", year: "numeric" },
-              )}`
-            : "Not submitted yet"}
-        </span>
+        <span className="text-[15px] font-bold text-ink">Setup Details</span>
+        {!existingForm && (
+          <span className="text-xs text-ink-faint">
+            {initiation
+              ? `Last updated ${new Date(initiation.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+              : "Not submitted yet"}
+          </span>
         )}
-        </span>
       </summary>
       {plan && <div className="border-t border-border-soft">{plan}</div>}
 
