@@ -132,14 +132,54 @@ export async function deleteFeedback(form: FormData) {
 }
 
 // --- Offboarding ---
+// Starting offboarding adds the client's deliverable; its checklist and
+// notes sit under it.
 export async function startOffboarding(form: FormData) {
   const me = await staffUser();
   const account = str(form, "client_account_id");
-  if (!me || !UUID.test(account)) return;
+  const title = str(form, "title", 300);
+  const due = str(form, "due_date");
+  if (!me || !UUID.test(account) || !title) return;
   const supabase = await createClient();
-  await supabase
-    .from("client_offboarding")
-    .upsert({ client_account_id: account, people: readPeople(form.get("people")) as unknown as Json }, { onConflict: "client_account_id", ignoreDuplicates: true });
+  const people = readPeople(form.get("people")) as unknown as Json;
+  const { data: d } = await supabase
+    .from("client_deliverables")
+    .insert({ client_account_id: account, title, due_date: DATE.test(due) ? due : null, people })
+    .select("id")
+    .single();
+  const { data: existing } = await supabase.from("client_offboarding").select("client_account_id").eq("client_account_id", account).maybeSingle();
+  if (existing) await supabase.from("client_offboarding").update({ deliverable_id: d?.id ?? null }).eq("client_account_id", account);
+  else await supabase.from("client_offboarding").insert({ client_account_id: account, people, deliverable_id: d?.id ?? null });
+  refresh("/dashboard/offboarding");
+}
+
+export async function addOffboardingNote(form: FormData) {
+  const me = await staffUser();
+  const account = str(form, "client_account_id");
+  const body = str(form, "body");
+  if (!me || !UUID.test(account) || !body) return;
+  const supabase = await createClient();
+  await supabase.from("client_offboarding_notes").insert({ client_account_id: account, body });
+  refresh("/dashboard/offboarding");
+}
+
+export async function updateOffboardingNote(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  const body = str(form, "body");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  if (body) await supabase.from("client_offboarding_notes").update({ body }).eq("id", id);
+  else await supabase.from("client_offboarding_notes").delete().eq("id", id);
+  refresh("/dashboard/offboarding");
+}
+
+export async function deleteOffboardingNote(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("client_offboarding_notes").delete().eq("id", id);
   refresh("/dashboard/offboarding");
 }
 
@@ -157,15 +197,6 @@ export async function toggleOffboardingStep(form: FormData) {
   refresh("/dashboard/offboarding");
 }
 
-export async function saveOffboardingNotes(form: FormData) {
-  const me = await staffUser();
-  const account = str(form, "client_account_id");
-  if (!me || !UUID.test(account)) return;
-  const supabase = await createClient();
-  await supabase.from("client_offboarding").update({ notes: str(form, "notes") }).eq("client_account_id", account);
-  refresh("/dashboard/offboarding");
-}
-
 // Finished: the account is marked Completed (it moves to Projects > Done).
 export async function completeOffboarding(form: FormData) {
   const me = await staffUser();
@@ -174,6 +205,10 @@ export async function completeOffboarding(form: FormData) {
   const supabase = await createClient();
   const now = new Date().toISOString();
   await supabase.from("client_offboarding").update({ completed_at: now }).eq("client_account_id", account);
+  const { data: ob } = await supabase.from("client_offboarding").select("deliverable_id").eq("client_account_id", account).single();
+  if (ob?.deliverable_id) {
+    await supabase.from("client_deliverables").update({ status: "delivered", delivered_at: now }).eq("id", ob.deliverable_id).is("delivered_at", null);
+  }
   const outcome = str(form, "outcome", 300);
   await supabase
     .from("client_accounts")
@@ -187,7 +222,10 @@ export async function cancelOffboarding(form: FormData) {
   const account = str(form, "client_account_id");
   if (!me || !UUID.test(account)) return;
   const supabase = await createClient();
+  // The deliverable it started with goes too, unless it was delivered.
+  const { data: ob } = await supabase.from("client_offboarding").select("deliverable_id").eq("client_account_id", account).single();
   await supabase.from("client_offboarding").delete().eq("client_account_id", account);
+  if (ob?.deliverable_id) await supabase.from("client_deliverables").delete().eq("id", ob.deliverable_id).is("delivered_at", null);
   refresh("/dashboard/offboarding");
 }
 

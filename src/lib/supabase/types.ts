@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      client_offboarding_notes: {
+        Row: {
+          id: string
+          client_account_id: string
+          body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          client_account_id?: string
+          body?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          client_account_id?: string
+          body?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       expense_entries: {
         Row: {
           id: string
@@ -391,6 +412,7 @@ export type Database = {
       }
       client_offboarding: {
         Row: {
+          deliverable_id: string | null
           people: Json
           client_account_id: string
           steps: Json
@@ -399,6 +421,7 @@ export type Database = {
           completed_at: string | null
         }
         Insert: {
+          deliverable_id?: string | null
           people?: Json
           client_account_id: string
           steps?: Json
@@ -407,6 +430,7 @@ export type Database = {
           completed_at?: string | null
         }
         Update: {
+          deliverable_id?: string | null
           people?: Json
           client_account_id?: string
           steps?: Json

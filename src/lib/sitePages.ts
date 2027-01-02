@@ -72,11 +72,6 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/socials?tab=group", label: "Facebook Group" },
     { href: "/dashboard/socials?tab=events", label: "Events" },
   ],
-  "/dashboard/offboarding": [
-    { href: "/dashboard/offboarding?view=deliverables", label: "Deliverables" },
-    { href: "/dashboard/offboarding?view=feedback", label: "Feedback" },
-    { href: "/dashboard/offboarding?view=offboarding", label: "Offboarding checklist" },
-  ],
   "/dashboard/production": [
     { href: "/dashboard/production?view=new", label: "New Setups" },
     { href: "/dashboard/production?view=existing", label: "Existing Setups" },

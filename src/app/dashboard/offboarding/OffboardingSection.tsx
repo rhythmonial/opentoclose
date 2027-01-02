@@ -1,31 +1,40 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ClientPicker } from "@/components/ClientPicker";
-import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
-import { shortDay } from "@/lib/staff";
+import { ValueDetails } from "@/components/ValueDetails";
+import { clientDirectory } from "@/lib/clientDirectory";
+import { shortDay, todayISO } from "@/lib/staff";
 import { OFFBOARDING_STEPS } from "@/lib/clientService";
 import {
+  addOffboardingNote,
   cancelOffboarding,
   completeOffboarding,
-  saveOffboardingNotes,
+  deleteOffboardingNote,
   startOffboarding,
   toggleOffboardingStep,
+  updateDeliverable,
+  updateOffboardingNote,
 } from "../client-service/actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
+const mmdd = (ymd: string | null) => (ymd ? `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}` : "No date");
 
-// Clients > Offboarding: wrapping up a client, step by step. Clients whose
-// hours are used up are suggested. Completing marks the account Completed
-// (it moves to Projects > Done).
-export async function OffboardingSection() {
+// Clients > Offboarding: wrapping up a client. Starting adds their
+// deliverable; each deliverable's tile opens to the offboarding checklist,
+// notes and how it ended. Clients whose hours are used up are suggested.
+// Completing marks the account Completed (it moves to Projects > Done).
+export async function OffboardingSection({ openId }: { openId?: string }) {
   const db = createAdminClient();
-  const [{ data: accounts }, { data: rows }, { data: members }, { data: log }] = await Promise.all([
+  const [{ data: accounts }, { data: rows }, { data: members }, { data: log }, { data: deliverables }, { data: notes }] = await Promise.all([
     db.from("client_accounts").select("id, name, status, hours_purchased, comped, outcome").order("name"),
     db.from("client_offboarding").select("*").order("started_at", { ascending: false }),
     db.from("profiles").select("id, client_account_id").not("client_account_id", "is", null),
     db.from("hours_log").select("client_id, hours"),
+    db.from("client_deliverables").select("id, title, due_date, client_account_id"),
+    db.from("client_offboarding_notes").select("*").order("created_at"),
   ]);
   const account = new Map((accounts ?? []).map((a) => [a.id, a]));
+  const deliverable = new Map((deliverables ?? []).map((d) => [d.id, d]));
   const accountOf = new Map((members ?? []).map((m) => [m.id, m.client_account_id!]));
   const used = new Map<string, number>();
   for (const h of log ?? []) {
@@ -39,14 +48,16 @@ export async function OffboardingSection() {
   const activeIds = new Set(active.map((a) => a.id));
   const pickable = (await clientDirectory()).filter((a) => activeIds.has(a.id));
   const ready = active.filter((a) => !a.comped && Number(a.hours_purchased) > 0 && (used.get(a.id) ?? 0) >= Number(a.hours_purchased));
+  const today = todayISO();
 
   return (
     <div>
-
-      <form action={startOffboarding} className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="min-w-[240px] flex-1">
+      <form action={startOffboarding} className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3">
+        <div className="min-w-[220px] flex-1">
           <ClientPicker accounts={pickable} required />
         </div>
+        <input name="title" required placeholder="Deliverable" className={`${INPUT} min-w-[200px] flex-1`} />
+        <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
         <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
           Start offboarding
         </button>
@@ -64,87 +75,125 @@ export async function OffboardingSection() {
                 <span className="text-xs text-ink-soft">
                   {(used.get(a.id) ?? 0).toFixed(1)} of {Number(a.hours_purchased).toFixed(1)} hours used
                 </span>
-                <form action={startOffboarding} className="ml-auto">
-                  <input type="hidden" name="client_account_id" value={a.id} />
-                  <button type="submit" className="text-xs font-semibold text-accent hover:underline">
-                    Start offboarding
-                  </button>
-                </form>
               </li>
             ))}
           </ul>
+          <p className="mt-1.5 text-xs text-ink-soft">Pick them above with their deliverable to start.</p>
         </section>
       )}
 
-      <section className="mt-6 flex flex-col gap-4">
+      <section className="mt-6 flex flex-col gap-3">
         {inProgress.map((r) => {
           const a = account.get(r.client_account_id)!;
+          const d = r.deliverable_id ? deliverable.get(r.deliverable_id) : undefined;
           const steps = (r.steps as Record<string, string>) ?? {};
           const count = OFFBOARDING_STEPS.filter((s) => steps[s.key]).length;
+          const late = d?.due_date && d.due_date < today;
           return (
-            <div key={r.client_account_id} className="rounded-xl border border-border bg-surface p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/dashboard/clients/${a.id}`} className="font-display text-base font-bold text-ink hover:text-accent">
-                  {a.name}
-                </Link>
-                <span className="text-xs text-ink-faint">
-                  Started {shortDay(r.started_at)} · {count} of {OFFBOARDING_STEPS.length} done
+            <ValueDetails
+              key={r.client_account_id}
+              id={`off-${a.id}`}
+              param="client"
+              value={a.id}
+              defaultOpen={openId === a.id}
+              className="scroll-mt-24 rounded-xl border border-border bg-surface"
+              summaryClassName="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden"
+              summary={
+                <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-ink">{d?.title ?? "Offboarding"}</span>
+                  <span className="block truncate text-xs text-ink-faint">{a.name}</span>
                 </span>
-              </div>
-              {parsePeople(r.people).length > 0 && (
-              <div className="mt-0.5 text-xs text-ink-faint">With {parsePeople(r.people).map((p) => p.name).join(", ")}</div>
-            )}
-              <ul className="mt-3 flex flex-col gap-1.5">
-                {OFFBOARDING_STEPS.map((s) => (
-                  <li key={s.key}>
-                    <form action={toggleOffboardingStep} className="flex items-center gap-2">
-                      <input type="hidden" name="client_account_id" value={a.id} />
-                      <input type="hidden" name="step" value={s.key} />
-                      <button
-                        type="submit"
-                        aria-label={steps[s.key] ? `Undo: ${s.label}` : `Done: ${s.label}`}
-                        className={`flex h-5 w-5 items-center justify-center rounded-md border text-[11px] font-bold ${
-                          steps[s.key] ? "border-success bg-success text-white" : "border-border bg-bg text-transparent hover:border-accent"
-                        }`}
-                      >
-                        &#10003;
-                      </button>
-                      <span className={`text-sm ${steps[s.key] ? "text-ink-faint line-through" : "text-ink"}`}>{s.label}</span>
-                      {s.key === "feedback" && !steps[s.key] && (
-                        <Link href="/dashboard/offboarding?view=feedback" className="text-xs text-accent hover:underline">
-                          Ask for feedback
-                        </Link>
-                      )}
-                      {steps[s.key] && <span className="text-xs text-ink-faint">{shortDay(steps[s.key])}</span>}
-                    </form>
-                  </li>
-                ))}
-              </ul>
-              <form action={saveOffboardingNotes} className="mt-3 flex flex-col gap-1.5">
-                <input type="hidden" name="client_account_id" value={a.id} />
-                <textarea name="notes" defaultValue={r.notes} rows={2} placeholder="Notes" className={INPUT} />
-                <div>
-                  <button type="submit" className="text-xs font-semibold text-accent hover:underline">
-                    Save notes
-                  </button>
-                </div>
-              </form>
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-soft pt-3">
-                <form action={completeOffboarding} className="flex flex-1 flex-wrap items-center gap-2">
+                <span className={`shrink-0 text-xs tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>{mmdd(d?.due_date ?? null)}</span>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                    count === OFFBOARDING_STEPS.length ? "bg-success-soft text-success" : "bg-border-soft text-ink-soft"
+                  }`}
+                  title="Checklist steps done"
+                >
+                  {count}/{OFFBOARDING_STEPS.length}
+                </span>
+                </>
+              }
+            >
+
+              <div className="border-t border-border-soft px-4 py-3">
+                <ul className="flex flex-col gap-1.5">
+                  {OFFBOARDING_STEPS.map((s) => (
+                    <li key={s.key}>
+                      <form action={toggleOffboardingStep} className="flex items-center gap-2">
+                        <input type="hidden" name="client_account_id" value={a.id} />
+                        <input type="hidden" name="step" value={s.key} />
+                        <button
+                          type="submit"
+                          aria-label={steps[s.key] ? `Undo: ${s.label}` : `Done: ${s.label}`}
+                          className={`flex h-5 w-5 items-center justify-center rounded-md border text-[11px] font-bold ${
+                            steps[s.key] ? "border-success bg-success text-white" : "border-border bg-bg text-transparent hover:border-accent"
+                          }`}
+                        >
+                          &#10003;
+                        </button>
+                        <span className={`text-sm ${steps[s.key] ? "text-ink-faint line-through" : "text-ink"}`}>{s.label}</span>
+                        {steps[s.key] && <span className="text-xs text-ink-faint">{shortDay(steps[s.key])}</span>}
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+
+                <form action={addOffboardingNote} className="mt-4 flex flex-col gap-1.5">
                   <input type="hidden" name="client_account_id" value={a.id} />
-                  <input name="outcome" defaultValue={a.outcome ?? ""} placeholder="How it ended (optional)" className={`${INPUT} min-w-[200px] flex-1`} />
-                  <button type="submit" className="rounded-lg bg-success px-4 py-1.5 text-sm font-semibold text-white">
-                    Complete
-                  </button>
+                  <textarea name="body" required rows={2} placeholder="Add a note" className={INPUT} />
+                  <div>
+                    <button type="submit" className="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-ink-soft hover:text-ink">
+                      Save note
+                    </button>
+                  </div>
                 </form>
-                <form action={cancelOffboarding}>
+                {(notes ?? [])
+                  .filter((n) => n.client_account_id === a.id)
+                  .map((n) => (
+                    <div key={n.id} className="mt-2 rounded-lg border border-border-soft bg-bg p-2">
+                      <form action={updateOffboardingNote} className="flex flex-col gap-1">
+                        <input type="hidden" name="id" value={n.id} />
+                        <textarea name="body" defaultValue={n.body} rows={2} className="w-full bg-transparent text-sm text-ink outline-none" aria-label="Note" />
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className="text-ink-faint">{shortDay(n.created_at)}</span>
+                          <button type="submit" className="font-semibold text-accent hover:underline">
+                            Save
+                          </button>
+                          <button type="submit" formAction={deleteOffboardingNote} className="font-semibold text-danger hover:underline">
+                            Delete
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  ))}
+
+                {d && (
+                  <form action={updateDeliverable} className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                    <input type="hidden" name="id" value={d.id} />
+                    <input name="title" defaultValue={d.title} className={`${INPUT} min-w-[180px] flex-1`} aria-label="Deliverable" />
+                    <input name="due_date" type="date" defaultValue={d.due_date ?? ""} className={INPUT} aria-label="Deliverable date" />
+                    <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink">
+                      Save deliverable
+                    </button>
+                  </form>
+                )}
+
+                <form action={completeOffboarding} className="mt-4 flex flex-col gap-2 border-t border-border-soft pt-3">
                   <input type="hidden" name="client_account_id" value={a.id} />
-                  <button type="submit" className="text-xs font-semibold text-ink-soft hover:text-danger">
-                    Cancel offboarding
-                  </button>
+                  <textarea name="outcome" defaultValue={a.outcome ?? ""} rows={2} placeholder="How it ended (optional)" className={INPUT} />
+                  <div className="flex items-center justify-end gap-4">
+                    <button type="submit" formAction={cancelOffboarding} formNoValidate className="text-xs font-semibold text-ink-soft hover:text-danger">
+                      Cancel offboarding
+                    </button>
+                    <button type="submit" className="rounded-lg bg-success px-4 py-1.5 text-sm font-semibold text-white">
+                      Complete
+                    </button>
+                  </div>
                 </form>
               </div>
-            </div>
+            </ValueDetails>
           );
         })}
         {inProgress.length === 0 && <p className="text-sm text-ink-faint">No one is being offboarded right now.</p>}
@@ -156,9 +205,12 @@ export async function OffboardingSection() {
           <ul className="mt-2 divide-y divide-border-soft rounded-xl border border-border bg-surface">
             {done.map((r) => (
               <li key={r.client_account_id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                <Link href={`/dashboard/clients/${r.client_account_id}`} className="font-semibold text-ink hover:text-accent">
-                  {account.get(r.client_account_id)?.name ?? "Client"}
-                </Link>
+                <span className="min-w-0">
+                  <Link href={`/dashboard/clients/${r.client_account_id}`} className="font-semibold text-ink hover:text-accent">
+                    {(r.deliverable_id && deliverable.get(r.deliverable_id)?.title) || account.get(r.client_account_id)?.name || "Client"}
+                  </Link>
+                  <span className="block text-xs text-ink-faint">{account.get(r.client_account_id)?.name}</span>
+                </span>
                 <span className="text-xs text-ink-faint">Completed {shortDay(r.completed_at)}</span>
               </li>
             ))}
