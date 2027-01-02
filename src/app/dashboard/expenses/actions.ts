@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { staffUser } from "@/lib/staff";
-import { ensureExpenseTasks, expenseTask } from "@/lib/expenses";
+import { dueThisMonth, ensureExpenseTasks, expenseTask } from "@/lib/expenses";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const MONTH = /^\d{4}-\d{2}$/;
@@ -20,12 +20,29 @@ const dollars = (v: FormDataEntryValue | null) => {
   return s === "" || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100);
 };
 
-function fields(form: FormData) {
+// The fields, with the category picked by name (a new name adds it).
+async function fields(form: FormData, supabase: Awaited<ReturnType<typeof createClient>>) {
+  const due = String(form.get("due_date") ?? "");
+  const [, mm, dd] = /^\d{4}-(\d{2})-(\d{2})$/.exec(due) ?? [];
+  const categoryName = String(form.get("category") ?? "").trim().slice(0, 80);
+  let category_id: string | null = null;
+  if (categoryName) {
+    const { data: found } = await supabase.from("expense_categories").select("id").ilike("name", categoryName).maybeSingle();
+    if (found) category_id = found.id;
+    else {
+      const { data: made } = await supabase.from("expense_categories").insert({ name: categoryName, sort_order: 50 }).select("id").single();
+      category_id = made?.id ?? null;
+    }
+  }
+  const frequency = form.get("frequency") === "annual" ? "annual" : "monthly";
   return {
     name: String(form.get("name") ?? "").trim().slice(0, 200),
     kind: form.get("kind") === "variable" ? "variable" : "fixed",
     amount_cents: dollars(form.get("amount")),
-    due_day: Math.max(1, Math.min(31, Math.floor(Number(form.get("due_day")) || 1))),
+    due_day: dd ? Math.max(1, Math.min(31, Number(dd))) : 1,
+    due_month: frequency === "annual" && mm ? Number(mm) : null,
+    frequency,
+    category_id,
     notes: String(form.get("notes") ?? "").trim().slice(0, 2000),
   };
 }
@@ -37,8 +54,9 @@ async function dev() {
 
 export async function createExpense(form: FormData) {
   const d = await dev();
-  const f = fields(form);
-  if (!d || !f.name) return;
+  if (!d) return;
+  const f = await fields(form, d.supabase);
+  if (!f.name) return;
   await d.supabase.from("expenses").insert({ ...f, owner_id: d.me.id });
   await ensureExpenseTasks(d.supabase);
   refresh();
@@ -48,15 +66,23 @@ export async function createExpense(form: FormData) {
 export async function saveExpense(form: FormData) {
   const d = await dev();
   const id = String(form.get("id") ?? "");
-  const f = fields(form);
-  if (!d || !UUID.test(id) || !f.name) return;
+  if (!d || !UUID.test(id)) return;
+  const f = await fields(form, d.supabase);
+  if (!f.name) return;
   const { data: e } = await d.supabase.from("expenses").update(f).eq("id", id).select("*").single();
   if (e) {
     const { data: open } = await d.supabase.from("staff_tasks").select("id, expense_month").eq("expense_id", id).is("done_at", null);
     for (const t of open ?? []) {
-      const { title, due_date, link } = expenseTask(e, (t.expense_month ?? "").slice(0, 7));
+      const ym = (t.expense_month ?? "").slice(0, 7);
+      // A yearly expense moved to another month drops this month's task.
+      if (!dueThisMonth(e, ym)) {
+        await d.supabase.from("staff_tasks").delete().eq("id", t.id);
+        continue;
+      }
+      const { title, due_date, link } = expenseTask(e, ym);
       await d.supabase.from("staff_tasks").update({ title, due_date, link }).eq("id", t.id);
     }
+    await ensureExpenseTasks(d.supabase);
   }
   refresh();
 }

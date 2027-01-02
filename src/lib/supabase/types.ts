@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      expense_categories: {
+        Row: {
+          id: string
+          name: string
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
       company_files: {
         Row: {
           id: string
@@ -154,6 +175,9 @@ export type Database = {
       }
       expenses: {
         Row: {
+          category_id: string | null
+          frequency: string
+          due_month: number | null
           id: string
           owner_id: string
           name: string
@@ -165,6 +189,9 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          category_id?: string | null
+          frequency?: string
+          due_month?: number | null
           id?: string
           owner_id?: string
           name?: string
@@ -176,6 +203,9 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          category_id?: string | null
+          frequency?: string
+          due_month?: number | null
           id?: string
           owner_id?: string
           name?: string

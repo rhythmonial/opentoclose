@@ -20,6 +20,9 @@ export const dueIn = (ym: string, day: number) => {
   const last = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
   return `${ym}-${String(Math.min(day, last)).padStart(2, "0")}`;
 };
+// Whether an expense is due in a month: every month, or a yearly one's month.
+export const dueThisMonth = (e: { frequency: string; due_month: number | null }, ym: string) =>
+  e.frequency !== "annual" || Number(ym.slice(5, 7)) === (e.due_month ?? 1);
 export const expenseHref = (id: string, ym: string) => `/dashboard/tracking?view=expenses&month=${ym}&expense=${id}#exp-${id}`;
 
 export function expenseTask(e: Expense, ym: string) {
@@ -34,7 +37,7 @@ export function expenseTask(e: Expense, ym: string) {
   };
 }
 
-// Each active expense has a task for this month, and for next month once
+// Each active expense has a task for this month (a yearly one, in its month), and for next month once
 // it's due within two weeks (not for months before the expense was added).
 export async function ensureExpenseTasks(db: Db) {
   const { data: expenses } = await db.from("expenses").select("*").eq("active", true);
@@ -54,6 +57,7 @@ export async function ensureExpenseTasks(db: Db) {
   for (const e of expenses) {
     const added = easternYmd(e.created_at);
     for (const m of [ym, shiftMonth(ym, 1)]) {
+      if (!dueThisMonth(e, m)) continue;
       const due = dueIn(m, e.due_day);
       if (has.has(`${e.id}|${m}-01`) || due < added.slice(0, 8) + "01" || (m !== ym && due > soonYmd)) continue;
       // Added after this month's due day: start next month.
