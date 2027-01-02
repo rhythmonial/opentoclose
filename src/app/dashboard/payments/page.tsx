@@ -67,9 +67,36 @@ export default async function PaymentsPage({
   } catch (err) {
     stripeError = err instanceof Error ? err.message : "Couldn't reach Stripe.";
   }
-  const chargeByIntent = new Map(charges.filter((c) => intentOf(c)).map((c) => [intentOf(c)!, c]));
-  const onContact = new Set(rows.map((r) => r.stripe_payment_intent).filter(Boolean));
-  const stripeOnly = charges.filter((c) => !intentOf(c) || !onContact.has(intentOf(c)!));
+  // A payment and its Stripe charge: by payment intent, or else the charge
+  // for the same amount closest in time (within 15 minutes). Matches found
+  // that way are saved on the payment so they stay matched.
+  const chargeFor = new Map<string, Stripe.Charge>();
+  const used = new Set<string>();
+  const byIntent = new Map(charges.filter((c) => intentOf(c)).map((c) => [intentOf(c)!, c]));
+  for (const r of rows) {
+    const c = r.stripe_payment_intent ? byIntent.get(r.stripe_payment_intent) : undefined;
+    if (c) {
+      chargeFor.set(r.id, c);
+      used.add(c.id);
+    }
+  }
+  const learned: { id: string; pi: string }[] = [];
+  for (const r of rows) {
+    if (chargeFor.has(r.id) || r.stripe_payment_intent || r.undated) continue;
+    const at = Date.parse(r.paid_at) / 1000;
+    let best: Stripe.Charge | undefined;
+    for (const c of charges) {
+      if (used.has(c.id) || c.amount !== r.amount_cents || Math.abs(c.created - at) > 900) continue;
+      if (!best || Math.abs(c.created - at) < Math.abs(best.created - at)) best = c;
+    }
+    if (best) {
+      chargeFor.set(r.id, best);
+      used.add(best.id);
+      if (intentOf(best)) learned.push({ id: r.id, pi: intentOf(best)! });
+    }
+  }
+  for (const l of learned) await db.from("contact_payments").update({ stripe_payment_intent: l.pi }).eq("id", l.id).is("stripe_payment_intent", null);
+  const stripeOnly = charges.filter((c) => !used.has(c.id));
   const contactIds = [...new Set(rows.map((r) => r.contact_id).filter((x): x is string => Boolean(x)))];
   const accountIds = [...new Set(rows.map((r) => r.client_account_id).filter((x): x is string => Boolean(x)))];
   const [{ data: contacts }, { data: accounts }] = await Promise.all([
@@ -108,7 +135,7 @@ export default async function PaymentsPage({
         });
   // Both kinds of row, newest first.
   const table = [
-    ...shown.map((r) => ({ at: r.paid_at, r, c: r.stripe_payment_intent ? chargeByIntent.get(r.stripe_payment_intent) : undefined })),
+    ...shown.map((r) => ({ at: r.paid_at, r, c: chargeFor.get(r.id) })),
     ...stripeShown.map((c) => ({ at: new Date(c.created * 1000).toISOString(), r: undefined, c })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const paid = shown.reduce((s, r) => s + r.amount_cents, 0);
@@ -216,13 +243,26 @@ export default async function PaymentsPage({
                   <td className="px-3 py-2">
                     {r ? (
                       <>
-                        <Link href={`/dashboard/contacts?q=${encodeURIComponent(r.email)}`} className="font-medium text-ink hover:text-accent">
-                          {who(r)}
-                        </Link>
-                        {r.client_account_id && accountName.get(r.client_account_id) && (
-                          <Link href={`/dashboard/clients/${r.client_account_id}`} className="block text-xs text-ink-faint hover:text-accent">
-                            {accountName.get(r.client_account_id)}
-                          </Link>
+                        {r.client_account_id && accountName.get(r.client_account_id) ? (
+                          <>
+                            <Link href={`/dashboard/clients/${r.client_account_id}`} className="font-medium text-ink hover:text-accent">
+                              {accountName.get(r.client_account_id)}
+                            </Link>
+                            <Link href={`/dashboard/contacts?q=${encodeURIComponent(r.email)}`} className="block text-xs text-ink-faint hover:text-accent">
+                              {who(r)}
+                              {cEmail && cEmail.toLowerCase() !== r.email.toLowerCase() ? ` (paid by ${c?.billing_details?.name || cEmail})` : ""}
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            <Link href={`/dashboard/contacts?q=${encodeURIComponent(r.email)}`} className="font-medium text-ink hover:text-accent">
+                              {who(r)}
+                            </Link>
+                            <div className="text-xs text-ink-faint">
+                              {r.email}
+                              {cEmail && cEmail.toLowerCase() !== r.email.toLowerCase() ? ` (paid by ${c?.billing_details?.name || cEmail})` : ""}
+                            </div>
+                          </>
                         )}
                       </>
                     ) : (
