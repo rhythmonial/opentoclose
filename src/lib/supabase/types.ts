@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      contact_followups: {
+        Row: {
+          id: string
+          email: string
+          lead_id: string | null
+          channel: string
+          body: string
+          occurred_at: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          email: string
+          lead_id?: string | null
+          channel?: string
+          body?: string
+          occurred_at?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          email?: string
+          lead_id?: string | null
+          channel?: string
+          body?: string
+          occurred_at?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       expense_categories: {
         Row: {
           id: string

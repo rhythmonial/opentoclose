@@ -40,7 +40,7 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
         aria-expanded={open}
       >
         <span>
-          Payments &amp; services
+          Payments, services &amp; communications
           {data && <span className="ml-1 rounded-full bg-surface px-1.5 py-px text-ink-faint">{money(total)}</span>}
         </span>
         <span aria-hidden>{open ? "\u25B4" : "\u25BE"}</span>
@@ -51,6 +51,24 @@ export function ContactHistoryPanel({ contactId }: { contactId: string }) {
           {!data && !error && <p className="text-xs text-ink-faint">Loading...</p>}
           {data && (
             <>
+              <details>
+                <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                  Communications ({data.followUps.length})
+                </summary>
+                {data.followUps.length === 0 ? (
+                  <p className="mt-1 text-xs text-ink-faint">Nothing logged yet. Follow-ups logged on Leads show here.</p>
+                ) : (
+                  <ul className="mt-1 flex flex-col gap-1.5">
+                    {data.followUps.map((f) => (
+                      <li key={f.id} className="text-xs">
+                        <span className="font-semibold capitalize text-ink-soft">{f.channel}</span>{" "}
+                        <span className="text-ink-faint">{day(f.occurred_at)}</span>
+                        <p className="whitespace-pre-wrap text-ink">{f.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Services</div>
                 {data.audits.length === 0 && data.clients.length === 0 && pastMembership.length === 0 ? (

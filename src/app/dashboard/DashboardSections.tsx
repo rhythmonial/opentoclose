@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { money, shortDay, todayISO } from "@/lib/staff";
 import { isPast, paymentKindLabel } from "@/lib/paymentKinds";
 import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
+import { hideDashboardPayment } from "./dashboard-actions";
 
 const DAY = 86400000;
 const STAGE_LABEL: Record<string, string> = { planning: "Planning", prepping: "Prepping", finalizing: "Finalizing", posting: "Posting" };
@@ -39,7 +40,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     { data: intake },
     { data: audits },
   ] = await Promise.all([
-    db.from("client_accounts").select("id, name, status, setup_path, unassigned, hours_purchased, comped, created_at"),
+    db.from("client_accounts").select("id, name, status, setup_path, unassigned, hours_purchased, comped, created_at, onboarded_at"),
     db.from("profiles").select("id, client_account_id, name, first_name, email").not("client_account_id", "is", null),
     db.from("hours_log").select("client_id, hours, logged_date"),
     db.from("leads").select("id, name, email, status, source, created_at, updated_at").is("archived_at", null).neq("source", "signup").not("status", "in", "(won,lost)").order("created_at", { ascending: false }),
@@ -49,12 +50,12 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     db.from("client_deliverables").select("id, title, due_date, client_account_id").in("status", ["not_started", "in_progress"]).not("due_date", "is", null).lte("due_date", in14).order("due_date"),
     db.from("hour_lots").select("client_account_id, hours, expires_at").is("expired_at", null).lte("expires_at", in30),
     isDev
-      ? db.from("contact_payments").select("id, paid_at, kind, description, amount_cents, refunded_cents, email, contact_id").not("kind", "like", "past_%").order("paid_at", { ascending: false }).limit(6)
+      ? db.from("contact_payments").select("id, paid_at, kind, description, amount_cents, refunded_cents, email, contact_id").not("kind", "like", "past_%").is("dashboard_hidden_at", null).order("paid_at", { ascending: false }).limit(6)
       : Promise.resolve({ data: [] as never[] }),
     db.from("social_videos").select("id, title, status, posting_date").in("status", ["planning", "prepping", "finalizing", "posting"]).order("posting_date", { ascending: true, nullsFirst: false }),
     db.from("subscriptions").select("client_account_id, status").in("status", ["past_due", "unpaid", "incomplete"]),
     db.from("client_setup_checks").select("client_account_id, notes").eq("step_key", INITIATION_STEP_KEY),
-    db.from("client_feedback").select("id, client_account_id, rating, created_at").gte("created_at", weekAgo),
+    db.from("client_feedback").select("id, client_account_id, rating, created_at").gte("created_at", weekAgo).is("reviewed_at", null),
     db.from("intake_responses").select("id, client_account_id, submitted_at").gte("submitted_at", weekAgo),
     db.from("audit_requests").select("id, team_name, name, status, created_at").in("status", ["received", "in_progress"]).order("created_at"),
   ]);
@@ -108,7 +109,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       key: `l${l.id}`,
       title: `Follow up with ${l.name || l.email}`,
       sub: `Lead · ${l.status.replace(/_/g, " ")} · no change since ${shortDay(l.updated_at)}`,
-      href: "/dashboard/contacts/leads",
+      href: `/dashboard/contacts/leads?lead=${l.id}`,
     })),
   ];
 
@@ -155,7 +156,8 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     })),
     ...(initiations ?? [])
       .map((c) => ({ c, at: (c.notes as { submitted_at?: string } | null)?.submitted_at ?? "" }))
-      .filter(({ at }) => at >= weekAgo)
+      // Until they're onboarded (the client page's Onboard).
+      .filter(({ c, at }) => at >= weekAgo && !(accounts ?? []).find((a) => a.id === c.client_account_id)?.onboarded_at)
       .map(({ c, at }) => ({
         key: `i${c.client_account_id}`,
         title: `Setup Initiation in: ${accountName.get(c.client_account_id) ?? "a client"}`,
@@ -236,6 +238,27 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     </div>
     <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
       {card(
+        "New leads",
+        "/dashboard/contacts/leads",
+        newLeads.length,
+        newLeads.length ? (
+          <ul className="divide-y divide-border-soft">
+            {newLeads.slice(0, 6).map((l) => (
+              <li key={l.id} className="py-2">
+                <Link href={`/dashboard/contacts/leads?lead=${l.id}`} className="text-sm font-semibold text-ink hover:text-accent">
+                  {l.name || l.email}
+                </Link>
+                <div className="text-xs text-ink-faint">
+                  {l.source.replace(/_/g, " ")} · {shortDay(l.created_at)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          empty("No new leads.")
+        ),
+      )}
+      {card(
         "Needs you",
         "/dashboard/setups",
         needsYou.length,
@@ -298,27 +321,6 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
           empty("No active setups.")
         ),
       )}
-      {card(
-        "New leads",
-        "/dashboard/contacts/leads",
-        newLeads.length,
-        newLeads.length ? (
-          <ul className="divide-y divide-border-soft">
-            {newLeads.slice(0, 6).map((l) => (
-              <li key={l.id} className="py-2">
-                <Link href="/dashboard/contacts/leads" className="text-sm font-semibold text-ink hover:text-accent">
-                  {l.name || l.email}
-                </Link>
-                <div className="text-xs text-ink-faint">
-                  {l.source.replace(/_/g, " ")} · {shortDay(l.created_at)}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          empty("No new leads.")
-        ),
-      )}
       {isDev &&
         card(
           "Recent payments",
@@ -327,8 +329,17 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
           (payments ?? []).length ? (
             <ul className="divide-y divide-border-soft">
               {(payments ?? []).map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-                  <div className="min-w-0">
+                <li key={p.id} className="flex items-center gap-3 py-2">
+                  <form action={hideDashboardPayment}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button
+                      type="submit"
+                      title="Seen (takes it off the dashboard)"
+                      aria-label="Mark seen"
+                      className="flex h-5 w-5 items-center justify-center rounded-md border border-border bg-bg hover:border-accent"
+                    />
+                  </form>
+                  <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-ink">{p.description}</div>
                     <div className="text-xs text-ink-faint">
                       {p.email} · {isPast(p.kind) ? "before the site" : shortDay(p.paid_at)} · {paymentKindLabel(p.kind)}

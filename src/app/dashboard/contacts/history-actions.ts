@@ -30,6 +30,8 @@ export type ContactHistory = {
     hoursUsed: number;
     expiring: { hours: number; on: string } | null;
   }[];
+  // Follow-ups logged with them (from Leads).
+  followUps: { id: string; channel: string; body: string; occurred_at: string }[];
 };
 
 // A contact's payments (everything paid through Stripe) and services (their
@@ -51,7 +53,7 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
   // Emails as a PostgREST list (quoted, so commas or dots in them are safe).
   const inList = `(${emails.map((e) => `"${e.replace(/"/g, "")}"`).join(",")})`;
 
-  const [{ data: payments }, { data: audits }, { data: people }] = await Promise.all([
+  const [{ data: payments }, { data: audits }, { data: people }, { data: followUps }] = await Promise.all([
     db
       .from("contact_payments")
       .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, audit_id, client_account_id")
@@ -64,6 +66,7 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
       .or(`owner_contact_id.eq.${contactId},email.in.${inList}`)
       .order("created_at", { ascending: false }),
     db.from("profiles").select("client_account_id, email").in("email", emails).not("client_account_id", "is", null),
+    db.from("contact_followups").select("id, channel, body, occurred_at").in("email", emails).order("occurred_at", { ascending: false }),
   ]);
 
   // Their accounts: ones they're on, and ones their payments were for (past
@@ -96,6 +99,7 @@ export async function contactHistory(contactId: string): Promise<ContactHistory 
   );
 
   return {
+    followUps: followUps ?? [],
     payments: payments ?? [],
     audits: (audits ?? []).map((a) => ({
       id: a.id,

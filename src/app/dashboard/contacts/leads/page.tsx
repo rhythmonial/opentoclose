@@ -8,14 +8,28 @@ import { AddLeadDialog } from "@/components/AddLeadDialog";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { deleteLead, setLeadArchived } from "../../leads/actions";
 import { SubscriptionStatus } from "@/components/SubscriptionStatus";
+import { LeadRow } from "./LeadRow";
 
 export const metadata: Metadata = { title: "Leads | OTC Setup with Josie" };
 
 type Lead = Tables<"leads">;
 
+const SOURCE_LABEL: Record<string, string> = {
+  request_info: "Request Info",
+  founding: "Founding application",
+  signup: "Free signup",
+  social: "Social media",
+  facebook_group: "Facebook group",
+  audit: "Audit request",
+  alumni: "Alumni early access",
+  consultant: "Consultant early access",
+};
+const sourceLabel = (source: string) => SOURCE_LABEL[source] ?? "Manual";
+
 // Contacts > Leads: everyone who's requested info or been added as a
 // prospect, before they become a client.
-export default async function LeadsTabPage() {
+export default async function LeadsTabPage({ searchParams }: { searchParams: Promise<{ lead?: string }> }) {
+  const { lead: openLead } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,6 +48,8 @@ export default async function LeadsTabPage() {
     { data: statuses },
     { data: subscriptions },
     { data: hoursLog },
+    { data: audits },
+    { data: followUpRows },
   ] = await Promise.all([
     supabase.from("leads").select("*").order("created_at", { ascending: false }),
     supabase.from("profiles").select("id, role, client_account_id, name, first_name, last_name").in("role", ["client_owner", "client_admin"]),
@@ -51,6 +67,8 @@ export default async function LeadsTabPage() {
       .select("client_account_id, status, cancel_at_period_end, current_period_end, cancel_reason")
       .order("created_at", { ascending: false }),
     supabase.from("hours_log").select("client_id, hours"),
+    supabase.from("audit_requests").select("id, email, team_name, created_at").order("created_at", { ascending: false }),
+    supabase.from("contact_followups").select("id, email, channel, body, occurred_at").order("occurred_at", { ascending: false }),
   ]);
 
   // A lead counts as won once marked won or once its linked account is on a
@@ -160,9 +178,51 @@ export default async function LeadsTabPage() {
   const archivedLeads = shownLeads.filter((l) => l.archived_at);
   const newLeadCount = openLeads.filter((l) => l.status === "new").length;
 
+  // The follow-up popup: what's going on, the service it's about, and what's
+  // been logged with them (matched by email).
+  const lower = (e: string) => e.trim().toLowerCase();
+  const auditByEmail = new Map<string, { id: string; team_name: string }>();
+  for (const a of audits ?? []) if (!auditByEmail.has(lower(a.email))) auditByEmail.set(lower(a.email), a);
+  const followUpsOf = (email: string) => (followUpRows ?? []).filter((f) => lower(f.email) === lower(email));
+  const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  function serviceOf(lead: Lead) {
+    if (lead.converted_client_account_id) return { href: `/dashboard/clients/${lead.converted_client_account_id}`, label: "Their setup" };
+    const audit = auditByEmail.get(lower(lead.email));
+    if (audit) return { href: `/admin/audits/${audit.id}`, label: `Their audit${audit.team_name ? ` (${audit.team_name})` : ""}` };
+    if (lead.social_post_id) return { href: `/dashboard/content?view=published&posts=open&post=${lead.social_post_id}#posts`, label: "The post they came from" };
+    return null;
+  }
+  function summaryOf(lead: Lead) {
+    const d =
+      lead.details && typeof lead.details === "object" && !Array.isArray(lead.details) ? (lead.details as Record<string, string | null>) : {};
+    return {
+      name: lead.name,
+      email: lead.email,
+      phone: lead.phone,
+      source: sourceLabel(lead.source),
+      status: (isWon(lead) ? "won" : lead.status).replace(/_/g, " "),
+      added: shortDate(lead.created_at),
+      updated: shortDate(lead.updated_at),
+      quietDays: Math.floor((Date.parse(new Date().toISOString()) - Date.parse(lead.updated_at)) / 86400000),
+      notes: lead.notes,
+      lines: [
+        [d.business_name, d.company_structure].filter(Boolean).join(" · "),
+        d.states_serviced ? `States: ${d.states_serviced}` : "",
+        lead.heard_about ? `Heard about us: ${lead.heard_about}${lead.heard_about_detail ? ` (${lead.heard_about_detail})` : ""}` : "",
+      ].filter(Boolean),
+    };
+  }
+
   function leadRow(lead: Lead) {
     return (
-      <tr key={lead.id} id={`lead-${lead.id}`} className="scroll-mt-4 border-b border-border-soft last:border-0 target:bg-accent-soft">
+      <LeadRow
+        key={lead.id}
+        id={lead.id}
+        initialOpen={openLead === lead.id}
+        summary={summaryOf(lead)}
+        service={serviceOf(lead)}
+        followUps={followUpsOf(lead.email)}
+      >
         <td className="px-5 py-3.5 font-semibold text-ink">
           {lead.converted_client_account_id ? (
             <Link
@@ -182,25 +242,7 @@ export default async function LeadsTabPage() {
           )}
         </td>
         <td className="px-5 py-3.5 text-ink-soft">
-          <div>
-            {lead.source === "request_info"
-              ? "Request Info"
-              : lead.source === "founding"
-                ? "Founding application"
-                : lead.source === "signup"
-                  ? "Free signup"
-                  : lead.source === "social"
-                    ? "Social media"
-                    : lead.source === "facebook_group"
-                      ? "Facebook group"
-                      : lead.source === "audit"
-                    ? "Audit request"
-                    : lead.source === "alumni"
-                      ? "Alumni early access"
-                      : lead.source === "consultant"
-                        ? "Consultant early access"
-                        : "Manual"}
-          </div>
+          <div>{sourceLabel(lead.source)}</div>
           {/* What they filled out (plan, setups a month, audit, their note). */}
           {lead.notes && <div className="mt-1 whitespace-pre-line text-xs text-ink-faint">{lead.notes}</div>}
           {/* A founding application's setup initiation answers. */}
@@ -248,7 +290,7 @@ export default async function LeadsTabPage() {
           )}
         </td>
         {leadActions(lead)}
-      </tr>
+      </LeadRow>
     );
   }
 
@@ -364,16 +406,17 @@ export default async function LeadsTabPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-navy">
-        Leads
-        {newLeadCount > 0 && (
-          <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs font-bold text-white">{newLeadCount} new</span>
-        )}
-      </h1>
-      <section className="mt-4">
-        <div className="flex justify-end">
-          <AddLeadDialog />
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-bold text-navy">
+          Leads
+          {newLeadCount > 0 && (
+            <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs font-bold text-white">{newLeadCount} new</span>
+          )}
+        </h1>
+        <AddLeadDialog />
+      </div>
+      <p className="mt-1 text-sm text-ink-soft">Click a lead for what&rsquo;s going on and to log a follow-up.</p>
+      <section className="mt-2">
 
           <div className="mt-3 flex flex-col gap-4">
             <div className="min-w-0 overflow-x-auto rounded-xl border border-border bg-surface">

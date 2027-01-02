@@ -83,3 +83,42 @@ export async function setLeadArchived(formData: FormData) {
   revalidatePath("/dashboard/setups");
   revalidatePath("/dashboard");
 }
+
+// A follow-up with a lead (a call, email, text...): kept on their contact
+// record by email, and it counts as a change (so the lead isn't "gone
+// quiet" on the dashboard).
+const FOLLOW_CHANNELS = ["call", "email", "text", "meeting", "social", "note"];
+export async function addFollowUp(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const leadId = String(formData.get("lead_id") ?? "");
+  const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
+  const channel = String(formData.get("channel") ?? "note");
+  const date = String(formData.get("occurred_on") ?? "");
+  if (!user || !/^[0-9a-f-]{36}$/i.test(leadId) || !body) return;
+  const { data: lead } = await supabase.from("leads").select("email").eq("id", leadId).maybeSingle();
+  if (!lead) return;
+  await supabase.from("contact_followups").insert({
+    email: lead.email.trim().toLowerCase(),
+    lead_id: leadId,
+    channel: FOLLOW_CHANNELS.includes(channel) ? channel : "note",
+    body,
+    occurred_at: /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T12:00:00-05:00` : new Date().toISOString(),
+    created_by: user.id,
+  });
+  await supabase.from("leads").update({ updated_at: new Date().toISOString() }).eq("id", leadId);
+  revalidatePath("/dashboard/contacts/leads");
+  revalidatePath("/dashboard/contacts");
+  revalidatePath("/dashboard");
+}
+
+export async function deleteFollowUp(formData: FormData) {
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  await supabase.from("contact_followups").delete().eq("id", id);
+  revalidatePath("/dashboard/contacts/leads");
+  revalidatePath("/dashboard/contacts");
+}
