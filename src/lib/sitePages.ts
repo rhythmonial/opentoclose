@@ -4,34 +4,24 @@ export type NavLink = { href: string; label: string; dev?: boolean; also?: strin
 export type NavGroup = { label: string; links: NavLink[] };
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Projects",
-    links: [
-      { href: "/dashboard/projects", label: "Setups" },
-      { href: "/dashboard/documents", label: "Documents", dev: true },
-    ],
-  },
-  {
     label: "CRM",
     links: [
+      { href: "/dashboard/socials", label: "Social Media", dev: true },
+      { href: "/dashboard/campaigns", label: "Campaigns", dev: true },
       { href: "/dashboard/contacts", label: "Contacts", dev: true },
       { href: "/dashboard/contacts/leads", label: "Leads", dev: true },
-      { href: "/dashboard/clients", label: "Clients" },
     ],
   },
   {
     label: "Clients",
     links: [
+      { href: "/dashboard/projects", label: "Setups" },
+      // Until Setups and Clients are one page.
+      { href: "/dashboard/clients", label: "Clients" },
       { href: "/dashboard/intake", label: "Intake Forms" },
       { href: "/dashboard/onboarding", label: "Onboarding" },
       { href: "/dashboard/communications", label: "Communications" },
       { href: "/dashboard/offboarding", label: "Offboarding", also: ["/dashboard/deliverables", "/dashboard/feedback"] },
-    ],
-  },
-  {
-    label: "Market",
-    links: [
-      { href: "/dashboard/campaigns", label: "Campaigns", dev: true },
-      { href: "/dashboard/socials", label: "Social Media", dev: true },
     ],
   },
   {
@@ -114,7 +104,15 @@ export function sitePages(under: Record<string, { href: string; label: string }[
     ]),
   ];
   return [
-    { group: "HQ", pages: [{ href: "/dashboard", label: "Dashboard" }, { href: "/dashboard/tasks", label: "My Tasks" }, { href: "/dashboard/emails", label: "Emails" }].flatMap(withTabs) },
+    {
+      group: "HQ",
+      pages: [
+        { href: "/dashboard", label: "Dashboard" },
+        { href: "/dashboard/tasks", label: "My Tasks" },
+        { href: "/dashboard/documents", label: "Documents" },
+        { href: "/dashboard/emails", label: "Emails" },
+      ].flatMap(withTabs),
+    },
     ...NAV_GROUPS.map((g) => ({ group: g.label, pages: g.links.flatMap(({ href, label }) => withTabs({ href, label })) })),
     { group: "Public site", pages: PUBLIC_PAGES.map((p) => ({ ...p, path: p.label, depth: 0 })) },
   ];

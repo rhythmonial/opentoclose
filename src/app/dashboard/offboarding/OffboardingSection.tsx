@@ -31,7 +31,7 @@ const STEP_EMAIL: Record<string, { key: string; label: string }> = {
 // Clients > Offboarding: wrapping up a client. Starting adds their
 // deliverable; each deliverable's tile opens to the offboarding checklist,
 // notes and how it ended. Clients whose hours are used up are suggested.
-// Completing marks the account Completed (it moves to Projects > Done).
+// Completing marks the account Completed (it moves to Setups > Finished).
 export async function OffboardingSection({ openId }: { openId?: string }) {
   const db = createAdminClient();
   const [{ data: accounts }, { data: rows }, { data: members }, { data: log }, { data: deliverables }, { data: notes }] = await Promise.all([

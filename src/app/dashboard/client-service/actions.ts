@@ -216,7 +216,7 @@ export async function toggleOffboardingStep(form: FormData) {
   refresh("/dashboard/offboarding");
 }
 
-// Finished: the account is marked Completed (it moves to Projects > Done).
+// Finished: the account is marked Completed (it moves to Setups > Finished).
 export async function completeOffboarding(form: FormData) {
   const me = await staffUser();
   const account = str(form, "client_account_id");
