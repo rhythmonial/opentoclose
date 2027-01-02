@@ -20,6 +20,7 @@ type Row = {
   refunded_at: string | null;
   undated: boolean;
   stripe_payment_intent: string | null;
+  stripe_session_id: string | null;
   email: string;
   contact_id: string | null;
   client_account_id: string | null;
@@ -52,7 +53,7 @@ export default async function PaymentsPage({
   for (let from = 0; ; from += 1000) {
     const { data } = await db
       .from("contact_payments")
-      .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, email, contact_id, client_account_id, audit_id, stripe_payment_intent")
+      .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, email, contact_id, client_account_id, audit_id, stripe_payment_intent, stripe_session_id")
       .order("paid_at", { ascending: false })
       .range(from, from + 999);
     rows.push(...(data ?? []));
@@ -70,6 +71,25 @@ export default async function PaymentsPage({
   // A payment and its Stripe charge: by payment intent, or else the charge
   // for the same amount closest in time (within 15 minutes). Matches found
   // that way are saved on the payment so they stay matched.
+  // Payments from a Checkout session without a saved payment intent: ask
+  // Stripe for the session's payment intent and save it (a few per visit).
+  const missing = rows.filter((r) => !r.stripe_payment_intent && r.stripe_session_id).slice(0, 25);
+  if (!stripeError && missing.length) {
+    await Promise.all(
+      missing.map(async (r) => {
+        try {
+          const session = await getStripe().checkout.sessions.retrieve(r.stripe_session_id!);
+          const pi = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+          if (pi) {
+            r.stripe_payment_intent = pi;
+            await db.from("contact_payments").update({ stripe_payment_intent: pi }).eq("id", r.id).is("stripe_payment_intent", null);
+          }
+        } catch {
+          // Leave it to the amount-and-time match below.
+        }
+      }),
+    );
+  }
   const chargeFor = new Map<string, Stripe.Charge>();
   const used = new Set<string>();
   const byIntent = new Map(charges.filter((c) => intentOf(c)).map((c) => [intentOf(c)!, c]));
