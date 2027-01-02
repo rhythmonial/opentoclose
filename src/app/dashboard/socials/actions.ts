@@ -29,6 +29,7 @@ const refresh = () => {
   revalidatePath("/dashboard/socials");
   revalidatePath("/dashboard/production");
   revalidatePath("/dashboard/content");
+  revalidatePath("/dashboard/library");
   revalidatePath("/resources");
 };
 const KINDS = ["video", "document", "link"];
@@ -73,6 +74,9 @@ export async function saveVideo(formData: FormData) {
   const rawPath = text(formData, "file_path");
   const filePath = isS3Key(rawPath) || /^[0-9a-f-]{36}\/[^/]+$/i.test(rawPath) ? rawPath : null;
   const sourceUrl = orNull(text(formData, "source_url"));
+  // The thumbnail: an image in the public bucket (or a pasted image link).
+  const thumb = text(formData, "thumbnail_url");
+  const thumbnailUrl = /^https:\/\//.test(thumb) ? thumb.slice(0, 1000) : null;
 
   // Published to the Resource Center: keep its resource in step (title, link,
   // description, tab); "Not published" takes it out.
@@ -91,6 +95,7 @@ export async function saveVideo(formData: FormData) {
       viewer_emails: viewers?.viewer_emails ?? [],
       // A private S3 file is played through a link the page signs.
       file_key: filePath && isS3Key(filePath) ? filePath : null,
+      thumbnail_url: thumbnailUrl,
     };
     const { data: existing } = resourceId
       ? await supabase.from("resource_items").select("id, category").eq("id", resourceId).maybeSingle()
@@ -130,6 +135,7 @@ export async function saveVideo(formData: FormData) {
       title,
       kind: kindOf(formData),
       file_path: filePath,
+      thumbnail_url: thumbnailUrl,
       resource_item_id: resourceId,
 
       topic: orNull(text(formData, "topic")),

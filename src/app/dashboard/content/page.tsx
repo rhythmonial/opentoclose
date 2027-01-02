@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SourcesSection } from "../resources/SourcesSection";
 import { PostsTables } from "../resources/PostsTables";
+import { PublishedResources } from "../resources/PublishedResources";
 import { ProductionSection } from "../resources/ProductionSection";
 
 export const metadata: Metadata = { title: "Production | OTC Setup with Josie" };
 
 // Content > Production: Published (a table per platform of what's gone
-// out), Production Tracker and Sources (places to get ideas from). The tab
+// out), Creation (the tracker) and Sources (places to get ideas from). The tab
 // is in the address (?view=). The Resource Center is Content > Library.
 export default async function ProductionPage({
   searchParams,
@@ -40,7 +41,7 @@ export default async function ProductionPage({
       <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Production</h1>
       <nav className="mt-5 flex gap-6 border-b border-border">
         <PageTab href="/dashboard/content?view=published" active={view === "published"} label="Published" />
-        <PageTab href="/dashboard/content?view=tracker" active={view === "tracker"} label="Production Tracker" />
+        <PageTab href="/dashboard/content?view=tracker" active={view === "tracker"} label="Creation" />
         <PageTab href="/dashboard/content?view=sources" active={view === "sources"} label="Sources" badge={newIdeas ?? 0} />
       </nav>
       {view === "tracker" ? (
@@ -49,6 +50,7 @@ export default async function ProductionPage({
         <SourcesSection openSources={Object.keys(params).filter((k) => (k.startsWith("source-") || k.startsWith("edit-")) && params[k] === "open")} />
       ) : (
         <div className="mt-6">
+          <PublishedResources />
           <PostsTables openPost={params.post} />
         </div>
       )}

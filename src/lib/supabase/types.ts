@@ -1692,6 +1692,7 @@ export type Database = {
       }
       social_videos: {
         Row: {
+          thumbnail_url: string | null
           id: string
           title: string
           status: string
@@ -1712,6 +1713,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          thumbnail_url?: string | null
           id?: string
           title: string
           status?: string
@@ -1732,6 +1734,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          thumbnail_url?: string | null
           id?: string
           title?: string
           status?: string
@@ -2977,6 +2980,7 @@ export type Database = {
       }
       resource_items: {
         Row: {
+          thumbnail_url: string | null
           body: string | null
           category: string
           contact_ids: string[]
@@ -2989,6 +2993,7 @@ export type Database = {
           url: string | null
         }
         Insert: {
+          thumbnail_url?: string | null
           body?: string | null
           category: string
           contact_ids?: string[]
@@ -3001,6 +3006,7 @@ export type Database = {
           url?: string | null
         }
         Update: {
+          thumbnail_url?: string | null
           body?: string | null
           category?: string
           contact_ids?: string[]

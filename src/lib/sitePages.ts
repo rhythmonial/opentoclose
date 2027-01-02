@@ -22,9 +22,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Content",
     links: [
-      { href: "/dashboard/production", label: "Setup Steps", dev: true },
-      { href: "/dashboard/content", label: "Production", dev: true },
       { href: "/dashboard/library", label: "Library", dev: true },
+      { href: "/dashboard/content", label: "Production", dev: true },
+      { href: "/dashboard/production", label: "Setup Steps", dev: true },
     ],
   },
   {
@@ -76,13 +76,14 @@ const TABS: Record<string, { href: string; label: string }[]> = {
   ],
   "/dashboard/content": [
     { href: "/dashboard/content?view=published", label: "Published" },
-    { href: "/dashboard/content?view=tracker", label: "Production Tracker" },
+    { href: "/dashboard/content?view=tracker", label: "Creation" },
     { href: "/dashboard/content?view=sources", label: "Sources" },
   ],
   "/dashboard/library": [
     { href: "/dashboard/library?tab=training", label: "Training" },
     { href: "/dashboard/library?tab=replay", label: "Replays" },
     { href: "/dashboard/library?tab=faq", label: "FAQs" },
+    { href: "/dashboard/library?tab=custom", label: "Custom" },
   ],
   "/dashboard/tracking": [
     { href: "/dashboard/tracking?view=overview", label: "Overview" },

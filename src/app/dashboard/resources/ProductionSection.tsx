@@ -7,6 +7,7 @@ import { PLATFORMS, PLATFORM_LABELS, STATUS_LABELS, VIDEO_STATUSES, type Platfor
 import { RESOURCE_CATEGORIES } from "@/lib/resourceCategories";
 import { PickList } from "@/app/dashboard/socials/PickList";
 import { FileUpload } from "./FileUpload";
+import { ThumbnailUpload } from "./ThumbnailUpload";
 import { downloadUrl, isS3Key, viewUrl } from "@/lib/s3";
 import { youtubeConfigured, youtubeConnection } from "@/lib/youtube";
 import { isFacebook } from "@/lib/ideaSources";
@@ -249,8 +250,12 @@ export async function ProductionSection({
             </>
           ))}
 
-          {stage(v, "prepping", "The file or link, and what goes with the post.", (
+          {stage(v, "prepping", "The thumbnail, the file or link, and what goes with the post.", (
             <>
+              <div className={`${labelClass} sm:col-span-2`}>
+                Thumbnail
+                <ThumbnailUpload url={v.thumbnail_url ?? ""} />
+              </div>
               <div className={`${labelClass} sm:col-span-2`}>
                 {v.kind === "link" ? "Link" : v.kind === "document" ? "File or link" : "Video file or link"}
                 <FileUpload url={v.source_url ?? ""} filePath={v.file_path ?? ""} viewLink={fileLinks.get(v.id)} accept={v.kind === "video" ? "video/*" : undefined} />
