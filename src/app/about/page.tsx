@@ -9,6 +9,9 @@ export const metadata: Metadata = {
     "Josie helps TCs, real estate teams and brokerages set up Open to Close right the first time, built around their own contracts and workflow.",
 };
 
+// Rebuilt daily so the footer's copyright year turns over on its own.
+export const revalidate = 86400;
+
 export default function AboutPage() {
   return (
     <main className="flex flex-1 flex-col bg-bg">
