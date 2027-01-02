@@ -17,8 +17,6 @@ export function PagePicker({ groups, defaultValue, full = false }: { groups: { g
 
   useEffect(() => {
     if (!open) return;
-    // Bring the list to the top of the screen so a phone keyboard doesn't cover it.
-    box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     search.current?.focus({ preventScroll: true });
     const close = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
@@ -62,7 +60,8 @@ export function PagePicker({ groups, defaultValue, full = false }: { groups: { g
         <span aria-hidden className="text-ink-faint">&#9662;</span>
       </button>
       {open && (
-        <div className="absolute left-0 z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-2 shadow-lg">
+        // On a phone the list opens at the top of the screen, above the keyboard.
+        <div className="fixed inset-x-3 top-3 z-50 rounded-xl border border-border bg-surface p-2 shadow-lg sm:absolute sm:inset-x-auto sm:left-0 sm:top-auto sm:z-30 sm:mt-1 sm:w-72">
           <input
             ref={search}
             value={q}
@@ -78,7 +77,7 @@ export function PagePicker({ groups, defaultValue, full = false }: { groups: { g
             placeholder="Search pages"
             className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink"
           />
-          <ul role="listbox" className="mt-2 max-h-72 overflow-y-auto text-sm">
+          <ul role="listbox" className="mt-2 max-h-[40vh] overflow-y-auto text-sm sm:max-h-72">
             <li>
               <button type="button" onClick={() => choose("")} className="w-full rounded px-2 py-1 text-left text-ink-faint hover:bg-bg">
                 No page link

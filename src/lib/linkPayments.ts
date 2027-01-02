@@ -152,7 +152,7 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
       ? `${site}/admin/audits/${auditId}`
       : credit?.accountId
         ? `${site}/dashboard/clients/${credit.accountId}`
-        : `${site}/dashboard/stripe`,
+        : `${site}/dashboard/payments`,
   });
   return null;
 }

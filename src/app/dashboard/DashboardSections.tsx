@@ -140,7 +140,7 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       key: `s${i}`,
       title: `Payment problem: ${accountName.get(s.client_account_id ?? "") ?? "a client"}`,
       sub: `Their monthly access is ${s.status.replace(/_/g, " ")}.`,
-      href: s.client_account_id ? `/dashboard/clients/${s.client_account_id}` : "/dashboard/stripe",
+      href: s.client_account_id ? `/dashboard/clients/${s.client_account_id}` : "/dashboard/payments",
       late: true,
     })),
     ...(initiations ?? [])

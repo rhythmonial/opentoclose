@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { money, requireStaffPage, shortDay } from "@/lib/staff";
+import type Stripe from "stripe";
 import { isPast, paymentKindLabel, REVENUE_GROUPS, revenueGroup } from "@/lib/paymentKinds";
+import { getStripe } from "@/lib/stripe";
+import { CopyIcon } from "@/components/CopyButton";
+import { InvoiceLinks } from "../stripe/InvoiceLinks";
 
 export const metadata: Metadata = { title: "Payments | OTC Setup with Josie" };
 
@@ -15,6 +19,7 @@ type Row = {
   refunded_cents: number;
   refunded_at: string | null;
   undated: boolean;
+  stripe_payment_intent: string | null;
   email: string;
   contact_id: string | null;
   client_account_id: string | null;
@@ -23,10 +28,20 @@ type Row = {
 
 const yearOf = (iso: string) => Number(new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4));
 
-// Finance > Payments: every payment through Stripe (and the ones from before
-// the site), newest first, with refunds. One year at a time (this year
-// first), filtered by type or a search (?year=, ?group=, ?q=).
-export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ group?: string; q?: string; year?: string }> }) {
+const chargeStatus = (c: Stripe.Charge) =>
+  c.refunded ? "Refunded" : c.amount_refunded > 0 ? "Partly refunded" : c.status === "succeeded" ? "Paid" : c.status === "failed" ? "Failed" : "Pending";
+const intentOf = (c: Stripe.Charge) => (typeof c.payment_intent === "string" ? c.payment_intent : (c.payment_intent?.id ?? null));
+
+// Finance > Payments: Stripe's invoice links, then every payment (through
+// Stripe, and the ones from before the site) with Stripe's status and receipt
+// where there is one, plus Stripe charges that aren't on a contact (like
+// failed ones). Newest first, one year at a time (this year first), filtered
+// by type or a search (?year=, ?group=, ?q=).
+export default async function PaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ group?: string; q?: string; year?: string; links?: string; new?: string }>;
+}) {
   await requireStaffPage(true);
   const sp = await searchParams;
   const thisYear = yearOf(new Date().toISOString());
@@ -37,12 +52,24 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   for (let from = 0; ; from += 1000) {
     const { data } = await db
       .from("contact_payments")
-      .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, email, contact_id, client_account_id, audit_id")
+      .select("id, paid_at, kind, description, amount_cents, refunded_cents, refunded_at, undated, email, contact_id, client_account_id, audit_id, stripe_payment_intent")
       .order("paid_at", { ascending: false })
       .range(from, from + 999);
     rows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
+  const { data: links } = await db.from("payment_links").select("*").order("created_at", { ascending: false }).limit(200);
+  // Stripe's recent charges, matched to payments by their payment intent.
+  let charges: Stripe.Charge[] = [];
+  let stripeError: string | null = null;
+  try {
+    charges = await getStripe().charges.list({ limit: 100 }).autoPagingToArray({ limit: 300 });
+  } catch (err) {
+    stripeError = err instanceof Error ? err.message : "Couldn't reach Stripe.";
+  }
+  const chargeByIntent = new Map(charges.filter((c) => intentOf(c)).map((c) => [intentOf(c)!, c]));
+  const onContact = new Set(rows.map((r) => r.stripe_payment_intent).filter(Boolean));
+  const stripeOnly = charges.filter((c) => !intentOf(c) || !onContact.has(intentOf(c)!));
   const contactIds = [...new Set(rows.map((r) => r.contact_id).filter((x): x is string => Boolean(x)))];
   const accountIds = [...new Set(rows.map((r) => r.client_account_id).filter((x): x is string => Boolean(x)))];
   const [{ data: contacts }, { data: accounts }] = await Promise.all([
@@ -71,6 +98,19 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           .toLowerCase()
           .includes(q)),
   );
+  const stripeShown =
+    group
+      ? []
+      : stripeOnly.filter((c) => {
+          const at = new Date(c.created * 1000).toISOString();
+          const text = [c.billing_details?.name, c.billing_details?.email, c.receipt_email, c.description].join(" ").toLowerCase();
+          return (year === "all" || yearOf(at) === year) && (!q || text.includes(q));
+        });
+  // Both kinds of row, newest first.
+  const table = [
+    ...shown.map((r) => ({ at: r.paid_at, r, c: r.stripe_payment_intent ? chargeByIntent.get(r.stripe_payment_intent) : undefined })),
+    ...stripeShown.map((c) => ({ at: new Date(c.created * 1000).toISOString(), r: undefined, c })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
   const paid = shown.reduce((s, r) => s + r.amount_cents, 0);
   const refunded = shown.reduce((s, r) => s + r.refunded_cents, 0);
   const href = (g: string, y: number | "all" = year) => {
@@ -101,7 +141,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           ))}
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
         {(
           [
             ["Paid", money(paid), `${shown.length} payment${shown.length === 1 ? "" : "s"}`],
@@ -109,12 +149,16 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             ["Net", money(paid - refunded), `${group || "All types"} · ${year === "all" ? "all years" : year}`],
           ] as const
         ).map(([label, value, sub]) => (
-          <div key={label} className="rounded-xl border border-border bg-surface p-4">
+          <div key={label} className="min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-4">
             <div className="text-xs font-semibold text-ink-soft">{label}</div>
-            <div className="mt-1 font-display text-2xl font-bold text-ink">{value}</div>
-            <div className="mt-0.5 text-xs text-ink-faint">{sub}</div>
+            <div className="mt-1 truncate font-display text-base font-bold text-ink sm:text-2xl">{value}</div>
+            <div className="mt-0.5 truncate text-[11px] text-ink-faint sm:text-xs">{sub}</div>
           </div>
         ))}
+      </div>
+
+      <div className="mt-5">
+        <InvoiceLinks links={links ?? []} linksOpen={sp.links === "open"} newOpen={sp.new === "open"} />
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -141,8 +185,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </form>
       </div>
 
+      {stripeError && (
+        <p className="mt-4 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">Stripe: {stripeError}</p>
+      )}
       <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-surface">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[56rem] text-left text-sm">
           <thead className="border-b border-border text-xs text-ink-faint">
             <tr>
               <th className="px-3 py-2 font-semibold">Date</th>
@@ -151,45 +198,83 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               <th className="px-3 py-2 font-semibold">Type</th>
               <th className="px-3 py-2 text-right font-semibold">Amount</th>
               <th className="px-3 py-2 text-right font-semibold">Refunded</th>
+              <th className="px-3 py-2 font-semibold">Stripe</th>
+              <th className="px-3 py-2 font-semibold">Receipt</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
-              <tr key={r.id} className="border-b border-border-soft last:border-b-0">
-                <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-faint">
-                  {r.undated ? `${yearOf(r.paid_at)} (no date)` : shortDay(r.paid_at)}
-                  {isPast(r.kind) && <div className="text-[11px] text-ink-faint">Before the site</div>}
-                </td>
-                <td className="px-3 py-2">
-                  <Link href={`/dashboard/contacts?q=${encodeURIComponent(r.email)}`} className="font-medium text-ink hover:text-accent">
-                    {who(r)}
-                  </Link>
-                  {r.client_account_id && accountName.get(r.client_account_id) && (
-                    <Link href={`/dashboard/clients/${r.client_account_id}`} className="block text-xs text-ink-faint hover:text-accent">
-                      {accountName.get(r.client_account_id)}
-                    </Link>
-                  )}
-                </td>
-                <td className="max-w-[320px] px-3 py-2 text-ink-soft">
-                  {r.audit_id ? (
-                    <Link href={`/admin/audits/${r.audit_id}`} className="hover:text-accent">
-                      {r.description}
-                    </Link>
-                  ) : (
-                    r.description
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft">{paymentKindLabel(r.kind)}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink">{money(r.amount_cents)}</td>
-                <td className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${r.refunded_cents ? "text-danger" : "text-ink-faint"}`}>
-                  {r.refunded_cents ? money(r.refunded_cents) : "\u2014"}
-                  {r.refunded_at && <div className="text-[11px] font-normal text-ink-faint">{shortDay(r.refunded_at)}</div>}
-                </td>
-              </tr>
-            ))}
-            {shown.length === 0 && (
+            {table.map(({ r, c }) => {
+              const status = c ? chargeStatus(c) : null;
+              const cWho = c ? c.billing_details?.name || c.billing_details?.email || c.receipt_email || "\u2014" : "";
+              const cEmail = c ? c.billing_details?.email || c.receipt_email : null;
+              return (
+                <tr key={r?.id ?? c!.id} className="border-b border-border-soft last:border-b-0">
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-faint">
+                    {r ? (r.undated ? `${yearOf(r.paid_at)} (no date)` : shortDay(r.paid_at)) : shortDay(new Date(c!.created * 1000).toISOString())}
+                    {r && isPast(r.kind) && <div className="text-[11px] text-ink-faint">Before the site</div>}
+                  </td>
+                  <td className="px-3 py-2">
+                    {r ? (
+                      <>
+                        <Link href={`/dashboard/contacts?q=${encodeURIComponent(r.email)}`} className="font-medium text-ink hover:text-accent">
+                          {who(r)}
+                        </Link>
+                        {r.client_account_id && accountName.get(r.client_account_id) && (
+                          <Link href={`/dashboard/clients/${r.client_account_id}`} className="block text-xs text-ink-faint hover:text-accent">
+                            {accountName.get(r.client_account_id)}
+                          </Link>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="font-medium text-ink">{cWho}</div>
+                        {cEmail && cEmail !== cWho && <div className="text-xs text-ink-faint">{cEmail}</div>}
+                      </>
+                    )}
+                  </td>
+                  <td className="max-w-[320px] px-3 py-2 text-ink-soft">
+                    {r ? (
+                      r.audit_id ? (
+                        <Link href={`/admin/audits/${r.audit_id}`} className="hover:text-accent">
+                          {r.description}
+                        </Link>
+                      ) : (
+                        r.description
+                      )
+                    ) : (
+                      c!.description || c!.statement_descriptor || "\u2014"
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft">{r ? paymentKindLabel(r.kind) : ""}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink">{money(r ? r.amount_cents : c!.amount)}</td>
+                  <td className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${(r ? r.refunded_cents : c!.amount_refunded) ? "text-danger" : "text-ink-faint"}`}>
+                    {(r ? r.refunded_cents : c!.amount_refunded) ? money(r ? r.refunded_cents : c!.amount_refunded) : "\u2014"}
+                    {r?.refunded_at && <div className="text-[11px] font-normal text-ink-faint">{shortDay(r.refunded_at)}</div>}
+                  </td>
+                  <td
+                    className={`whitespace-nowrap px-3 py-2 text-xs font-semibold ${
+                      status === "Paid" ? "text-success" : status === "Failed" ? "text-danger" : "text-ink-soft"
+                    }`}
+                  >
+                    {status ?? ""}
+                    {c && !r && <div className="text-[11px] font-normal text-ink-faint">Not on a contact</div>}
+                  </td>
+                  <td className="px-3 py-2">
+                    {c?.receipt_url ? (
+                      <span className="flex items-center gap-1">
+                        <a href={c.receipt_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent">
+                          View &#8599;
+                        </a>
+                        <CopyIcon text={c.receipt_url} />
+                      </span>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+            {table.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-sm text-ink-faint">
+                <td colSpan={8} className="px-3 py-8 text-center text-sm text-ink-faint">
                   No payments{group || q ? " match" : " yet"}.
                 </td>
               </tr>
@@ -197,6 +282,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           </tbody>
         </table>
       </div>
+      <p className="mt-2 text-xs text-ink-faint">
+        Totals count payments on contacts. Stripe&rsquo;s status and receipt show for its latest 300 charges; charges not on a contact (like failed ones) are listed
+        under All.
+      </p>
     </main>
   );
 }

@@ -49,8 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/revenue", label: "Revenue", dev: true },
       { href: "/dashboard/expenses", label: "Expenses", dev: true },
       { href: "/dashboard/services", label: "Services", dev: true },
-      { href: "/dashboard/payments", label: "Payments", dev: true },
-      { href: "/dashboard/stripe", label: "Stripe", dev: true },
+      { href: "/dashboard/payments", label: "Payments", dev: true, also: ["/dashboard/stripe"] },
     ],
   },
 ];

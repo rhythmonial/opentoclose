@@ -40,7 +40,7 @@ export async function createInvoiceLink(input: {
       adjustable: input.adjustable ? { max: 99 } : null,
       email: email || null,
     });
-    revalidatePath("/dashboard/stripe");
+    revalidatePath("/dashboard/payments");
     return { ok: true, url: link.url };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Stripe couldn't make the link." };
@@ -52,7 +52,7 @@ export async function turnOffInvoiceLink(stripeLinkId: string): Promise<Result> 
   if (!(await requireDev())) return { ok: false, error: "Only staff can do that." };
   if (!/^plink_[A-Za-z0-9]+$/.test(stripeLinkId)) return { ok: false, error: "Unknown link." };
   await deactivatePaymentLink(stripeLinkId);
-  revalidatePath("/dashboard/stripe");
+  revalidatePath("/dashboard/payments");
   return { ok: true };
 }
 
@@ -67,6 +67,6 @@ export async function deleteInvoiceLink(stripeLinkId: string): Promise<Result> {
   if (link.active) return { ok: false, error: "Turn the link off before deleting it." };
   const { error } = await db.from("payment_links").delete().eq("stripe_link_id", stripeLinkId);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/dashboard/stripe");
+  revalidatePath("/dashboard/payments");
   return { ok: true };
 }

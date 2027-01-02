@@ -127,7 +127,7 @@ export function InvoiceLinks({
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Stripe</h1>
+        <h2 className="font-display text-lg font-bold text-ink">Stripe invoice links</h2>
         <button
           type="button"
           onClick={toggleCreating}
@@ -139,9 +139,7 @@ export function InvoiceLinks({
           {creating ? "\u00d7" : "+"}
         </button>
       </div>
-      <p className="mt-1.5 text-sm text-ink-soft">Invoice links to paste into emails, and the payments you&rsquo;ve received.</p>
-
-      <section className="mt-6 flex flex-col gap-4">
+      <section className="mt-3 flex flex-col gap-4">
         {creating && (
           <div className="rounded-xl border border-border bg-surface p-5">
             <h2 className="font-display text-lg font-bold text-ink">Create an invoice link</h2>
