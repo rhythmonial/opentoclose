@@ -38,7 +38,7 @@ import { stepClientHref } from "@/lib/stepHref";
 type SetupStep = Tables<"setup_steps">;
 type StepResource = Tables<"setup_step_resources">;
 
-// Content > Production: the Step Builder (the lessons each setup works
+// Content > Setup Steps: the Step Builder (the lessons each setup works
 // through), as a New Setup tab and an Existing Setups tab, and the
 // Production Tracker (videos, documents and links from idea to posted). The
 // tab is in the address (?view=).
@@ -50,9 +50,9 @@ export default async function ProductionPage({
   const params = await searchParams;
   const { error } = params;
   if (params.view === "tracker") {
-    // The tracker moved to Content > Library.
+    // The tracker is on Content > Production.
     const rest = Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string");
-    redirect(`/dashboard/library?${new URLSearchParams(rest).toString()}`);
+    redirect(`/dashboard/content?${new URLSearchParams(rest).toString()}`);
   }
   const view = params.view === "existing" ? "existing" : "new";
   // Which setups and audit steps are open (?setups-<path>=open, ?audit-<step>=open).
@@ -116,7 +116,7 @@ export default async function ProductionPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">
-            Production
+            Setup Steps
           </h1>
           {/* See the setup as a client: a new setup (a sandbox you can
               click through), or an existing setup's page with sample data. */}

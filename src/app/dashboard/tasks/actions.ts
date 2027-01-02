@@ -69,7 +69,7 @@ export async function setTaskDone(form: FormData) {
         .from("expense_entries")
         .upsert({ expense_id: task.expense_id, month: task.expense_month, amount_cents: exp.amount_cents }, { onConflict: "expense_id,month", ignoreDuplicates: true });
     }
-    revalidatePath("/dashboard/expenses");
+    revalidatePath("/dashboard/tracking");
   }
   if (done && !task.done_at && task.recurrence !== "none") {
     await supabase.from("staff_tasks").insert({

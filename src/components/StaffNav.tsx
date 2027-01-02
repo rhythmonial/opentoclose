@@ -112,7 +112,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
         .filter(Boolean)
         .join(" · "),
     },
-    "/dashboard/library": { n: newIdeaCount, title: `${newIdeaCount} new idea${newIdeaCount === 1 ? "" : "s"} in Library > Sources` },
+    "/dashboard/content": { n: newIdeaCount, title: `${newIdeaCount} new idea${newIdeaCount === 1 ? "" : "s"} in Production > Sources` },
   };
   const groups = GROUPS.map((g) => ({
     label: g.label,

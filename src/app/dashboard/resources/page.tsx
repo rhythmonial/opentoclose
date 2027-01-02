@@ -13,7 +13,7 @@ export default async function ResourcesRedirect({
   const keep = Object.entries(rest).filter((e): e is [string, string] => typeof e[1] === "string");
   const qs = (extra: Record<string, string>) => new URLSearchParams({ ...extra, ...Object.fromEntries(keep) }).toString();
   if (view === "sources" || view === "published" || (!view && rest.tab)) {
-    redirect(`/dashboard/library?${qs({ view: view === "sources" ? "sources" : "published" })}`);
+    redirect(`/dashboard/content?${qs({ view: view === "sources" ? "sources" : "published" })}`);
   }
-  redirect(`/dashboard/library?${qs({ view: "tracker" })}`);
+  redirect(`/dashboard/content?${qs({ view: "tracker" })}`);
 }

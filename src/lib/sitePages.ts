@@ -4,7 +4,7 @@ export type NavLink = { href: string; label: string; dev?: boolean; also?: strin
 export type NavGroup = { label: string; links: NavLink[] };
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "CRM",
+    label: "Pipeline",
     links: [
       { href: "/dashboard/socials", label: "Social Media", dev: true },
       { href: "/dashboard/campaigns", label: "Campaigns", dev: true },
@@ -22,17 +22,17 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Content",
     links: [
-      { href: "/dashboard/production", label: "Production", dev: true },
+      { href: "/dashboard/production", label: "Setup Steps", dev: true },
+      { href: "/dashboard/content", label: "Production", dev: true },
       { href: "/dashboard/library", label: "Library", dev: true },
     ],
   },
   {
     label: "Finance",
     links: [
-      { href: "/dashboard/revenue", label: "Revenue", dev: true },
-      { href: "/dashboard/expenses", label: "Expenses", dev: true },
-      { href: "/dashboard/services", label: "Services", dev: true },
+      { href: "/dashboard/tracking", label: "Tracking", dev: true, also: ["/dashboard/revenue", "/dashboard/expenses"] },
       { href: "/dashboard/payments", label: "Payments", dev: true, also: ["/dashboard/stripe"] },
+      { href: "/dashboard/services", label: "Services", dev: true },
     ],
   },
 ];
@@ -70,10 +70,20 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/production?view=new", label: "New Setups" },
     { href: "/dashboard/production?view=existing", label: "Existing Setups" },
   ],
+  "/dashboard/content": [
+    { href: "/dashboard/content?view=published", label: "Published" },
+    { href: "/dashboard/content?view=tracker", label: "Production Tracker" },
+    { href: "/dashboard/content?view=sources", label: "Sources" },
+  ],
   "/dashboard/library": [
-    { href: "/dashboard/library?view=published", label: "Published" },
-    { href: "/dashboard/library?view=tracker", label: "Production Tracker" },
-    { href: "/dashboard/library?view=sources", label: "Sources" },
+    { href: "/dashboard/library?tab=training", label: "Training" },
+    { href: "/dashboard/library?tab=replay", label: "Replays" },
+    { href: "/dashboard/library?tab=faq", label: "FAQs" },
+  ],
+  "/dashboard/tracking": [
+    { href: "/dashboard/tracking?view=overview", label: "Overview" },
+    { href: "/dashboard/tracking?view=revenue", label: "Revenue" },
+    { href: "/dashboard/tracking?view=expenses", label: "Expenses" },
   ],
 };
 

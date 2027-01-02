@@ -20,7 +20,7 @@ export const dueIn = (ym: string, day: number) => {
   const last = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
   return `${ym}-${String(Math.min(day, last)).padStart(2, "0")}`;
 };
-export const expenseHref = (id: string, ym: string) => `/dashboard/expenses?month=${ym}&expense=${id}#exp-${id}`;
+export const expenseHref = (id: string, ym: string) => `/dashboard/tracking?view=expenses&month=${ym}&expense=${id}#exp-${id}`;
 
 export function expenseTask(e: Expense, ym: string) {
   return {

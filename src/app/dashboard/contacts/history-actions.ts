@@ -138,6 +138,6 @@ export async function updatePaymentDates(input: {
   const { error } = await db.from("contact_payments").update(update).eq("id", input.id);
   if (error) return { error: "Couldn't save that. Try again." };
   revalidatePath("/dashboard/payments");
-  revalidatePath("/dashboard/revenue");
+  revalidatePath("/dashboard/tracking");
   return { ok: true, ...update };
 }

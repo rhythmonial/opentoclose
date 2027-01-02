@@ -30,7 +30,7 @@ export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: 
   const sorted = (posts ?? []).sort((a, b) =>
     (b.posted_date ?? b.planned_date ?? "").localeCompare(a.posted_date ?? a.planned_date ?? ""),
   );
-  const base = `/dashboard/library?view=published${tab ? `&tab=${encodeURIComponent(tab)}` : ""}`;
+  const base = `/dashboard/content?view=published${tab ? `&tab=${encodeURIComponent(tab)}` : ""}`;
 
   return (
     <section id="posts" className="mt-12 scroll-mt-4">

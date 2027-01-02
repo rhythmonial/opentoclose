@@ -43,7 +43,7 @@ export async function recordYouTubePost(videoId: string, youtubeId: string, publ
     await supabase.from("social_videos").update({ status: "posted", updated_at: new Date().toISOString() }).eq("id", videoId);
   }
   revalidatePath("/dashboard/production");
-  revalidatePath("/dashboard/library");
+  revalidatePath("/dashboard/content");
   revalidatePath("/dashboard/socials");
 }
 
@@ -51,5 +51,5 @@ export async function disconnectYouTubeAction() {
   if (!(await dev())) return;
   await disconnectYouTube();
   revalidatePath("/dashboard/production");
-  revalidatePath("/dashboard/library");
+  revalidatePath("/dashboard/content");
 }

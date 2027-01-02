@@ -9,7 +9,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const MONTH = /^\d{4}-\d{2}$/;
 
 function refresh() {
-  revalidatePath("/dashboard/expenses");
+  revalidatePath("/dashboard/tracking");
   revalidatePath("/dashboard/tasks");
   revalidatePath("/dashboard");
 }

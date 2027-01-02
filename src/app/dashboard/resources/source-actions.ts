@@ -33,7 +33,7 @@ function cleanUrl(raw: string) {
 
 const refresh = () => {
   revalidatePath("/dashboard/production");
-  revalidatePath("/dashboard/library");
+  revalidatePath("/dashboard/content");
   revalidatePath("/dashboard/socials");
 };
 

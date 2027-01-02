@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { MarkdownTextarea } from "@/components/MarkdownTextarea";
@@ -43,8 +42,8 @@ const FIELD_HINTS: Record<
 const inputClass =
   "rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-accent";
 
-// The Resource Center editor (training videos, replays, FAQs), shown on the
-// Resources page. The category is in the address (?tab=).
+// The Resource Center editor (training videos, replays, FAQs), shown on
+// Content > Library, a tab per category (?tab=).
 export async function ResourcesSection({ tab }: { tab?: string }) {
   const category: ResourceCategory =
     RESOURCE_CATEGORIES.find((c) => c.value === tab)?.value ?? "training";
@@ -68,22 +67,6 @@ export async function ResourcesSection({ tab }: { tab?: string }) {
       <p className="mt-1 text-sm text-ink-soft">
         What clients see in their Resource Center. Changes show up right away.
       </p>
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        {RESOURCE_CATEGORIES.map((c) => (
-          <Link
-            key={c.value}
-            href={`/dashboard/library?view=published&tab=${c.value}`}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
-              category === c.value
-                ? "bg-accent text-white"
-                : "border border-border text-ink-soft"
-            }`}
-          >
-            {c.label}
-          </Link>
-        ))}
-      </div>
 
       <div className="mt-5 flex flex-col gap-3">
         {(items ?? []).map((item) => (

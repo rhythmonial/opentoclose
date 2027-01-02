@@ -148,7 +148,7 @@ export default async function SocialsPage({
     if (inRange(date)) itemsByDay.set(date, [...(itemsByDay.get(date) ?? []), it]);
   };
   const platformLabel = (p: Platform | null) => (p ? PLATFORM_LABELS[p] : "Posting date");
-  const videoHref = (id: string) => `/dashboard/library?view=tracker&video=${id}#v-${id}`;
+  const videoHref = (id: string) => `/dashboard/content?view=tracker&video=${id}#v-${id}`;
   for (const p of posts) {
     const date = p.posted_date ?? p.planned_date;
     if (!date) continue;
