@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { money, shortDay, todayISO } from "@/lib/staff";
 import { isPast, paymentKindLabel } from "@/lib/paymentKinds";
 import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
+import { reportDue } from "@/lib/audits";
 import { hideDashboardPayment } from "./dashboard-actions";
 
 const DAY = 86400000;
@@ -19,6 +20,9 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
   const today = todayISO();
   const now = Date.now();
   const in14 = new Date(now + 14 * DAY).toISOString().slice(0, 10);
+  const tomorrowD = new Date(`${today}T12:00:00Z`);
+  tomorrowD.setUTCDate(tomorrowD.getUTCDate() + 1);
+  const tomorrowISO = tomorrowD.toISOString().slice(0, 10);
   const in30 = new Date(now + 30 * DAY).toISOString();
   const weekAgo = new Date(now - 7 * DAY).toISOString();
 
@@ -56,9 +60,12 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
     db.from("subscriptions").select("client_account_id, status").in("status", ["past_due", "unpaid", "incomplete"]),
     db.from("client_setup_checks").select("client_account_id, notes").eq("step_key", INITIATION_STEP_KEY),
     db.from("client_feedback").select("id, client_account_id, rating, created_at").gte("created_at", weekAgo).is("reviewed_at", null),
-    db.from("intake_responses").select("id, client_account_id, submitted_at").gte("submitted_at", weekAgo),
-    db.from("audit_requests").select("id, team_name, name, status, created_at").in("status", ["received", "in_progress"]).order("created_at"),
+    db.from("intake_responses").select("id, client_account_id, submitted_at").order("submitted_at", { ascending: false }).limit(200),
+    db.from("audit_requests").select("id, team_name, name, status, created_at, audit_date").in("status", ["received", "in_progress"]).order("created_at"),
   ]);
+  // Forms checked as reviewed (Forms > Submitted) are off Needs you.
+  const { data: reviewRows } = await db.from("submission_reviews").select("key");
+  const reviewedForms = new Set((reviewRows ?? []).map((r) => r.key));
   // This month's revenue (after refunds), for the tiles.
   const monthStart = `${today.slice(0, 7)}-01`;
   const { data: monthPayments } = isDev
@@ -176,11 +183,11 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
         sub: `Sent ${shortDay(at)}. You can get started on their go-ahead items.`,
         href: `/dashboard/clients/${c.client_account_id}`,
       })),
-    ...(intake ?? []).map((r) => ({
+    ...(intake ?? []).filter((r) => !reviewedForms.has(`r${r.id}`)).map((r) => ({
       key: `f${r.id}`,
       title: `Intake form in: ${accountName.get(r.client_account_id) ?? "a client"}`,
-      sub: `Sent ${shortDay(r.submitted_at)}`,
-      href: "/dashboard/intake",
+      sub: `Sent ${shortDay(r.submitted_at)} · check it off in Forms when reviewed`,
+      href: "/dashboard/intake?view=submitted",
     })),
     ...(feedback ?? []).map((f) => ({
       key: `b${f.id}`,
@@ -188,12 +195,24 @@ export async function dashboardSections({ userId, isDev }: { userId: string; isD
       sub: shortDay(f.created_at),
       href: "/dashboard/setups?view=feedback",
     })),
+    // Received and not started after 5 days; once in progress, only from
+    // the day before its report is due.
     ...(audits ?? [])
-      .filter((a) => a.created_at < new Date(now - 5 * DAY).toISOString())
+      .filter((a) => a.status === "received" && a.created_at < new Date(now - 5 * DAY).toISOString())
       .map((a) => ({
         key: `a${a.id}`,
         title: `Audit waiting: ${a.team_name || a.name}`,
         sub: `Requested ${shortDay(a.created_at)}`,
+        href: `/admin/audits/${a.id}`,
+        late: true,
+      })),
+    ...(audits ?? [])
+      .map((a) => ({ a, due: a.status === "in_progress" ? reportDue(a.audit_date) : null }))
+      .filter(({ due }) => due && due <= tomorrowISO)
+      .map(({ a, due }) => ({
+        key: `a${a.id}`,
+        title: `Audit report ${due! < today ? "overdue" : due === today ? "due today" : "due tomorrow"}: ${a.team_name || a.name}`,
+        sub: `Due ${shortDay(due)} · still in progress`,
         href: `/admin/audits/${a.id}`,
         late: true,
       })),

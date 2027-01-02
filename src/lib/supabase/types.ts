@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      submission_reviews: {
+        Row: {
+          key: string
+          reviewed_at: string
+          reviewed_by: string | null
+        }
+        Insert: {
+          key: string
+          reviewed_at?: string
+          reviewed_by?: string | null
+        }
+        Update: {
+          key?: string
+          reviewed_at?: string
+          reviewed_by?: string | null
+        }
+        Relationships: []
+      }
       contact_followups: {
         Row: {
           remind_on: string | null

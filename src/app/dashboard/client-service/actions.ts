@@ -284,3 +284,15 @@ export async function deleteIntakeForm(form: FormData) {
   await supabase.from("intake_forms").delete().eq("id", id);
   refresh("/dashboard/intake");
 }
+
+// Forms > Submitted: checked as reviewed (off the dashboard's Needs you).
+export async function setSubmissionReviewed(form: FormData) {
+  const me = await staffUser();
+  const key = str(form, "key");
+  if (!me || !/^[a-z][0-9a-f-]{36}$/i.test(key)) return;
+  const supabase = await createClient();
+  if (form.get("reviewed") === "1") await supabase.from("submission_reviews").upsert({ key, reviewed_by: me.id });
+  else await supabase.from("submission_reviews").delete().eq("key", key);
+  revalidatePath("/dashboard/intake");
+  revalidatePath("/dashboard");
+}

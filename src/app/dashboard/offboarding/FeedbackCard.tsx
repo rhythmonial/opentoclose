@@ -42,6 +42,14 @@ export function FeedbackCard({
       {children}
       <div className="mt-1 flex items-center gap-1">
         <span className="flex-1 text-xs text-ink-faint">{addedBy}</span>
+        {note && (
+          <span title={note} aria-label="Has a note" className="flex h-7 w-6 items-center justify-center text-accent">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
+              <path d="M14 3v6h6M8 13h8M8 17h5" />
+            </svg>
+          </span>
+        )}
         <form action={setFeedbackReviewed}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="reviewed" value={reviewed ? "0" : "1"} />

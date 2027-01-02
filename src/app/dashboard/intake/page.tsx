@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaffPage, shortDay } from "@/lib/staff";
 import { parseFields } from "@/lib/clientService";
 import { INITIATION_STEP_KEY } from "@/lib/existingInitiation";
-import { deleteIntakeForm } from "../client-service/actions";
+import { deleteIntakeForm, setSubmissionReviewed } from "../client-service/actions";
 import { IntakeFormEditor } from "./IntakeFormEditor";
 import { NewFormButton } from "./NewFormButton";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
@@ -56,6 +56,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
     { data: members },
     { data: events },
     { data: eventRegs },
+    { data: reviews },
   ] = await Promise.all([
     db.from("intake_forms").select("*").order("created_at"),
     db.from("intake_responses").select("*").order("submitted_at", { ascending: false }),
@@ -69,7 +70,9 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
     db.from("profiles").select("id, client_account_id"),
     db.from("events").select("id, slug, title, open").order("created_at", { ascending: false }),
     db.from("event_registrations").select("id, event_id, first_name, last_name, created_at").order("created_at", { ascending: false }).limit(500),
+    db.from("submission_reviews").select("key"),
   ]);
+  const reviewed = new Set((reviews ?? []).map((r) => r.key));
   const eventTitle = new Map((events ?? []).map((e) => [e.id, e.title]));
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const accountOf = new Map((members ?? []).map((m) => [m.id, m.client_account_id]));
@@ -248,6 +251,9 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
                   <th className={th}>Form</th>
                   <th className={th}>From</th>
                   <th className={`${th} text-right`}>Sent</th>
+                  <th className={`${th} w-10 text-center`} title="Reviewed">
+                    <span className="sr-only">Reviewed</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-soft">
@@ -260,11 +266,31 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
                       </Link>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-ink-faint">{shortDay(x.at)}</td>
+                    <td className="px-3 py-2 text-center">
+                      <form action={setSubmissionReviewed}>
+                        <input type="hidden" name="key" value={x.key} />
+                        <input type="hidden" name="reviewed" value={reviewed.has(x.key) ? "0" : "1"} />
+                        <button
+                          type="submit"
+                          aria-label={reviewed.has(x.key) ? "Mark not reviewed" : "Mark reviewed"}
+                          title={reviewed.has(x.key) ? "Reviewed (click to undo)" : "Mark reviewed (takes it off the dashboard)"}
+                          className={`flex h-5 w-5 items-center justify-center rounded-md border ${
+                            reviewed.has(x.key) ? "border-success bg-success text-white" : "border-border bg-bg hover:border-accent"
+                          }`}
+                        >
+                          {reviewed.has(x.key) && (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                              <path d="m5 12 5 5 9-11" />
+                            </svg>
+                          )}
+                        </button>
+                      </form>
+                    </td>
                   </tr>
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-3 py-6 text-center text-ink-faint">
+                    <td colSpan={4} className="px-3 py-6 text-center text-ink-faint">
                       Nothing submitted yet.
                     </td>
                   </tr>
