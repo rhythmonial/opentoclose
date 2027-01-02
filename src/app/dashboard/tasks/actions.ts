@@ -61,6 +61,16 @@ export async function setTaskDone(form: FormData) {
   if (!task) return;
   await supabase.from("staff_tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
   if (done && !task.done_at) await startFollowingTasks(supabase, id);
+  // Paying a fixed expense records its amount for the month.
+  if (done && !task.done_at && task.expense_id && task.expense_month) {
+    const { data: exp } = await supabase.from("expenses").select("kind, amount_cents").eq("id", task.expense_id).single();
+    if (exp?.kind === "fixed" && exp.amount_cents !== null) {
+      await supabase
+        .from("expense_entries")
+        .upsert({ expense_id: task.expense_id, month: task.expense_month, amount_cents: exp.amount_cents }, { onConflict: "expense_id,month", ignoreDuplicates: true });
+    }
+    revalidatePath("/dashboard/expenses");
+  }
   if (done && !task.done_at && task.recurrence !== "none") {
     await supabase.from("staff_tasks").insert({
       owner_id: task.owner_id,

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { staffUser } from "@/lib/staff";
 import { nextRepeatDate, parseWhen } from "@/lib/taskTemplates";
-import { launchTemplateTasks } from "@/lib/templateLaunch";
+import { launchTemplateTasks, updateLaunch } from "@/lib/templateLaunch";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,13 +103,13 @@ export async function launchTemplate(form: FormData) {
   };
   const added = await launchTemplateTasks(supabase, opts);
   if (!added) return;
-  if (repeat === "weekly" || repeat === "monthly") {
+  if (["weekly", "monthly", "quarterly", "yearly"].includes(repeat)) {
     const monthDay = Number(start.slice(8, 10));
     await supabase.from("task_template_repeats").insert({
       owner_id: me.id,
       template_id: id,
       recurrence: repeat,
-      month_day: repeat === "monthly" ? monthDay : null,
+      month_day: repeat === "weekly" ? null : monthDay,
       next_date: nextRepeatDate(start, repeat, monthDay),
       event_id: opts.eventId,
       client_account_id: opts.clientId,
@@ -124,5 +124,24 @@ export async function stopTemplateRepeat(form: FormData) {
   if (!(await staffUser()) || !UUID.test(id)) return;
   const supabase = await createClient();
   await supabase.from("task_template_repeats").delete().eq("id", id);
+  refresh();
+}
+
+// A launch's open tasks made again from the template as it is now (same
+// launch date, event and client); done ones stay.
+export async function refreshLaunch(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!(await staffUser()) || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await updateLaunch(supabase, id);
+  refresh();
+}
+
+// Hides a launch's open tasks (they stay on record, archived).
+export async function archiveLaunch(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!(await staffUser()) || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("staff_tasks").update({ archived_at: new Date().toISOString() }).eq("launch_id", id).is("done_at", null).is("archived_at", null);
   refresh();
 }

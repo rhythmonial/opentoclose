@@ -6,7 +6,8 @@ import { clientDirectory } from "@/lib/clientDirectory";
 import { ClientPicker } from "@/components/ClientPicker";
 import { sitePages } from "@/lib/sitePages";
 import { easternYmd } from "@/lib/audits";
-import { whenLabel, whenValue } from "@/lib/taskTemplates";
+import { REPEATS, whenLabel, whenValue } from "@/lib/taskTemplates";
+import { ensureExpenseTasks } from "@/lib/expenses";
 import { runRepeatingLaunches } from "@/lib/templateLaunch";
 import { PagePicker } from "./PagePicker";
 import { WhenFields } from "./WhenFields";
@@ -17,6 +18,8 @@ import {
   deleteTemplate,
   deleteTemplateItem,
   launchTemplate,
+  archiveLaunch,
+  refreshLaunch,
   stopTemplateRepeat,
   renameTemplate,
   updateTemplateItem,
@@ -92,8 +95,9 @@ export default async function MyTasksPage({
   const supabase = await createClient();
   // Repeating template launches due today go in first.
   await runRepeatingLaunches(supabase, me.id);
+  if (me.isDev) await ensureExpenseTasks(supabase);
   const [{ data: tasks }, directory, { data: templates }, { data: eventRows }, { data: eventDates }] = await Promise.all([
-    supabase.from("staff_tasks").select("*").eq("owner_id", me.id).order("due_date", { ascending: true, nullsFirst: false }),
+    supabase.from("staff_tasks").select("*").eq("owner_id", me.id).is("archived_at", null).order("due_date", { ascending: true, nullsFirst: false }),
     clientDirectory(),
     supabase.from("task_templates").select("id, name, created_at").eq("owner_id", me.id).order("name"),
     supabase.from("events").select("id, slug, title, poll_closes_at, chosen_date_id, duration_minutes").order("created_at", { ascending: false }),
@@ -170,7 +174,12 @@ export default async function MyTasksPage({
           </button>
         </form>
         <div className="min-w-0 flex-1">
-          <div className={`text-sm font-semibold ${t.done_at ? "text-ink-faint line-through" : "text-ink"}`}>{t.title}</div>
+          <div className={`text-sm font-semibold ${t.done_at ? "text-ink-faint line-through" : t.expense_id ? "text-danger" : "text-ink"}`}>
+            {t.expense_id && (
+              <span className="mr-1.5 rounded bg-danger/10 px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-wide text-danger">Expense</span>
+            )}
+            {t.title}
+          </div>
           {t.client_account_id && accountName.get(t.client_account_id) && (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               {t.client_account_id && accountName.get(t.client_account_id) && (
@@ -203,7 +212,7 @@ export default async function MyTasksPage({
             <div className="pt-1.5">No date</div>
           )}
         </div>
-        {t.link && (
+        {t.link ? (
           <Link
             href={t.link}
             title={`Open ${labelOf(t.link)}`}
@@ -212,6 +221,10 @@ export default async function MyTasksPage({
           >
             <LinkIcon />
           </Link>
+        ) : (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center text-ink-faint opacity-40" title="No page link (add one with the pencil)">
+            <LinkIcon />
+          </span>
         )}
         <EditPopover label="Edit task">
           <form action={updateTask} className="flex flex-col gap-2">
@@ -338,6 +351,20 @@ async function Templates({
   const { data: repeats } = current
     ? await supabase.from("task_template_repeats").select("*").eq("template_id", current.id).order("created_at")
     : { data: [] };
+  // Recent launches of this template, with how many of their tasks are open.
+  const { data: launches } = current
+    ? await supabase.from("task_template_launches").select("*").eq("template_id", current.id).order("start_date", { ascending: false }).limit(20)
+    : { data: [] };
+  const { data: launchTasks } = (launches ?? []).length
+    ? await supabase
+        .from("staff_tasks")
+        .select("launch_id, done_at")
+        .in("launch_id", (launches ?? []).map((l) => l.id))
+        .is("archived_at", null)
+    : { data: [] };
+  const openIn = (id: string) => (launchTasks ?? []).filter((t) => t.launch_id === id && !t.done_at).length;
+  const doneIn = (id: string) => (launchTasks ?? []).filter((t) => t.launch_id === id && t.done_at).length;
+  const shortYmd = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const whenFields = (self?: { id: string; anchor: string; day_offset: number; after_item_id: string | null }) => (
     <WhenFields
       {...(self ? whenValue(self.anchor, self.day_offset, self.after_item_id) : {})}
@@ -413,8 +440,8 @@ async function Templates({
                       <EditPopover label="Edit task">
                         <form action={updateTemplateItem} className="flex flex-col gap-2">
                           <input type="hidden" name="id" value={i.id} />
+                          <input name="title" defaultValue={i.title} required className={INPUT} aria-label="Task" />
                           {whenFields(i)}
-                          <input name="title" defaultValue={i.title} required className={INPUT} />
                           <textarea name="notes" defaultValue={i.notes} rows={3} placeholder="Notes" className={INPUT} />
                           <button type="submit" className={BTN}>
                             Save
@@ -439,14 +466,18 @@ async function Templates({
                 )}
               </tbody>
             </table>
-            <form action={addTemplateItem} className="flex flex-wrap items-start gap-2 border-t border-border bg-bg/50 p-3">
+            <form action={addTemplateItem} className="flex flex-col gap-2 border-t border-border bg-bg/50 p-3">
               <input type="hidden" name="template_id" value={current.id} />
-              {whenFields()}
-              <input name="title" required placeholder="Task" className={`${INPUT} min-w-[180px] flex-1`} />
-              <input name="notes" placeholder="Notes (optional)" className={`${INPUT} min-w-[160px] flex-1`} />
-              <button type="submit" className={BTN}>
-                Add
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <input name="title" required placeholder="Task" className={`${INPUT} min-w-[180px] flex-1`} />
+                <input name="notes" placeholder="Notes (optional)" className={`${INPUT} min-w-[160px] flex-1`} />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {whenFields()}
+                <button type="submit" className={BTN}>
+                  Add
+                </button>
+              </div>
             </form>
           </div>
 
@@ -462,8 +493,11 @@ async function Templates({
               <input type="date" name="start_date" required defaultValue={today} className={INPUT} aria-label="Launch date" />
               <select name="repeat" defaultValue="" className={INPUT} aria-label="Repeat">
                 <option value="">Launch once</option>
-                <option value="weekly">Repeat weekly (same weekday)</option>
-                <option value="monthly">Repeat monthly (same day)</option>
+                {Object.entries(REPEATS).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
               </select>
               {usesEvent && (
                 <select name="event_id" required defaultValue="" className={INPUT} aria-label="Event">
@@ -496,7 +530,7 @@ async function Templates({
                     <span className="text-ink">
                       {r.recurrence === "weekly"
                         ? `Every ${new Date(`${r.next_date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}`
-                        : `Monthly on day ${r.month_day}`}
+                        : `${r.recurrence === "yearly" ? "Yearly" : r.recurrence === "quarterly" ? "Quarterly" : "Monthly"} on day ${r.month_day}`}
                       <span className="text-ink-faint">
                         {" "}
                         · next {new Date(`${r.next_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
@@ -510,6 +544,48 @@ async function Templates({
                         Stop repeating
                       </button>
                     </form>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {(launches ?? []).length > 0 && (
+            <div className="mt-4 rounded-xl border border-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold text-ink">Launches</h3>
+              <p className="mt-0.5 text-xs text-ink-soft">
+                Changes to the template apply to its next launch. To apply them to a launch already made, update it: its open tasks are archived and made again from
+                the template with the same launch date, event and client. Done tasks stay.
+              </p>
+              <ul className="mt-2 divide-y divide-border-soft text-sm">
+                {(launches ?? []).map((l) => (
+                  <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="text-ink">
+                      {shortYmd(l.start_date)}
+                      <span className="text-ink-faint">
+                        {" "}
+                        · {openIn(l.id)} open, {doneIn(l.id)} done
+                        {l.client_account_id && accounts.find((a) => a.id === l.client_account_id) ? ` · ${accounts.find((a) => a.id === l.client_account_id)?.name}` : ""}
+                        {l.event_id && events.find((e) => e.id === l.event_id) ? ` · ${events.find((e) => e.id === l.event_id)?.title}` : ""}
+                        {l.repeat_id ? " · repeat" : ""}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <form action={refreshLaunch}>
+                        <input type="hidden" name="id" value={l.id} />
+                        <button type="submit" className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-ink-soft hover:text-ink">
+                          Update to this template
+                        </button>
+                      </form>
+                      {openIn(l.id) > 0 && (
+                        <form action={archiveLaunch}>
+                          <input type="hidden" name="id" value={l.id} />
+                          <button type="submit" className="text-xs font-semibold text-danger hover:underline">
+                            Archive open tasks
+                          </button>
+                        </form>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>

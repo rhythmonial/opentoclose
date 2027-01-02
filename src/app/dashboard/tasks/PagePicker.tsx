@@ -17,7 +17,9 @@ export function PagePicker({ groups, defaultValue, full = false }: { groups: { g
 
   useEffect(() => {
     if (!open) return;
-    search.current?.focus();
+    // Bring the list to the top of the screen so a phone keyboard doesn't cover it.
+    box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    search.current?.focus({ preventScroll: true });
     const close = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };

@@ -47,6 +47,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
         .select("id", { count: "exact", head: true })
         .eq("owner_id", data.user.id)
         .is("done_at", null)
+        .is("archived_at", null)
         .lt("due_date", new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }))
         .then(({ count }) => {
           if (!cancelled) setOverdueCount(count ?? 0);

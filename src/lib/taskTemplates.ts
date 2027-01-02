@@ -39,17 +39,25 @@ export function whenLabel(anchor: string, offset: number, afterTitle?: string) {
   return `${days} ${offset < 0 ? "before" : "after"} ${DATE_NAMES[anchor] ?? "launch"}`;
 }
 
+export const REPEATS: Record<string, string> = {
+  weekly: "Repeat weekly (same weekday)",
+  monthly: "Repeat monthly (same day)",
+  quarterly: "Repeat quarterly (same day)",
+  yearly: "Repeat yearly (same day)",
+};
+const MONTHS_STEP: Record<string, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+
 // The next launch of a repeating template after `ymd`: a week later, or the
-// same day of the next month (its last day when the month is shorter).
+// same day 1, 3 or 12 months on (that month's last day when it's shorter).
 export function nextRepeatDate(ymd: string, recurrence: string, monthDay: number | null) {
   const d = new Date(`${ymd}T12:00:00Z`);
   if (recurrence === "weekly") {
     d.setUTCDate(d.getUTCDate() + 7);
     return d.toISOString().slice(0, 10);
   }
+  const step = MONTHS_STEP[recurrence] ?? 1;
   const y = d.getUTCFullYear();
-  const m = d.getUTCMonth() + 1;
+  const m = d.getUTCMonth() + step; // 0-based month of the next launch
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const next = new Date(Date.UTC(y, m, Math.min(monthDay ?? d.getUTCDate(), last), 12));
-  return next.toISOString().slice(0, 10);
+  return new Date(Date.UTC(y, m, Math.min(monthDay ?? d.getUTCDate(), last), 12)).toISOString().slice(0, 10);
 }

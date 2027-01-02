@@ -14,6 +14,102 @@ export type Database = {
   }
   public: {
     Tables: {
+      expense_entries: {
+        Row: {
+          id: string
+          expense_id: string
+          month: string
+          amount_cents: number
+          note: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          expense_id?: string
+          month?: string
+          amount_cents?: number
+          note?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          expense_id?: string
+          month?: string
+          amount_cents?: number
+          note?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          id: string
+          owner_id: string
+          name: string
+          kind: string
+          amount_cents: number | null
+          due_day: number
+          notes: string
+          active: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          name?: string
+          kind?: string
+          amount_cents?: number | null
+          due_day?: number
+          notes?: string
+          active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          name?: string
+          kind?: string
+          amount_cents?: number | null
+          due_day?: number
+          notes?: string
+          active?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
+      task_template_launches: {
+        Row: {
+          id: string
+          owner_id: string
+          template_id: string
+          start_date: string
+          event_id: string | null
+          client_account_id: string | null
+          repeat_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          template_id?: string
+          start_date?: string
+          event_id?: string | null
+          client_account_id?: string | null
+          repeat_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          template_id?: string
+          start_date?: string
+          event_id?: string | null
+          client_account_id?: string | null
+          repeat_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       task_template_repeats: {
         Row: {
           id: string
@@ -433,6 +529,11 @@ export type Database = {
       }
       staff_tasks: {
         Row: {
+          archived_at: string | null
+          launch_id: string | null
+          template_item_id: string | null
+          expense_id: string | null
+          expense_month: string | null
           after_task_id: string | null
           after_days: number | null
           link: string | null
@@ -447,6 +548,11 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          archived_at?: string | null
+          launch_id?: string | null
+          template_item_id?: string | null
+          expense_id?: string | null
+          expense_month?: string | null
           after_task_id?: string | null
           after_days?: number | null
           link?: string | null
@@ -461,6 +567,11 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          archived_at?: string | null
+          launch_id?: string | null
+          template_item_id?: string | null
+          expense_id?: string | null
+          expense_month?: string | null
           after_task_id?: string | null
           after_days?: number | null
           link?: string | null
