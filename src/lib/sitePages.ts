@@ -48,6 +48,10 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/emails?view=drafting", label: "Drafting" },
     { href: "/dashboard/emails?view=canned", label: "Canned responses" },
   ],
+  "/dashboard/documents": [
+    { href: "/dashboard/documents?view=contracts", label: "Contracts" },
+    { href: "/dashboard/documents?view=company", label: "Company" },
+  ],
   "/dashboard/setups": [
     { href: "/dashboard/setups?view=projects", label: "Projects" },
     { href: "/dashboard/setups?view=deliverables", label: "Deliverables" },
@@ -116,7 +120,7 @@ export function sitePages(under: Record<string, { href: string; label: string }[
         { href: "/dashboard", label: "Dashboard" },
         { href: "/dashboard/tasks", label: "My Tasks" },
         { href: "/dashboard/emails", label: "Emails" },
-        { href: "/dashboard/documents", label: "Contracts" },
+        { href: "/dashboard/documents", label: "Files" },
         { href: "/dashboard/intake", label: "Forms" },
       ].flatMap(withTabs),
     },

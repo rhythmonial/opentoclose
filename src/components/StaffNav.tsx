@@ -150,7 +150,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
         {topLink("/dashboard", "Dashboard")}
         {topLink("/dashboard/tasks", "Tasks", overdueCount, `${overdueCount} overdue task${overdueCount === 1 ? "" : "s"}`)}
         {topLink("/dashboard/emails", "Emails")}
-        {isDev && topLink("/dashboard/documents", "Contracts")}
+        {isDev && topLink("/dashboard/documents", "Files")}
         {topLink("/dashboard/intake", "Forms")}
         {groups.map((g) => {
           const b = groupBadge(g.items);
@@ -205,7 +205,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
                 <div className="py-1">{topLink("/dashboard", "Dashboard")}</div>
                 <div className="py-1">{topLink("/dashboard/tasks", "Tasks", overdueCount)}</div>
                 <div className="py-1">{topLink("/dashboard/emails", "Emails")}</div>
-                {isDev && <div className="py-1">{topLink("/dashboard/documents", "Contracts")}</div>}
+                {isDev && <div className="py-1">{topLink("/dashboard/documents", "Files")}</div>}
                 <div className="py-1">{topLink("/dashboard/intake", "Forms")}</div>
               </div>
             </div>

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CompanySection } from "./CompanySection";
 import { createClient } from "@/lib/supabase/server";
 import { deleteLibraryDoc } from "./actions";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 
-export const metadata: Metadata = { title: "Contracts | OTC Setup with Josie" };
+export const metadata: Metadata = { title: "Files | OTC Setup with Josie" };
 
 type Row = {
   id: string;
@@ -21,9 +23,12 @@ type Row = {
   created_at: string;
 };
 
-// Content > Documents: the library of blank forms (state association forms
-// and brokerage forms) whose reviewed layouts get reused on new setups.
-export default async function DocumentsPage() {
+// HQ > Files: Contracts (the library of blank forms, state association and
+// brokerage, whose reviewed layouts get reused on new setups) and Company
+// (your own documents). The tab is in the address (?view=).
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ view?: string; folder?: string }> }) {
+  const sp = await searchParams;
+  const view = sp.view === "company" ? "company" : "contracts";
   const supabase = await createClient();
   const {
     data: { user },
@@ -31,6 +36,37 @@ export default async function DocumentsPage() {
   if (!user) redirect("/login");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (profile?.role !== "dev") redirect("/dashboard");
+  const tabs = (
+    <nav className="mt-5 flex gap-6 border-b border-border">
+      {(
+        [
+          ["contracts", "Contracts"],
+          ["company", "Company"],
+        ] as const
+      ).map(([key, label]) => (
+        <Link
+          key={key}
+          href={`/dashboard/documents?view=${key}`}
+          className={`border-b-2 px-1 pb-2 text-sm font-semibold ${
+            view === key ? "border-accent text-accent" : "border-transparent text-ink-soft hover:text-ink"
+          }`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (view === "company") {
+    return (
+      <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
+        <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Files</h1>
+        {tabs}
+        <div className="max-w-4xl">
+          <CompanySection folderId={sp.folder} />
+        </div>
+      </main>
+    );
+  }
 
   const { data } = await supabase
     .from("document_library")
@@ -135,8 +171,9 @@ export default async function DocumentsPage() {
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Contracts</h1>
-      <p className="mt-1 text-sm text-ink-soft">
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Files</h1>
+      {tabs}
+      <p className="mt-4 text-sm text-ink-soft">
         Blank forms you have already set up. Save a client&apos;s reviewed contract from their page (Contract
         Documents &rsaquo; Save to library), then apply it to other setups in the same state or brokerage.
       </p>

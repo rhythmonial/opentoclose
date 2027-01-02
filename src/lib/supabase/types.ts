@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      company_files: {
+        Row: {
+          id: string
+          parent_id: string | null
+          kind: string
+          name: string
+          storage_path: string | null
+          size_bytes: number | null
+          mime_type: string | null
+          note: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          parent_id?: string | null
+          kind: string
+          name: string
+          storage_path?: string | null
+          size_bytes?: number | null
+          mime_type?: string | null
+          note?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          parent_id?: string | null
+          kind?: string
+          name?: string
+          storage_path?: string | null
+          size_bytes?: number | null
+          mime_type?: string | null
+          note?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       canned_emails: {
         Row: {
           description: string

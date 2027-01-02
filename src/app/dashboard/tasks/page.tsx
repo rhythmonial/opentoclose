@@ -7,6 +7,7 @@ import { ClientPicker } from "@/components/ClientPicker";
 import { sitePages } from "@/lib/sitePages";
 import { easternYmd } from "@/lib/audits";
 import { REPEATS, whenLabel, whenValue } from "@/lib/taskTemplates";
+import { AddMenu } from "./AddMenu";
 import { ensureExpenseTasks } from "@/lib/expenses";
 import { runRepeatingLaunches } from "@/lib/templateLaunch";
 import { PagePicker } from "./PagePicker";
@@ -87,7 +88,7 @@ function EditPopover({ label, children }: { label: string; children: React.React
 export default async function MyTasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; template?: string; launched?: string }>;
+  searchParams: Promise<{ view?: string; template?: string; launched?: string; add?: string }>;
 }) {
   const me = await requireStaffPage();
   const params = await searchParams;
@@ -252,10 +253,13 @@ export default async function MyTasksPage({
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-7 sm:px-6 sm:py-9">
-      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">My Tasks</h1>
-
-      {view !== "templates" && (
-        <form action={addTask} className="mt-5 flex flex-wrap items-start gap-2 rounded-xl border border-border bg-surface p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">My Tasks</h1>
+        <AddMenu
+          initial={params.add === "task" || params.add === "template" ? params.add : null}
+          templates={templates ?? []}
+          taskForm={
+        <form action={addTask} className="mt-3 flex flex-wrap items-start gap-2 rounded-xl border border-border bg-surface p-3">
           <input name="title" required placeholder="Add a task" className={`${INPUT} min-w-[220px] flex-1`} />
           <input type="date" name="due_date" defaultValue={today} className={INPUT} aria-label="Due date" />
           {recurSelect("none")}
@@ -267,7 +271,9 @@ export default async function MyTasksPage({
             Add
           </button>
         </form>
-      )}
+          }
+        />
+      </div>
 
       {params.launched && view === "due" && (
         <div className="mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-semibold text-success">
@@ -299,7 +305,7 @@ export default async function MyTasksPage({
 
       {view === "due" &&
         (open.length === 0 ? (
-          <p className="mt-6 text-sm text-ink-faint">Nothing due. Add a task above or launch a template.</p>
+          <p className="mt-6 text-sm text-ink-faint">Nothing due. Use the + to add a task or launch a template.</p>
         ) : (
           groups
             .filter((g) => g.items.length > 0)
@@ -481,7 +487,7 @@ async function Templates({
             </form>
           </div>
 
-          <form action={launchTemplate} className="mt-5 rounded-xl border border-border bg-surface p-4">
+          <form id="launch" action={launchTemplate} className="mt-5 scroll-mt-24 rounded-xl border border-border bg-surface p-4">
             <input type="hidden" name="template_id" value={current.id} />
             <h3 className="text-[15px] font-bold text-ink">Launch</h3>
             <p className="mt-0.5 text-xs text-ink-soft">
