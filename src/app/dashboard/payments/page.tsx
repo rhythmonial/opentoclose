@@ -40,7 +40,7 @@ const intentOf = (c: Stripe.Charge) => (typeof c.payment_intent === "string" ? c
 export default async function PaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ group?: string; q?: string; year?: string; links?: string; new?: string }>;
+  searchParams: Promise<{ group?: string; q?: string; year?: string; links?: string; new?: string; older?: string }>;
 }) {
   await requireStaffPage(true);
   const sp = await searchParams;
@@ -140,9 +140,15 @@ export default async function PaymentsPage({
   ].sort((a, b) => b.at.localeCompare(a.at));
   const paid = shown.reduce((s, r) => s + r.amount_cents, 0);
   const refunded = shown.reduce((s, r) => s + r.refunded_cents, 0);
-  const href = (g: string, y: number | "all" = year) => {
+  // The three latest years show; older ones fold into an Older button
+  // (?older=1 shows them, with a Newer button to fold them back).
+  const recent = years.slice(0, 3);
+  const olderYears = years.slice(3);
+  const showOlder = olderYears.length > 0 && (sp.older === "1" || (typeof year === "number" && olderYears.includes(year)));
+  const href = (g: string, y: number | "all" = year, older = showOlder) => {
     const p = new URLSearchParams();
     if (y !== thisYear) p.set("year", String(y));
+    if (older) p.set("older", "1");
     if (g) p.set("group", g);
     if (q) p.set("q", q);
     const s = p.toString();
@@ -154,7 +160,16 @@ export default async function PaymentsPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold text-navy">Payments</h1>
         <div className="flex flex-wrap gap-1.5">
-          {[...years, "all" as const].map((y) => (
+          {[...(showOlder ? years : recent), ...(olderYears.length ? [showOlder ? ("newer" as const) : ("older" as const)] : []), "all" as const].map((y) =>
+            y === "older" || y === "newer" ? (
+              <Link
+                key={y}
+                href={y === "older" ? href(group, year, true) : href(group, typeof year === "number" && olderYears.includes(year) ? thisYear : year, false)}
+                className="rounded-lg border border-dashed border-border bg-surface px-3 py-1 text-sm font-semibold text-ink-soft hover:text-ink"
+              >
+                {y === "older" ? "Older" : "Newer"}
+              </Link>
+            ) : (
             <Link
               key={y}
               href={href(group, y)}
@@ -165,7 +180,8 @@ export default async function PaymentsPage({
             >
               {y === "all" ? "All" : y}
             </Link>
-          ))}
+            ),
+          )}
         </div>
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
