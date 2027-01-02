@@ -42,7 +42,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
     db.from("client_deliverables").select("id, title, due_date, client_account_id"),
     db.from("client_offboarding_notes").select("*").order("created_at"),
   ]);
-  const { data: canned } = await db.from("canned_emails").select("key, subject, body").in("key", Object.values(STEP_EMAIL).map((e) => e.key));
+  const { data: canned } = await db.from("canned_emails").select("key, subject, body, font").in("key", Object.values(STEP_EMAIL).map((e) => e.key));
   const cannedBy = new Map((canned ?? []).map((c) => [c.key!, c]));
   const account = new Map((accounts ?? []).map((a) => [a.id, a]));
   const deliverable = new Map((deliverables ?? []).map((d) => [d.id, d]));
@@ -78,7 +78,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
       hours_used: `${(used.get(accountId) ?? 0).toFixed(1)} hours`,
       hours_purchased: `${Number(a.hours_purchased).toFixed(1)} hours`,
     });
-    return { label: e.label, to, cc, subject: fillCanned(c.subject, values), body: fillCanned(c.body, values) };
+    return { label: e.label, to, cc, subject: fillCanned(c.subject, values), body: fillCanned(c.body, values), font: c.font };
   };
 
   return (
@@ -170,6 +170,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                               cc={email.cc}
                               subject={email.subject}
                               body={email.body}
+                              font={email.font}
                               title={`${email.label}: ${s.label}`}
                               className="flex h-6 w-6 items-center justify-center rounded-md text-accent hover:bg-accent/10"
                             >

@@ -4,13 +4,9 @@ import { useState } from "react";
 import { emailHtml, emailPlain } from "@/lib/auditEmails";
 import { mailtoHref } from "@/lib/cannedFill";
 
-// True when the email has linked words or bold, which a mail app can't take
-// from a link: those are copied for pasting instead.
-export const hasFormatting = (body: string) => /\*\*.+?\*\*|\[[^\]]+\]\([^)]+\)/.test(body);
-
-// Opens the email in your email app with the To, Cc and subject filled in.
-// A plain email goes in whole; one with linked words or bold is copied
-// first (formatted) so you paste it in with the links on their words.
+// Copies the email, formatted (its font, colors, headings and linked words),
+// and opens your email app with the To, Cc and subject filled in, to paste it
+// in. If it can't be copied, the email goes in whole as plain text.
 export function SendEmailButton({
   to,
   cc,
@@ -18,9 +14,11 @@ export function SendEmailButton({
   body,
   className,
   title,
+  font = "site",
   children,
 }: {
   title?: string;
+  font?: string;
   to: string[];
   cc: string[];
   subject: string;
@@ -31,15 +29,11 @@ export function SendEmailButton({
   const [note, setNote] = useState<string | null>(null);
 
   async function send() {
-    if (!hasFormatting(body)) {
-      window.location.href = mailtoHref(to, cc, subject, body);
-      return;
-    }
     try {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
         await navigator.clipboard.write([
           new ClipboardItem({
-            "text/html": new Blob([emailHtml(body)], { type: "text/html" }),
+            "text/html": new Blob([emailHtml(body, font)], { type: "text/html" }),
             "text/plain": new Blob([emailPlain(body)], { type: "text/plain" }),
           }),
         ]);

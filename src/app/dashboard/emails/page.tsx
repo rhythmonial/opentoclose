@@ -9,7 +9,6 @@ import { ValueDetails } from "@/components/ValueDetails";
 import { DraftEmail } from "./DraftEmail";
 import { addCannedEmail, deleteCannedEmail, updateCannedEmail } from "./actions";
 import { CannedEditor, type LinkGroup } from "./CannedEditor";
-import { sitePages } from "@/lib/sitePages";
 import { MERGE_LINKS, siteUrl } from "@/lib/cannedFill";
 
 export const metadata: Metadata = { title: "Emails | OTC Setup with Josie" };
@@ -55,37 +54,77 @@ export default async function EmailsPage({
   const categories = [...ORDER.filter((c) => emails.some((e) => e.category === c)), ...new Set(emails.map((e) => e.category).filter((c) => !ORDER.includes(c)))];
   const sections = [...new Set([...categories, "Other"])];
 
-  // Links to insert: the merge links, the client portal, open events'
-  // pages, and every page of the site.
+  // Links to insert, by what they're for. Only pages clients can open, plus
+  // (to look over) the links in the emails the site sends you.
   let links: LinkGroup[] = [];
   if (view === "canned") {
-    const [{ data: eventRows }, { data: eventDates }] = await Promise.all([
+    const [{ data: eventRows }, { data: eventDates }, { data: forms }, { data: payLinks }] = await Promise.all([
       db.from("events").select("slug, title, chosen_date_id, duration_minutes"),
       db.from("event_dates").select("id, starts_at"),
+      db.from("intake_forms").select("id, title").eq("active", true).order("title"),
+      db.from("payment_links").select("url, description, amount_cents, kind").eq("active", true).is("audit_id", null).order("created_at", { ascending: false }),
     ]);
     const nowMs = Date.parse(new Date().toISOString());
     const openEvents = (eventRows ?? []).filter((e) => {
       const at = (eventDates ?? []).find((d) => d.id === e.chosen_date_id)?.starts_at;
       return !at || Date.parse(at) + e.duration_minutes * 60_000 > nowMs;
     });
-    const site = sitePages();
+    const merge = (key: string) => MERGE_LINKS.find((l) => l.key === key)!;
+    const item = (url: string, label: string, depth = 0) => ({ url, label, depth });
     links = [
-      { group: "Filled in for each email", links: MERGE_LINKS.map((l) => ({ url: `{{${l.key}}}`, label: l.label, depth: 0 })) },
+      {
+        group: "Intake forms",
+        links: [item(siteUrl("/portal"), "Their portal (lists their forms)"), ...(forms ?? []).map((f) => item(siteUrl(`/portal/forms/${f.id}`), f.title, 1))],
+      },
+      {
+        group: "Payment links",
+        links: [
+          ...["payment_link", "upsell_link", "hourly_link", "bundle_link"].map((k) => item(`{{${k}}}`, `${merge(k).label}, filled in per audit`)),
+          ...(payLinks ?? []).map((l) => item(l.url, `${l.description} (${(l.amount_cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })})`)),
+        ],
+      },
+      {
+        group: "Sales pages",
+        links: [
+          item(siteUrl("/"), "Home"),
+          item(siteUrl("/pricing"), "Pricing"),
+          item(siteUrl("/audit"), "$55 OTC Audit"),
+          item(siteUrl("/new-setup"), "New OTC Setup"),
+          item(siteUrl("/existing-setup"), "Existing OTC Setup"),
+          item(siteUrl("/founding"), "Founding Group application"),
+          item(siteUrl("/alumni"), "OTC Alumni Program"),
+          item(siteUrl("/consultants"), "OTC Consultant Early Access"),
+          item(siteUrl("/about"), "About"),
+        ],
+      },
+      { group: "Event registration", links: openEvents.map((e) => item(siteUrl(`/events/${e.slug}`), e.title)) },
       {
         group: "Client portal",
         links: [
-          { url: siteUrl("/portal"), label: "Portal home", depth: 0 },
-          { url: siteUrl("/portal/initiation"), label: "Setup Initiation", depth: 1 },
-          { url: siteUrl("/portal/forms"), label: "Intake forms", depth: 1 },
-          { url: siteUrl("/portal/feedback"), label: "Feedback", depth: 1 },
-          { url: siteUrl("/support"), label: "Support", depth: 1 },
+          item(siteUrl("/portal"), "Portal home"),
+          item(siteUrl("/portal/initiation"), "Setup Initiation", 1),
+          item(siteUrl("/portal/feedback"), "Feedback", 1),
+          item(siteUrl("/support"), "Support", 1),
+          item("{{report_link}}", `${merge("report_link").label}, filled in per audit`),
+          item("{{video_link}}", `${merge("video_link").label}, filled in per audit`),
         ],
       },
-      ...(openEvents.length ? [{ group: "Events", links: openEvents.map((e) => ({ url: siteUrl(`/events/${e.slug}`), label: e.title, depth: 0 })) }] : []),
-      ...[...site.slice(-1), ...site.slice(0, -1)].map((g) => ({ group: g.group, links: g.pages.map((p) => ({ url: siteUrl(p.href), label: p.label, depth: p.depth })) })),
-    ];
+      { group: "Policies", links: [item(siteUrl("/terms"), "Terms"), item(siteUrl("/privacy"), "Privacy")] },
+      {
+        group: "In the emails sent to you",
+        links: [
+          item(siteUrl("/admin/audits/[audit]"), "The audit (new audit request, setup paid, audit invoice paid)"),
+          item(siteUrl("/dashboard/clients/[client]"), "The client (set up request, owner details, Setup Initiation, invoice paid)"),
+          item(siteUrl("/dashboard/clients"), "Clients (founding application, hours expiring)"),
+          item(siteUrl("/dashboard"), "Dashboard (support questions and replies)"),
+          item(siteUrl("/dashboard/intake?form=[form]"), "The intake form's answers (intake form in)"),
+          item(siteUrl("/dashboard/offboarding?view=feedback"), "Feedback (client feedback in)"),
+          item(siteUrl("/dashboard/contacts?source=[program]"), "Contacts from a program (program sign-up)"),
+          item(siteUrl("/dashboard/payments"), "Payments (invoice paid, no client found)"),
+        ],
+      },
+    ].filter((g) => g.links.length > 0);
   }
-
   let clients: DraftClient[] = [];
   if (view === "drafting") {
     const [directory, { data: accounts }, { data: members }, { data: log }] = await Promise.all([
@@ -191,6 +230,7 @@ export default async function EmailsPage({
                           category={e.category}
                           subject={e.subject}
                           body={e.body}
+                          font={e.font}
                           sections={sections}
                           links={links}
                           action={updateCannedEmail}

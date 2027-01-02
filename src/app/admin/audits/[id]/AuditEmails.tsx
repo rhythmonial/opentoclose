@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { emailHtml, emailPlain, fillAuditEmail, type AuditEmailFields } from "@/lib/auditEmails";
 
-export type AuditTemplate = { key: string; label: string; subject: string; body: string };
+export type AuditTemplate = { key: string; label: string; subject: string; body: string; font?: string };
 import { EmailDraftLink } from "@/components/EmailDraftLink";
 import { logEmailSent, resetEmailDraft, saveEmailDraft } from "./emailActions";
 
@@ -34,7 +34,7 @@ const when = (iso: string) =>
     minute: "2-digit",
   });
 
-function Preview({ to, cc, subject, body }: { to: string | null; cc: string | null; subject: string; body: string }) {
+function Preview({ to, cc, subject, body, font }: { to: string | null; cc: string | null; subject: string; body: string; font?: string }) {
   return (
     <div className="rounded-lg border border-border-soft bg-bg p-4 text-sm text-ink">
       <div className="flex flex-col gap-0.5 border-b border-border-soft pb-3 text-xs text-ink-soft">
@@ -53,7 +53,7 @@ function Preview({ to, cc, subject, body }: { to: string | null; cc: string | nu
           <span className="font-semibold text-ink">{subject}</span>
         </div>
       </div>
-      <div className="pt-3" dangerouslySetInnerHTML={{ __html: emailHtml(body) }} />
+      <div className="pt-3" dangerouslySetInnerHTML={{ __html: emailHtml(body, font) }} />
     </div>
   );
 }
@@ -140,7 +140,7 @@ export function AuditEmails({
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
         await navigator.clipboard.write([
           new ClipboardItem({
-            "text/html": new Blob([emailHtml(current.body)], { type: "text/html" }),
+            "text/html": new Blob([emailHtml(current.body, template?.font)], { type: "text/html" }),
             "text/plain": new Blob([emailPlain(current.body)], { type: "text/plain" }),
           }),
         ]);
@@ -213,7 +213,7 @@ export function AuditEmails({
             </button>
           </div>
           {edited && <p className="-mt-2 text-xs text-ink-faint">Edited and saved. It stays until you send it or reset it.</p>}
-          <Preview to={email} cc={cc ?? null} subject={current.subject} body={current.body} />
+          <Preview to={email} cc={cc ?? null} subject={current.subject} body={current.body} font={template?.font} />
         </>
       )}
 
@@ -263,7 +263,7 @@ export function AuditEmails({
                 <span className="block text-xs text-ink-faint">{when(h.sent_at)}</span>
               </summary>
               <div className="p-3 pt-0">
-                <Preview to={h.to_email} cc={h.cc_email} subject={h.subject} body={h.body} />
+                <Preview to={h.to_email} cc={h.cc_email} subject={h.subject} body={h.body} font={templates.find((t) => t.key === h.template_key)?.font} />
               </div>
             </details>
           ))}

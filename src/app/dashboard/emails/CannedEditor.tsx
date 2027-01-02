@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { emailHtml } from "@/lib/auditEmails";
+import { EMAIL_COLORS, emailHtml } from "@/lib/auditEmails";
 import { MERGE_FIELDS } from "@/lib/cannedFill";
 
 export type LinkGroup = { group: string; links: { url: string; label: string; depth: number }[] };
@@ -20,6 +20,7 @@ export function CannedEditor({
   category = "",
   subject: startSubject = "",
   body: startBody = "",
+  font: startFont = "site",
   sections,
   links,
   action,
@@ -32,6 +33,7 @@ export function CannedEditor({
   category?: string;
   subject?: string;
   body?: string;
+  font?: string;
   sections: string[];
   links: LinkGroup[];
   action: (form: FormData) => Promise<void>;
@@ -49,6 +51,7 @@ export function CannedEditor({
   const [linkText, setLinkText] = useState("");
   const [linkQuery, setLinkQuery] = useState("");
   const [preview, setPreview] = useState(false);
+  const [font, setFont] = useState(startFont);
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   // Where the cursor was: which box, and the selection in it.
@@ -76,6 +79,51 @@ export function CannedEditor({
       el?.focus();
       el?.setSelectionRange(at, at);
     });
+  }
+
+  // Formatting works on the email's selected words (or lines).
+  function bodySelection() {
+    const el = bodyRef.current;
+    const start = el?.selectionStart ?? cursor.current.start;
+    const end = el?.selectionEnd ?? cursor.current.end;
+    return { start: Math.min(start, body.length), end: Math.min(end, body.length) };
+  }
+
+  function setBodyKeep(next: string, start: number, end: number) {
+    setBody(next);
+    cursor.current = { field: "body", start, end };
+    requestAnimationFrame(() => {
+      bodyRef.current?.focus();
+      bodyRef.current?.setSelectionRange(start, end);
+    });
+  }
+
+  function wrap(before: string, after: string, placeholder: string) {
+    const { start, end } = bodySelection();
+    const words = body.slice(start, end) || placeholder;
+    const next = body.slice(0, start) + before + words + after + body.slice(end);
+    setBodyKeep(next, start + before.length, start + before.length + words.length);
+  }
+
+  const PREFIX = /^(#{1,3}\s+|\s*[-*]\s+|\s*\d+[.)]\s+)/;
+  function lines(kind: "h1" | "h2" | "h3" | "ul" | "ol") {
+    const { start, end } = bodySelection();
+    const from = body.lastIndexOf("\n", start - 1) + 1;
+    const nl = body.indexOf("\n", end);
+    const to = nl === -1 ? body.length : nl;
+    const chosen = body.slice(from, to).split("\n");
+    const mark = (i: number) => (kind === "h1" ? "# " : kind === "h2" ? "## " : kind === "h3" ? "### " : kind === "ul" ? "- " : `${i + 1}. `);
+    const has = (line: string) =>
+      kind === "ul" ? /^\s*[-*]\s+/.test(line) : kind === "ol" ? /^\s*\d+[.)]\s+/.test(line) : line.startsWith(mark(0)) && !line.startsWith(mark(0) + "#");
+    const all = chosen.every((l) => !l.trim() || has(l));
+    const changed = chosen.map((l, i) => (!l.trim() ? l : all ? l.replace(PREFIX, "") : mark(i) + l.replace(PREFIX, ""))).join("\n");
+    setBodyKeep(body.slice(0, from) + changed + body.slice(to), from, from + changed.length);
+  }
+
+  function format(kind: "bold" | "italic" | "h1" | "h2" | "h3" | "ul" | "ol") {
+    if (kind === "bold") wrap("**", "**", "bold words");
+    else if (kind === "italic") wrap("*", "*", "italic words");
+    else lines(kind);
   }
 
   function insertPick() {
@@ -154,19 +202,73 @@ export function CannedEditor({
         onSelect={remember}
         onFocus={remember}
         placeholder="Subject"
+
         aria-label="Subject"
         className={INPUT}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1">
+        {(
+          [
+            ["B", "Bold", "font-bold", "bold"],
+            ["I", "Italic", "italic", "italic"],
+            ["H1", "Big heading", "font-bold", "h1"],
+            ["H2", "Heading", "font-bold", "h2"],
+            ["H3", "Small heading", "font-bold", "h3"],
+            ["\u2022 List", "Bulleted list", "", "ul"],
+            ["1. List", "Numbered list", "", "ol"],
+          ] as const
+        ).map(([text, title, style, kind]) => (
+          <button
+            key={title}
+            type="button"
+            title={`${title} (select the words or lines first)`}
+            disabled={preview}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => format(kind)}
+            className={`rounded-md border border-border px-2 py-1 text-xs text-ink-soft hover:text-ink disabled:opacity-40 ${style}`}
+          >
+            {text}
+          </button>
+        ))}
         <button
           type="button"
-          onClick={() => insert("bold words", ["**", "**"])}
-          title="Bold (select words first)"
-          className="rounded-md border border-border px-2 py-1 text-xs font-bold text-ink-soft hover:text-ink"
+          title="Lighter blue (select the words first)"
+          disabled={preview}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => wrap("[", "]{light}", "light blue words")}
+          className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-ink-soft hover:text-ink disabled:opacity-40"
         >
-          B
+          <span className="h-3 w-3 rounded-full" style={{ background: EMAIL_COLORS.light }} aria-hidden />
+          Light blue
         </button>
+        <select value={font} onChange={(e) => setFont(e.target.value)} aria-label="Font" className={`${INPUT} py-1 text-xs`}>
+          <option value="site">Site font (Josefin Sans)</option>
+          <option value="verdana">Verdana</option>
+        </select>
+        <button type="button" onClick={() => setPreview(!preview)} className="ml-auto text-xs font-semibold text-ink-soft hover:text-ink">
+          {preview ? "Write" : "Preview"}
+        </button>
+      </div>
+      {preview ? (
+        <div className="rounded-lg border border-border bg-white p-3" dangerouslySetInnerHTML={{ __html: emailHtml(body, font) }} />
+      ) : (
+        <textarea
+          ref={bodyRef}
+          name="body"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onSelect={remember}
+          onFocus={remember}
+          rows={12}
+          placeholder="Email (select words and use the buttons above, or type markdown)"
+          aria-label="Email"
+          className={`${INPUT} font-mono text-[13px]`}
+        />
+      )}
+      {preview && <input type="hidden" name="body" value={body} />}
+      <input type="hidden" name="font" value={font} />
+      <div className="flex flex-wrap items-center gap-2">
         <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Merge field" className={`${INPUT} py-1 text-xs`}>
           <option value="">Merge field or link&hellip;</option>
           <option value={LINK}>Link&hellip;</option>
@@ -185,9 +287,6 @@ export function CannedEditor({
             Insert
           </button>
         )}
-        <button type="button" onClick={() => setPreview(!preview)} className="ml-auto text-xs font-semibold text-ink-soft hover:text-ink">
-          {preview ? "Write" : "Preview"}
-        </button>
       </div>
 
       {pick === LINK && (
@@ -231,23 +330,6 @@ export function CannedEditor({
         </div>
       )}
 
-      {preview ? (
-        <div className="rounded-lg border border-border bg-bg p-3 text-sm text-ink" dangerouslySetInnerHTML={{ __html: emailHtml(body) }} />
-      ) : (
-        <textarea
-          ref={bodyRef}
-          name="body"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          onSelect={remember}
-          onFocus={remember}
-          rows={12}
-          placeholder="Email (markdown: **bold**, [linked words](address))"
-          aria-label="Email"
-          className={`${INPUT} font-mono text-[13px]`}
-        />
-      )}
-      {preview && <input type="hidden" name="body" value={body} />}
 
       <div className="flex items-center justify-end gap-4">
         {onDelete && (

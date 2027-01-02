@@ -22,6 +22,7 @@ export async function addCannedEmail(form: FormData) {
     category: str(form, "category", 100) || "Other",
     subject: str(form, "subject", 500),
     body: str(form, "body"),
+    font: str(form, "font") === "verdana" ? "verdana" : "site",
     sort_order: 100,
   });
   refresh();
@@ -39,6 +40,7 @@ export async function updateCannedEmail(form: FormData) {
       label,
       subject: str(form, "subject", 500),
       body: str(form, "body"),
+      font: str(form, "font") === "verdana" ? "verdana" : "site",
       category: str(form, "category", 100) || "Other",
       updated_at: new Date().toISOString(),
     })

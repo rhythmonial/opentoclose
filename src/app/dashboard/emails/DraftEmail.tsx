@@ -4,9 +4,9 @@ import { useState } from "react";
 import { setUrlParam } from "@/lib/urlState";
 import { emailHtml } from "@/lib/auditEmails";
 import { cannedValues, fillCanned as fill } from "@/lib/cannedFill";
-import { SendEmailButton, hasFormatting } from "@/components/SendEmailButton";
+import { SendEmailButton } from "@/components/SendEmailButton";
 
-export type DraftTemplate = { id: string; category: string; label: string; subject: string; body: string };
+export type DraftTemplate = { id: string; category: string; label: string; subject: string; body: string; font: string };
 export type DraftClient = {
   id: string;
   name: string;
@@ -155,7 +155,7 @@ export function DraftEmail({
                   <span className="font-semibold">Subject:</span> <span className="text-ink">{subject}</span>
                 </div>
               </div>
-              <div className="mt-3" dangerouslySetInnerHTML={{ __html: emailHtml(body) }} />
+              <div className="mt-3" dangerouslySetInnerHTML={{ __html: emailHtml(body, template.font) }} />
             </div>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
@@ -181,15 +181,13 @@ export function DraftEmail({
             >
               {editing ? "Preview" : "Edit"}
             </button>
-            <SendEmailButton to={person?.email ? [person.email] : []} cc={cc} subject={subject} body={body} className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+            <SendEmailButton to={person?.email ? [person.email] : []} cc={cc} subject={subject} body={body} font={template.font} className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
               Send
             </SendEmailButton>
           </div>
-          {hasFormatting(body) && (
-            <p className="mt-2 text-right text-[11px] text-ink-faint">
-              This one has linked words, so Send copies it and opens the email with To, Cc and subject filled in. Paste it in (Ctrl or &#8984; V).
-            </p>
-          )}
+          <p className="mt-2 text-right text-[11px] text-ink-faint">
+            Send copies the email (with its font, colors and linked words) and opens your email app with To, Cc and subject filled in. Paste it in (Ctrl or &#8984; V).
+          </p>
         </div>
       )}
     </div>

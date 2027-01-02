@@ -163,34 +163,95 @@ export function fillAuditEmail(text: string, f: AuditEmailFields) {
     .replace(/\{\{(\w+)\}\}/g, (all, key: string) => values[key] ?? all);
 }
 
-// The email as formatted text for pasting: paragraphs, with [words](url)
-// as links on those words, in Verdana.
+// The email as formatted text for pasting, from its markdown: **bold**,
+// *italic*, [words](address) links, [words]{light} in the lighter blue,
+// # / ## / ### headings, and - or 1. lists. Dark blue text, in the site's
+// font or Verdana.
+export type EmailFont = "site" | "verdana";
+export const EMAIL_COLORS = { dark: "#00275e", light: "#597ea2" } as const;
+const FONTS: Record<EmailFont, string> = {
+  site: "font-family:'Josefin Sans',Verdana,Geneva,sans-serif;font-size:14px",
+  verdana: "font-family:Verdana,Geneva,sans-serif;font-size:13px",
+};
 const LINK = /\[([^\]]+)\]\((\S+?)\)/g;
-const MARKUP = /\*\*(.+?)\*\*|\[([^\]]+)\]\((\S+?)\)/g;
+const INLINE =
+  /\*\*(.+?)\*\*|\[([^\]]+)\]\((\S+?)\)|\[([^\]]+)\]\{(light|dark)\}|(?<![*\w])\*(?![\s*])(.+?)(?<![\s*])\*(?![*\w])|(?<![\w])_(?![\s_])(.+?)(?<![\s_])_(?![\w])/g;
+const HEADING = /^(#{1,3})\s+(.*)$/;
+const BULLET = /^\s*[-*]\s+(.*)$/;
+const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+const HEADING_SIZE = ["20px", "17px", "15px"];
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// How many list lines come right before line i.
+const countBack = (lines: string[], i: number, re: RegExp) => {
+  let n = 0;
+  while (i - n - 1 >= 0 && re.test(lines[i - n - 1])) n++;
+  return n;
+};
 
-export function emailHtml(text: string): string {
-  const inline = (line: string) => {
-    let out = "";
-    let last = 0;
-    for (const m of line.matchAll(MARKUP)) {
-      out += esc(line.slice(last, m.index));
-      if (m[1] !== undefined) out += `<b>${esc(m[1])}</b>`;
+function inline(line: string): string {
+  let out = "";
+  let last = 0;
+  for (const m of line.matchAll(INLINE)) {
+    out += esc(line.slice(last, m.index));
+    if (m[1] !== undefined) out += `<b>${inline(m[1])}</b>`;
+    else if (m[2] !== undefined)
       // A link that isn't made yet (still a [placeholder]) stays plain text.
-      else out += /^https?:\/\//.test(m[3]) ? `<a href="${esc(m[3])}">${esc(m[2])}</a>` : esc(m[2]);
-      last = (m.index ?? 0) + m[0].length;
+      out += /^https?:\/\//.test(m[3]) ? `<a href="${esc(m[3])}" style="color:${EMAIL_COLORS.dark}">${inline(m[2])}</a>` : inline(m[2]);
+    else if (m[4] !== undefined) out += `<span style="color:${EMAIL_COLORS[m[5] as "light" | "dark"]}">${inline(m[4])}</span>`;
+    else out += `<i>${inline(m[6] ?? m[7])}</i>`;
+    last = (m.index ?? 0) + m[0].length;
+  }
+  return out + esc(line.slice(last));
+}
+
+export function emailHtml(text: string, font: EmailFont | string = "verdana"): string {
+  type Block = { html: string; gap: boolean };
+  const blocks: Block[] = [];
+  const lines = text.replace(/\r/g, "").split("\n");
+  let gap = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) {
+      gap = true;
+      continue;
     }
-    return out + esc(line.slice(last));
-  };
-  const paras = text
-    .replace(/\r/g, "")
-    .split(/\n{2,}/)
-    .map((p) => p.split("\n").map(inline).join("<br>"))
-    // Blank lines, not paragraph margins: mail apps drop the margins on paste.
-    .join("<br><br>");
-  return `<div style="font-family:Verdana,Geneva,sans-serif;font-size:13px;line-height:1.5">${paras}</div>`;
+    const h = line.match(HEADING);
+    const listKind = BULLET.test(line) ? "ul" : NUMBERED.test(line) ? "ol" : null;
+    if (h) {
+      blocks.push({ html: `<div style="font-size:${HEADING_SIZE[h[1].length - 1]};font-weight:bold">${inline(h[2])}</div>`, gap });
+    } else if (listKind) {
+      const re = listKind === "ul" ? BULLET : NUMBERED;
+      const items: string[] = [];
+      while (i + 1 < lines.length && re.test(lines[i + 1])) i++;
+      for (const l of lines.slice(i - countBack(lines, i, re), i + 1)) items.push(`<li>${inline(l.match(re)![1])}</li>`);
+      blocks.push({ html: `<${listKind} style="margin:0;padding-left:24px">${items.join("")}</${listKind}>`, gap });
+    } else {
+      const para = [line];
+      while (i + 1 < lines.length && lines[i + 1].trim() && !HEADING.test(lines[i + 1]) && !BULLET.test(lines[i + 1]) && !NUMBERED.test(lines[i + 1])) para.push(lines[++i]);
+      blocks.push({ html: para.map(inline).join("<br>"), gap });
+    }
+    gap = false;
+  }
+  // Blank lines, not margins, between paragraphs: mail apps drop margins on
+  // paste. Headings and lists are blocks, so they need no extra line.
+  const html = blocks
+    .map((b, n) => {
+      if (n === 0) return b.html;
+      const prevBlock = /^<(div|ul|ol)/.test(blocks[n - 1].html);
+      const thisBlock = /^<(div|ul|ol)/.test(b.html);
+      const sep = b.gap ? (prevBlock || thisBlock ? "<br>" : "<br><br>") : prevBlock || thisBlock ? "" : "<br>";
+      return sep + b.html;
+    })
+    .join("");
+  return `<div style="${FONTS[(font as EmailFont) in FONTS ? (font as EmailFont) : "verdana"]};line-height:1.5;color:${EMAIL_COLORS.dark}">${html}</div>`;
 }
 
 // The same email as plain text (for apps that don't take formatted text).
 export const emailPlain = (text: string) =>
-  text.replace(/\*\*(.+?)\*\*/g, "$1").replace(LINK, (_all, words: string, url: string) => `${words} (${url})`);
+  text
+    .replace(/^#{1,3}\s+/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\[([^\]]+)\]\{(?:light|dark)\}/g, "$1")
+    .replace(LINK, (_all, words: string, url: string) => `${words} (${url})`)
+    .replace(/(?<![*\w])\*(?![\s*])(.+?)(?<![\s*])\*(?![*\w])/g, "$1")
+    .replace(/(?<![\w])_(?![\s_])(.+?)(?<![\s_])_(?![\w])/g, "$1");
