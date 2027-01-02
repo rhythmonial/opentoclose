@@ -16,12 +16,36 @@ async function dev() {
 }
 const refresh = () => revalidatePath("/dashboard/documents");
 
+// The next place at the end of a folder (or of the folders).
+async function nextOrder(supabase: Awaited<ReturnType<typeof createClient>>, parentId: string | null) {
+  const q = supabase.from("company_files").select("sort_order").order("sort_order", { ascending: false }).limit(1);
+  const { data } = await (parentId ? q.eq("parent_id", parentId) : q.is("parent_id", null)).maybeSingle();
+  return (data?.sort_order ?? 0) + 1;
+}
+
+// A folder (at the top) or a placeholder (in a folder).
 export async function addCompanyItem(form: FormData) {
   const kind = str(form, "kind") === "placeholder" ? "placeholder" : "folder";
   const name = str(form, "name");
-  if (!(await dev()) || !name) return;
+  const parent_id = kind === "folder" ? null : parentOf(form);
+  if (!(await dev()) || !name || (kind === "placeholder" && !parent_id)) return;
   const supabase = await createClient();
-  await supabase.from("company_files").insert({ kind, name, parent_id: parentOf(form), note: str(form, "note", 1000) });
+  await supabase
+    .from("company_files")
+    .insert({ kind, name, parent_id, note: str(form, "note", 1000), sort_order: await nextOrder(supabase, parent_id) });
+  refresh();
+}
+
+// Drag and drop: the documents and placeholders of a folder, in their new
+// order (one dragged in from another folder moves here).
+export async function orderCompanyItems(folderId: string, ids: string[]) {
+  if (!(await dev()) || !UUID.test(folderId) || !ids.every((i) => UUID.test(i))) return;
+  const supabase = await createClient();
+  const { data: folder } = await supabase.from("company_files").select("kind").eq("id", folderId).maybeSingle();
+  if (folder?.kind !== "folder") return;
+  for (const [i, id] of ids.entries()) {
+    await supabase.from("company_files").update({ parent_id: folderId, sort_order: i + 1 }).eq("id", id).neq("kind", "folder");
+  }
   refresh();
 }
 
@@ -46,6 +70,8 @@ export async function recordCompanyFile(file: {
 }): Promise<{ ok: boolean; error?: string }> {
   if (!(await dev())) return { ok: false, error: "Only you can add company files." };
   if (!file.path.startsWith("company/")) return { ok: false, error: "That upload didn't go through." };
+  const parentId = file.parentId && UUID.test(file.parentId) ? file.parentId : null;
+  if (!parentId && !file.placeholderId) return { ok: false, error: "Pick a folder for it." };
   const supabase = await createClient();
   const fields = { storage_path: file.path, size_bytes: file.size, mime_type: file.mime.slice(0, 200), updated_at: new Date().toISOString() };
   const { error } =
@@ -55,7 +81,8 @@ export async function recordCompanyFile(file: {
           ...fields,
           kind: "file",
           name: file.name.slice(0, 200),
-          parent_id: file.parentId && UUID.test(file.parentId) ? file.parentId : null,
+          parent_id: parentId,
+          sort_order: await nextOrder(supabase, parentId),
         });
   refresh();
   return error ? { ok: false, error: error.message } : { ok: true };

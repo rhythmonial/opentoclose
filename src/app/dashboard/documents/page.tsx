@@ -26,7 +26,7 @@ type Row = {
 // HQ > Files: Contracts (the library of blank forms, state association and
 // brokerage, whose reviewed layouts get reused on new setups) and Company
 // (your own documents). The tab is in the address (?view=).
-export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ view?: string; folder?: string }> }) {
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ view?: string; open?: string }> }) {
   const sp = await searchParams;
   const view = sp.view === "company" ? "company" : "contracts";
   const supabase = await createClient();
@@ -62,7 +62,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Files</h1>
         {tabs}
         <div className="max-w-4xl">
-          <CompanySection folderId={sp.folder} />
+          <CompanySection open={sp.open} />
         </div>
       </main>
     );

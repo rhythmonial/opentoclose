@@ -10,12 +10,16 @@ export function CompanyUpload({
   parentId,
   placeholderId = null,
   label = "Upload",
+  title,
   className = "rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink",
+  onDone,
 }: {
   parentId: string | null;
   placeholderId?: string | null;
-  label?: string;
+  label?: React.ReactNode;
+  title?: string;
   className?: string;
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -23,6 +27,7 @@ export function CompanyUpload({
 
   async function upload(files: FileList) {
     setError(null);
+    let failed = false;
     const db = createClient();
     for (const file of Array.from(files)) {
       setBusy(`Uploading ${file.name}…`);
@@ -31,22 +36,25 @@ export function CompanyUpload({
       const { error: upErr } = await db.storage.from("company-files").upload(path, file, { contentType: file.type || undefined });
       if (upErr) {
         setError(upErr.message);
+        failed = true;
         break;
       }
       const res = await recordCompanyFile({ parentId, placeholderId, name: file.name, path, size: file.size, mime: file.type });
       if (!res.ok) {
         setError(res.error ?? "Couldn't save that file.");
+        failed = true;
         break;
       }
     }
     setBusy(null);
     router.refresh();
+    if (!failed) onDone?.();
   }
 
   return (
     <span className="inline-flex flex-col">
-      <label className={`cursor-pointer ${className}`}>
-        {busy ?? label}
+      <label title={busy ?? title} aria-label={title} className={`cursor-pointer ${busy ? "opacity-60" : ""} ${className}`}>
+        {busy && typeof label === "string" ? busy : label}
         <input
           type="file"
           multiple={!placeholderId}

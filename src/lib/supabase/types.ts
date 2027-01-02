@@ -37,6 +37,7 @@ export type Database = {
       }
       company_files: {
         Row: {
+          sort_order: number
           id: string
           parent_id: string | null
           kind: string
@@ -49,6 +50,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          sort_order?: number
           id?: string
           parent_id?: string | null
           kind: string
@@ -61,6 +63,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          sort_order?: number
           id?: string
           parent_id?: string | null
           kind?: string
