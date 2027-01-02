@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
 import { easternYmd } from "@/lib/audits";
 import { groupGrowth } from "@/lib/groupGrowth";
+import { eventWhen } from "@/lib/events";
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from "@/lib/socials";
 import {
   addMember,
@@ -43,9 +44,9 @@ const fmtGain = (n: number | null) => (n === null ? "–" : `${n > 0 ? "+" : ""}
 export default async function SocialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; month?: string; event?: string }>;
+  searchParams: Promise<{ tab?: string; month?: string; event?: string; view?: string; day?: string }>;
 }) {
-  const { tab: tabParam, month: monthParam, event: openEvent } = await searchParams;
+  const { tab: tabParam, month: monthParam, event: openEvent, view: viewParam, day: dayParam } = await searchParams;
   const tab = tabParam === "group" || tabParam === "events" ? tabParam : "calendar";
   const supabase = await createClient();
   const {
@@ -58,12 +59,16 @@ export default async function SocialsPage({
   const today = easternYmd(new Date().toISOString());
   const weekStart = addDays(today, -6);
 
-  const [{ data: videoRows }, { data: postRows }, { data: logRows }, { data: memberRows }] = await Promise.all([
+  const [{ data: videoRows }, { data: postRows }, { data: logRows }, { data: memberRows }, { data: eventRows }, { data: eventDateRows }] = await Promise.all([
     supabase.from("social_videos").select("*").order("created_at", { ascending: false }),
     supabase.from("social_posts").select("*"),
     supabase.from("social_group_log").select("*").order("log_date", { ascending: false }).limit(400),
     supabase.from("social_group_members").select("*").order("created_at", { ascending: false }),
+    supabase.from("events").select("id, title, poll_closes_at, chosen_date_id, duration_minutes"),
+    supabase.from("event_dates").select("id, starts_at"),
   ]);
+  const events = eventRows ?? [];
+  const eventDates = eventDateRows ?? [];
   const members: Member[] = memberRows ?? [];
   const videos: Video[] = videoRows ?? [];
   const posts: Post[] = postRows ?? [];
@@ -113,50 +118,146 @@ export default async function SocialsPage({
   };
 
 
-  // --- Calendar: planned and posted dates for the month ---
-  const month = /^\d{4}-\d{2}$/.test(monthParam ?? "") ? (monthParam as string) : today.slice(0, 7);
+  // --- Calendar: posts planned and posted, and events, by day, week or month ---
+  const view = viewParam === "week" || viewParam === "month" ? viewParam : "day";
+  const anchor = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "")
+    ? (dayParam as string)
+    : /^\d{4}-\d{2}$/.test(monthParam ?? "")
+      ? `${monthParam}-01`
+      : today;
+  const month = anchor.slice(0, 7);
   const monthStart = `${month}-01`;
-  const firstDow = new Date(`${monthStart}T12:00:00Z`).getUTCDay();
   const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const weekFirst = addDays(anchor, -new Date(`${anchor}T12:00:00Z`).getUTCDay());
+  const [rangeStart, rangeEnd] =
+    view === "day" ? [anchor, anchor] : view === "week" ? [weekFirst, addDays(weekFirst, 6)] : [monthStart, `${month}-${daysInMonth}`];
   const shiftMonth = (delta: number) => {
     const d = new Date(`${monthStart}T12:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + delta);
-    return d.toISOString().slice(0, 7);
+    return d.toISOString().slice(0, 10);
   };
-  // A null platform is an item's own posting date (no platform picked yet).
-  const itemsByDay = new Map<string, { id: string; video: string; platform: Platform | null; posted: boolean }[]>();
+  const step = (dir: 1 | -1) => (view === "day" ? addDays(anchor, dir) : view === "week" ? addDays(anchor, 7 * dir) : shiftMonth(dir));
+  const calHref = (v: string, d: string) => `/dashboard/socials?tab=calendar&view=${v}&day=${d}`;
+  const inRange = (d: string) => d >= rangeStart && d <= rangeEnd;
+
+  // One thing on a day: a post (by platform, or an item's own posting date)
+  // or an event (voting closes: red; upcoming: yellow; past: green).
+  type CalItem = { key: string; label: string; short: string; href: string; cls: string; status: string; kind: string };
+  const itemsByDay = new Map<string, CalItem[]>();
+  const put = (date: string, it: CalItem) => {
+    if (inRange(date)) itemsByDay.set(date, [...(itemsByDay.get(date) ?? []), it]);
+  };
   const platformLabel = (p: Platform | null) => (p ? PLATFORM_LABELS[p] : "Posting date");
+  const videoHref = (id: string) => `/dashboard/library?view=tracker&video=${id}#v-${id}`;
   for (const p of posts) {
     const date = p.posted_date ?? p.planned_date;
-    if (!date || !date.startsWith(month)) continue;
-    itemsByDay.set(date, [
-      ...(itemsByDay.get(date) ?? []),
-      { id: p.video_id, video: titleById.get(p.video_id) ?? "Video", platform: p.platform as Platform, posted: Boolean(p.posted_date) },
-    ]);
+    if (!date) continue;
+    const title = titleById.get(p.video_id) ?? "Video";
+    put(date, {
+      key: `p${p.id}`,
+      label: `${platformLabel(p.platform as Platform)}: ${title}`,
+      short: `${PLATFORM_LABELS[p.platform as Platform]?.slice(0, 2) ?? "\u2022"} ${title}`,
+      href: videoHref(p.video_id),
+      cls: p.posted_date ? "bg-accent text-white" : "border border-accent text-accent",
+      status: p.posted_date ? "Posted" : "Planned",
+      kind: platformLabel(p.platform as Platform),
+    });
   }
   for (const v of videos) {
     const date = v.posting_date;
-    if (!date || !date.startsWith(month)) continue;
-    if ((itemsByDay.get(date) ?? []).some((it) => it.id === v.id)) continue;
-    itemsByDay.set(date, [...(itemsByDay.get(date) ?? []), { id: v.id, video: v.title, platform: null, posted: false }]);
+    if (!date || (itemsByDay.get(date) ?? []).some((it) => it.href === videoHref(v.id))) continue;
+    put(date, {
+      key: `v${v.id}`,
+      label: `Posting date: ${v.title}`,
+      short: `\u2022 ${v.title}`,
+      href: videoHref(v.id),
+      cls: "border border-accent text-accent",
+      status: "Planned",
+      kind: "Posting date",
+    });
   }
-  const monthList = [...itemsByDay.entries()]
+  const nowIso = new Date().toISOString();
+  for (const ev of events) {
+    const href = `/dashboard/socials?tab=events&event=${ev.id}#event-${ev.id}`;
+    const chosen = eventDates.find((d) => d.id === ev.chosen_date_id);
+    if (!chosen) {
+      if (ev.poll_closes_at)
+        put(easternYmd(ev.poll_closes_at), {
+          key: `e${ev.id}`,
+          label: `Voting closes: ${ev.title}`,
+          short: `Vote closes: ${ev.title}`,
+          href,
+          cls: "border border-danger bg-danger/10 text-danger",
+          status: "Planned",
+          kind: "Event (voting closes)",
+        });
+      continue;
+    }
+    const past = new Date(new Date(chosen.starts_at).getTime() + ev.duration_minutes * 60_000).toISOString() < nowIso;
+    put(easternYmd(chosen.starts_at), {
+      key: `e${ev.id}`,
+      label: `${eventWhen(chosen.starts_at)}: ${ev.title}`,
+      short: `${eventWhen(chosen.starts_at).replace(/^.*, (\d+:\d+ [AP]M) ET$/, "$1")} ${ev.title}`,
+      href,
+      cls: past ? "border border-success bg-success-soft text-success" : "border border-gold bg-gold/25 text-ink",
+      status: past ? "Past" : "Upcoming",
+      kind: "Event",
+    });
+  }
+  const rangeList = [...itemsByDay.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .flatMap(([date, items]) => items.map((it) => ({ date, ...it })));
+  const dayName = (d: string, opts: Intl.DateTimeFormatOptions) =>
+    new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+  const heading =
+    view === "day"
+      ? dayName(anchor, { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+      : view === "week"
+        ? `${dayName(rangeStart, { month: "short", day: "numeric" })} – ${dayName(rangeEnd, { month: "short", day: "numeric", year: "numeric" })}`
+        : dayName(monthStart, { month: "long", year: "numeric" });
+  const navBtn = "rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink";
+  const chip = (it: CalItem, big = false) => (
+    <Link
+      key={it.key}
+      href={it.href}
+      className={`truncate rounded px-1.5 py-0.5 font-semibold ${big ? "text-sm" : "text-[11px]"} ${it.cls}`}
+      title={it.label}
+    >
+      {big ? it.label : it.short}
+    </Link>
+  );
+  const dayCell = (date: string, tall: boolean) => (
+    <div key={date} className={`${tall ? "min-h-[200px]" : "min-h-[88px]"} bg-surface p-1.5 ${date === today ? "ring-2 ring-inset ring-accent" : ""}`}>
+      <Link href={calHref("day", date)} className="text-xs font-semibold text-ink-soft hover:text-accent">
+        {tall ? dayName(date, { weekday: "short", month: "short", day: "numeric" }) : Number(date.slice(8))}
+      </Link>
+      <div className="mt-1 flex flex-col gap-1">{(itemsByDay.get(date) ?? []).map((it) => chip(it))}</div>
+    </div>
+  );
+  const dayItems = itemsByDay.get(anchor) ?? [];
   const calendar = (
     <div className="mt-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold text-ink">
-          {new Date(`${monthStart}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}
-        </h2>
-        <div className="flex gap-2">
-          <Link href={`/dashboard/socials?tab=calendar&month=${shiftMonth(-1)}`} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-bold text-ink">{heading}</h2>
+        <div className="flex flex-wrap gap-2">
+          <div className="flex overflow-hidden rounded-lg border border-border">
+            {(["day", "week", "month"] as const).map((v) => (
+              <Link
+                key={v}
+                href={calHref(v, anchor)}
+                className={`px-3 py-1.5 text-sm font-semibold capitalize ${view === v ? "bg-accent text-white" : "text-ink-soft hover:text-ink"}`}
+              >
+                {v}
+              </Link>
+            ))}
+          </div>
+          <Link href={calHref(view, step(-1))} className={navBtn} aria-label="Previous">
             &larr;
           </Link>
-          <Link href="/dashboard/socials?tab=calendar" className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+          <Link href={calHref(view, today)} className={navBtn}>
             Today
           </Link>
-          <Link href={`/dashboard/socials?tab=calendar&month=${shiftMonth(1)}`} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+          <Link href={calHref(view, step(1))} className={navBtn} aria-label="Next">
             &rarr;
           </Link>
         </div>
@@ -188,7 +289,7 @@ export default async function SocialsPage({
         </fieldset>
         <label className={labelClass}>
           Date
-          <input name="planned_date" type="date" required defaultValue={month === today.slice(0, 7) ? today : monthStart} className={inputClass} />
+          <input name="planned_date" type="date" required defaultValue={anchor} className={inputClass} />
         </label>
         <button type="submit" className={buttonClass}>
           Add
@@ -196,92 +297,81 @@ export default async function SocialsPage({
         {videos.length === 0 && <p className="basis-full text-xs text-ink-faint">Add an idea in Resources, Production first.</p>}
       </form>
       <p className="mt-2 text-xs text-ink-faint">
-        Solid is posted, outlined is planned. Click one to open it in Resources, Production. You can also set a planned date inside any item, under Where it goes.
+        Posts: solid is posted, outlined is planned. Events:{" "}
+        <span className="font-semibold text-danger">red</span> is when voting closes,{" "}
+        <span className="font-semibold text-ink">yellow</span> is upcoming,{" "}
+        <span className="font-semibold text-success">green</span> is past. Click one to open it.
       </p>
-      <div className="mt-3 overflow-x-auto">
-        <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-            <div key={d} className="bg-bg px-2 py-1.5 text-xs font-bold uppercase text-ink-faint">
-              {d}
-            </div>
-          ))}
-          {Array.from({ length: firstDow }, (_, i) => (
-            <div key={`b${i}`} className="min-h-[88px] bg-bg" />
-          ))}
-          {Array.from({ length: daysInMonth }, (_, i) => {
-            const date = `${month}-${String(i + 1).padStart(2, "0")}`;
-            const items = itemsByDay.get(date) ?? [];
-            return (
-              <div key={date} className={`min-h-[88px] bg-surface p-1.5 ${date === today ? "ring-2 ring-inset ring-accent" : ""}`}>
-                <div className="text-xs font-semibold text-ink-soft">{i + 1}</div>
-                <div className="mt-1 flex flex-col gap-1">
-                  {items.map((it, n) => (
-                    <Link
-                      key={n}
-                      href={`/dashboard/library?view=tracker&video=${it.id}#v-${it.id}`}
-                      className={`truncate rounded px-1.5 py-0.5 text-[11px] font-semibold ${
-                        it.posted ? "bg-accent text-white" : "border border-accent text-accent"
-                      }`}
-                      title={`${platformLabel(it.platform)}: ${it.video}`}
-                    >
-                      {it.platform ? PLATFORM_LABELS[it.platform].slice(0, 2) : "\u2022"} {it.video}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
 
-      <h3 className="mt-8 font-display text-base font-bold text-ink">This month as a list</h3>
-      {monthList.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-soft">Nothing planned or posted this month.</p>
-      ) : (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
-          <table className="w-full min-w-[480px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase tracking-wide text-ink-faint">
-                <th className="px-4 py-2.5">Date</th>
-                <th className="px-4 py-2.5">Platform</th>
-                <th className="px-4 py-2.5">Video</th>
-                <th className="px-4 py-2.5">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {monthList.map((it, n) => (
-                <tr key={n} className="border-b border-border-soft last:border-0">
-                  <td className="whitespace-nowrap px-4 py-2.5 text-ink-soft">
-                    {new Date(`${it.date}T12:00:00Z`).toLocaleDateString("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </td>
-                  <td className="px-4 py-2.5 text-ink-soft">{platformLabel(it.platform)}</td>
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={`/dashboard/library?view=tracker&video=${it.id}#v-${it.id}`}
-                      className="font-semibold text-ink hover:text-accent"
-                    >
-                      {it.video}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        it.posted ? "bg-success-soft text-success" : "bg-accent-soft text-accent"
-                      }`}
-                    >
-                      {it.posted ? "Posted" : "Planned"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {view === "day" ? (
+        <div className={`mt-3 rounded-xl border border-border bg-surface p-4 ${anchor === today ? "ring-2 ring-accent" : ""}`}>
+          {dayItems.length === 0 ? (
+            <p className="text-sm text-ink-soft">Nothing on this day.</p>
+          ) : (
+            <div className="flex flex-col gap-2">{dayItems.map((it) => chip(it, true))}</div>
+          )}
         </div>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">
+            {view === "month" &&
+              ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                <div key={d} className="bg-bg px-2 py-1.5 text-xs font-bold uppercase text-ink-faint">
+                  {d}
+                </div>
+              ))}
+            {view === "week"
+              ? Array.from({ length: 7 }, (_, i) => dayCell(addDays(weekFirst, i), true))
+              : [
+                  ...Array.from({ length: new Date(`${monthStart}T12:00:00Z`).getUTCDay() }, (_, i) => (
+                    <div key={`b${i}`} className="min-h-[88px] bg-bg" />
+                  )),
+                  ...Array.from({ length: daysInMonth }, (_, i) => dayCell(`${month}-${String(i + 1).padStart(2, "0")}`, false)),
+                ]}
+          </div>
+        </div>
+      )}
+
+      {view !== "day" && (
+        <>
+          <h3 className="mt-8 font-display text-base font-bold text-ink">This {view} as a list</h3>
+          {rangeList.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-soft">Nothing this {view}.</p>
+          ) : (
+            <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+              <table className="w-full min-w-[480px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border-soft bg-bg text-xs font-bold uppercase tracking-wide text-ink-faint">
+                    <th className="px-4 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">What</th>
+                    <th className="px-4 py-2.5">Item</th>
+                    <th className="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rangeList.map((it) => (
+                    <tr key={it.key} className="border-b border-border-soft last:border-0">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-ink-soft">
+                        {dayName(it.date, { weekday: "short", month: "short", day: "numeric" })}
+                      </td>
+                      <td className="px-4 py-2.5 text-ink-soft">{it.kind}</td>
+                      <td className="px-4 py-2.5">
+                        <Link href={it.href} className="font-semibold text-ink hover:text-accent">
+                          {it.label.replace(/^[^:]*: /, "")}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${it.cls.replace(/\bborder[^ ]*\b/g, "")}`}>
+                          {it.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
