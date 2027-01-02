@@ -10,17 +10,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/campaigns", label: "Campaigns", dev: true },
       { href: "/dashboard/contacts", label: "Contacts", dev: true },
       { href: "/dashboard/contacts/leads", label: "Leads", dev: true },
-    ],
-  },
-  {
-    label: "Clients",
-    links: [
-      // Each client's own page (under /dashboard/clients) counts as Setups.
-      { href: "/dashboard/setups", label: "Setups", also: ["/dashboard/clients", "/dashboard/projects"] },
-      { href: "/dashboard/intake", label: "Intake Forms" },
-      { href: "/dashboard/onboarding", label: "Onboarding" },
-      { href: "/dashboard/communications", label: "Communications" },
-      { href: "/dashboard/offboarding", label: "Offboarding", also: ["/dashboard/deliverables", "/dashboard/feedback"] },
+      // Each client's own page (under /dashboard/clients) counts as Setups,
+      // and so do the old addresses that lead there.
+      {
+        href: "/dashboard/setups",
+        label: "Setups",
+        also: ["/dashboard/clients", "/dashboard/projects", "/dashboard/onboarding", "/dashboard/offboarding", "/dashboard/deliverables", "/dashboard/feedback"],
+      },
     ],
   },
   {
@@ -52,9 +48,10 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/emails?view=drafting", label: "Drafting" },
     { href: "/dashboard/emails?view=canned", label: "Canned responses" },
   ],
-  "/dashboard/offboarding": [
-    { href: "/dashboard/offboarding?view=deliverables", label: "Deliverables" },
-    { href: "/dashboard/offboarding?view=feedback", label: "Feedback" },
+  "/dashboard/setups": [
+    { href: "/dashboard/setups?view=projects", label: "Projects" },
+    { href: "/dashboard/setups?view=deliverables", label: "Deliverables" },
+    { href: "/dashboard/setups?view=feedback", label: "Feedback" },
   ],
   "/dashboard/intake": [
     { href: "/dashboard/intake?view=existing", label: "Existing" },
@@ -108,8 +105,9 @@ export function sitePages(under: Record<string, { href: string; label: string }[
       pages: [
         { href: "/dashboard", label: "Dashboard" },
         { href: "/dashboard/tasks", label: "My Tasks" },
-        { href: "/dashboard/documents", label: "Documents" },
         { href: "/dashboard/emails", label: "Emails" },
+        { href: "/dashboard/documents", label: "Contracts" },
+        { href: "/dashboard/intake", label: "Forms" },
       ].flatMap(withTabs),
     },
     ...NAV_GROUPS.map((g) => ({ group: g.label, pages: g.links.flatMap(({ href, label }) => withTabs({ href, label })) })),

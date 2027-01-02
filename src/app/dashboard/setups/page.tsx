@@ -9,21 +9,57 @@ import { siteOrigin } from "@/lib/site-origin";
 import { createClient } from "@/lib/supabase/server";
 import { SubscriptionStatus } from "@/components/SubscriptionStatus";
 import { startSandbox } from "../sandbox-actions";
+import { OffboardingSection } from "../offboarding/OffboardingSection";
+import { FeedbackSection } from "../offboarding/FeedbackSection";
 import type { SandboxTier } from "@/lib/devSandbox";
 
 export const metadata: Metadata = { title: "Setups | OTC Setup with Josie" };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-// Every setup in one place: what's waiting on us, the audits, existing
-// setups (from an audit) by plan, new setups (founding members and their
-// applications), and the finished or cancelled ones.
+const VIEWS = [
+  ["projects", "Projects"],
+  ["deliverables", "Deliverables"],
+  ["feedback", "Feedback"],
+] as const;
+
+// Setups, in tabs (?view=): Projects (every setup: what's waiting on us,
+// the audits, existing setups by plan, new setups with their
+// applications, and the finished or cancelled ones), Deliverables (each
+// offboarding client's deliverable and checklist; an open one is ?client=)
+// and Feedback.
 export default async function SetupsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ audits?: string; existing?: string; new?: string; finished?: string }>;
+  searchParams: Promise<{ view?: string; client?: string; audits?: string; existing?: string; new?: string; finished?: string }>;
 }) {
-  const { audits: auditsOpen, existing: existingOpen, new: newOpen, finished: finishedOpen } = await searchParams;
+  const sp = await searchParams;
+  const view = sp.view === "deliverables" || sp.view === "feedback" ? sp.view : "projects";
+  const tabs = (
+    <nav className="mb-7 flex gap-6 border-b border-border">
+      {VIEWS.map(([key, label]) => (
+        <Link
+          key={key}
+          href={`/dashboard/setups?view=${key}`}
+          className={`border-b-2 px-1 pb-2 text-sm font-semibold ${
+            view === key ? "border-accent text-accent" : "border-transparent text-ink-soft hover:text-ink"
+          }`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (view !== "projects") {
+    return (
+      <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
+        <h1 className="mb-5 font-display text-2xl font-bold text-navy">Setups</h1>
+        {tabs}
+        <div className="max-w-5xl">{view === "deliverables" ? <OffboardingSection openId={sp.client} /> : <FeedbackSection />}</div>
+      </main>
+    );
+  }
+  const { audits: auditsOpen, existing: existingOpen, new: newOpen, finished: finishedOpen } = sp;
   const supabase = await createClient();
 
   const [
@@ -457,7 +493,8 @@ export default async function SetupsPage({
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      <h1 className="mb-8 font-display text-2xl font-bold text-navy">Setups</h1>
+      <h1 className="mb-5 font-display text-2xl font-bold text-navy">Setups</h1>
+      {tabs}
       {setUpRequestRows.length > 0 && (
         <section className="mb-9">
           <h2 className="font-display text-lg font-bold text-ink">

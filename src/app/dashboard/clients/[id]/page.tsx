@@ -24,6 +24,8 @@ import {
   updateSetupPath,
 } from "../../actions";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { FitText } from "@/components/FitText";
+import { OffboardingSection } from "@/app/dashboard/offboarding/OffboardingSection";
 import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./actions";
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { UrlDetails } from "@/components/UrlDetails";
@@ -428,6 +430,19 @@ export default async function ClientDetailPage({
       return [d.first, d.last].filter(Boolean).join(" ").trim() || m.email;
     })
     .filter(Boolean);
+  // Onboarding: when they paid (their first hours or subscription), the
+  // owner signed up, and their setup initiation came in.
+  const adminDb = createAdminClient();
+  const [{ data: firstLot }, { data: firstSub }, ownerAuth] = await Promise.all([
+    adminDb.from("hour_lots").select("purchased_at").eq("client_account_id", account.id).order("purchased_at").limit(1).maybeSingle(),
+    adminDb.from("subscriptions").select("created_at").eq("client_account_id", account.id).order("created_at").limit(1).maybeSingle(),
+    owner && !owner.first_login_at ? adminDb.auth.admin.getUserById(owner.id) : Promise.resolve(null),
+  ]);
+  const paidAt = [firstLot?.purchased_at, firstSub?.created_at].filter((x): x is string => Boolean(x)).sort()[0] ?? null;
+  const registeredAt = owner?.first_login_at ?? ownerAuth?.data.user?.last_sign_in_at ?? null;
+  const setupInitiatedAt = account.setup_path === "existing" ? initiatedAt : (initiation?.created_at ?? null);
+  const longDate = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric", timeZone: "America/New_York" });
   const shortDate = (iso: string) =>
     new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "2-digit", timeZone: "America/New_York" });
   const trim2 = (n: number) => String(Number(n.toFixed(2)));
@@ -477,9 +492,9 @@ export default async function ClientDetailPage({
       )}
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate whitespace-nowrap font-display text-2xl font-bold text-ink sm:text-[28px]">{account.name}</h1>
+            <FitText text={account.name} className="font-display font-bold text-ink" />
             {canDelete && (members ?? []).length > 0 && (
               <a
                 href={`/portal?as=${account.id}`}
@@ -576,7 +591,7 @@ export default async function ClientDetailPage({
       <div className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
           <div className="font-display text-xl font-bold text-ink">
-            {Math.max(0, Number(account.hours_purchased) - hoursUsed).toFixed(2)} Hours
+            {hoursUsed.toFixed(2)} Hours
           </div>
           <div className="mt-1 text-sm text-ink-soft">
             {trim2(hoursUsed)}/{trim2(Number(account.hours_purchased))}
@@ -975,50 +990,31 @@ export default async function ClientDetailPage({
         planLabel={planLabel}
         plan={
           <>
-      {/* Which lesson checklist they follow, and the audit an existing setup came from. */}
-      <form action={updateSetupPath} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
-        <input type="hidden" name="account_id" value={account.id} />
-        <label htmlFor="setup_path" className="font-semibold text-ink">
-          Setup type
-        </label>
-        <select
-          id="setup_path"
-          name="setup_path"
-          defaultValue={account.unassigned ? "" : account.setup_path === "existing" ? "existing" : "custom"}
-          required
-          className={`rounded-md border bg-bg px-2 py-1 text-sm text-ink ${account.unassigned ? "border-danger" : "border-border"}`}
-        >
-          {account.unassigned && (
-            <option value="" disabled>
-              Choose one (unassigned)
-            </option>
-          )}
-          <option value="custom">New Setup (founding member)</option>
-          <option value="existing">Existing Setup (from an audit)</option>
-        </select>
-        <label htmlFor="audit_id" className="font-semibold text-ink">
-          Audit
-        </label>
-        <select
-          id="audit_id"
-          name="audit_id"
-          defaultValue={linkedAudit?.id ?? ""}
-          className="max-w-[260px] rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink"
-        >
-          <option value="">None</option>
-          {(auditChoices ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.team_name || a.name}
-            </option>
+      <p className="px-5 py-3 text-sm text-ink">
+        <span className="font-semibold">Setup Type:</span>{" "}
+        {account.unassigned ? "Unassigned (pick it above)" : account.setup_path === "existing" ? "Existing Setup" : "New Setup"}
+      </p>
+      <div className="border-t border-border-soft px-5 py-3">
+        <h3 className="text-sm font-bold text-ink">Onboarding</h3>
+        <dl className="mt-1.5 flex flex-col gap-1 text-sm">
+          {(
+            [
+              ["Date Paid", account.comped ? "Demo account" : paidAt ? longDate(paidAt) : null],
+              ["Owner Registered", registeredAt ? longDate(registeredAt) : null],
+              ["Setup Initiated", setupInitiatedAt ? longDate(setupInitiatedAt) : null],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="flex gap-1.5">
+              <dt className="text-ink-soft">{label}:</dt>
+              <dd className={value ? "text-ink" : "text-ink-faint"}>{value ?? "Not yet"}</dd>
+            </div>
           ))}
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white">
-          Save
-        </button>
-        <span className="text-xs text-ink-faint">
-          Changes which lessons they see. Progress is kept per lesson, so they start the other list fresh.
-        </span>
-      </form>
+        </dl>
+      </div>
+      <div className="border-t border-border-soft px-5 py-3">
+        <h3 className="mb-2 text-sm font-bold text-ink">Offboarding</h3>
+        <OffboardingSection accountId={account.id} />
+      </div>
       {/* New setups: founding pricing (or a demo account that's never
           billed), used at their next checkout. */}
       {account.setup_path !== "existing" && (
@@ -1082,7 +1078,7 @@ export default async function ClientDetailPage({
                 </div>
               ) : null;
             if (!reportAuditId)
-              return <p className="mt-3 text-sm text-ink-soft">Link their audit in Setup details to see their checklist.</p>;
+              return <p className="mt-3 text-sm text-ink-soft">No audit is linked to this setup, so there&rsquo;s no checklist yet.</p>;
             return (
               <div className="mt-3 rounded-xl border border-border bg-surface p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1458,6 +1454,7 @@ export default async function ClientDetailPage({
           <h2 className="font-display text-lg font-bold text-ink">Work log</h2>
           {owner && (
             <LogHoursButton
+              small
               accountId={account.id}
               clientId={owner.id}
               action={logHours}

@@ -28,11 +28,13 @@ const STEP_EMAIL: Record<string, { key: string; label: string }> = {
   farewell: { key: "offboarding_thanks", label: "Send" },
 };
 
-// Clients > Offboarding: wrapping up a client. Starting adds their
+// Setups > Deliverables: wrapping up a client. Starting adds their
 // deliverable; each deliverable's tile opens to the offboarding checklist,
 // notes and how it ended. Clients whose hours are used up are suggested.
 // Completing marks the account Completed (it moves to Setups > Finished).
-export async function OffboardingSection({ openId }: { openId?: string }) {
+// With accountId (a client's page), just that client's: the checklist
+// open, or a form to start.
+export async function OffboardingSection({ openId, accountId }: { openId?: string; accountId?: string }) {
   const db = createAdminClient();
   const [{ data: accounts }, { data: rows }, { data: members }, { data: log }, { data: deliverables }, { data: notes }] = await Promise.all([
     db.from("client_accounts").select("id, name, status, hours_purchased, comped, outcome").order("name"),
@@ -52,7 +54,9 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
     const a = accountOf.get(h.client_id);
     if (a) used.set(a, (used.get(a) ?? 0) + Number(h.hours));
   }
-  const inProgress = (rows ?? []).filter((r) => !r.completed_at && account.get(r.client_account_id));
+  const inProgress = (rows ?? []).filter(
+    (r) => !r.completed_at && account.get(r.client_account_id) && (!accountId || r.client_account_id === accountId),
+  );
   const done = (rows ?? []).filter((r) => r.completed_at).slice(0, 20);
   const offboarding = new Set((rows ?? []).map((r) => r.client_account_id));
   const active = (accounts ?? []).filter((a) => (a.status === "active" || a.status === "paused") && !offboarding.has(a.id));
@@ -81,71 +85,9 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
     return { label: e.label, to, cc, subject: fillCanned(c.subject, values), body: fillCanned(c.body, values), font: c.font };
   };
 
-  return (
-    <div>
-      <form action={startOffboarding} className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3">
-        <div className="min-w-[220px] flex-1">
-          <ClientPicker accounts={pickable} required />
-        </div>
-        <input name="title" required placeholder="Deliverable" className={`${INPUT} min-w-[200px] flex-1`} />
-        <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
-        <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-          Start offboarding
-        </button>
-      </form>
-
-      {ready.length > 0 && (
-        <section className="mt-5 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3">
-          <h2 className="text-sm font-bold text-navy">Hours used up ({ready.length})</h2>
-          <ul className="mt-1.5 flex flex-col gap-1.5">
-            {ready.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
-                <Link href={`/dashboard/clients/${a.id}`} className="font-semibold text-ink hover:text-accent">
-                  {a.name}
-                </Link>
-                <span className="text-xs text-ink-soft">
-                  {(used.get(a.id) ?? 0).toFixed(1)} of {Number(a.hours_purchased).toFixed(1)} hours used
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-xs text-ink-soft">Pick them above with their deliverable to start.</p>
-        </section>
-      )}
-
-      <section className="mt-6 flex flex-col gap-3">
-        {inProgress.map((r) => {
-          const a = account.get(r.client_account_id)!;
-          const d = r.deliverable_id ? deliverable.get(r.deliverable_id) : undefined;
-          const steps = (r.steps as Record<string, string>) ?? {};
-          const count = OFFBOARDING_STEPS.filter((s) => steps[s.key]).length;
-          const late = d?.due_date && d.due_date < today;
-          return (
-            <ValueDetails
-              key={r.client_account_id}
-              id={`off-${a.id}`}
-              param="client"
-              value={a.id}
-              defaultOpen={openId === a.id}
-              className="group scroll-mt-24 rounded-xl border border-border bg-surface"
-              summaryClassName="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden"
-              summary={
-                <>
-                <DeliverableTitle id={d?.id ?? null} title={d?.title ?? "Offboarding"} company={a.name} />
-                <DeliverableDate id={d?.id ?? null} date={d?.due_date ?? null} late={Boolean(late)} />
-                <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                    count === OFFBOARDING_STEPS.length ? "bg-success-soft text-success" : "bg-border-soft text-ink-soft"
-                  }`}
-                  title="Checklist steps done"
-                >
-                  {count}/{OFFBOARDING_STEPS.length}
-                </span>
-                </>
-              }
-            >
-
-              <div className="border-t border-border-soft px-4 py-3">
+  // A client's checklist, notes, note log, how it ended and Complete.
+  const checklist = (a: { id: string; outcome: string | null }, steps: Record<string, string>) => (
+    <>
                 <ul className="flex flex-col gap-1.5">
                   {OFFBOARDING_STEPS.map((s) => (
                     <li key={s.key}>
@@ -216,7 +158,116 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                     </button>
                   </div>
                 </form>
-              </div>
+    </>
+  );
+
+  if (accountId) {
+    const a = account.get(accountId);
+    if (!a) return null;
+    const r = inProgress[0];
+    if (r) {
+      const d = r.deliverable_id ? deliverable.get(r.deliverable_id) : undefined;
+      return (
+        <div>
+          {d && (
+            <p className="mb-2 text-xs text-ink-soft">
+              Deliverable: <span className="font-semibold text-ink">{d.title}</span>
+              {d.due_date && ` \u00b7 ${d.due_date.slice(5, 7)}/${d.due_date.slice(8, 10)}/${d.due_date.slice(0, 4)}`}
+            </p>
+          )}
+          {checklist(a, (r.steps as Record<string, string>) ?? {})}
+        </div>
+      );
+    }
+    const finished = (rows ?? []).find((x) => x.client_account_id === accountId && x.completed_at);
+    if (finished?.completed_at) {
+      const ymd = easternYmd(finished.completed_at);
+      return (
+        <p className="text-sm text-ink-soft">
+          Completed {`${mmdd(ymd)}/${ymd.slice(0, 4)}`}
+          {a.outcome && <span className="mt-0.5 block text-xs text-ink-faint">{a.outcome}</span>}
+        </p>
+      );
+    }
+    const people = (await clientDirectory()).find((x) => x.id === accountId)?.people ?? [];
+    return (
+      <form action={startOffboarding} className="flex flex-wrap items-center gap-2">
+        <input type="hidden" name="client_account_id" value={accountId} />
+        <input type="hidden" name="people" value={JSON.stringify(people)} />
+        <input name="title" required placeholder="Deliverable" className={`${INPUT} min-w-[200px] flex-1`} />
+        <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
+        <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+          Start offboarding
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <div>
+      <form action={startOffboarding} className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3">
+        <div className="min-w-[220px] flex-1">
+          <ClientPicker accounts={pickable} required />
+        </div>
+        <input name="title" required placeholder="Deliverable" className={`${INPUT} min-w-[200px] flex-1`} />
+        <input name="due_date" type="date" defaultValue={today} className={INPUT} aria-label="Deliverable date" />
+        <button type="submit" className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+          Start offboarding
+        </button>
+      </form>
+
+      {ready.length > 0 && (
+        <section className="mt-5 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3">
+          <h2 className="text-sm font-bold text-navy">Hours used up ({ready.length})</h2>
+          <ul className="mt-1.5 flex flex-col gap-1.5">
+            {ready.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <Link href={`/dashboard/clients/${a.id}`} className="font-semibold text-ink hover:text-accent">
+                  {a.name}
+                </Link>
+                <span className="text-xs text-ink-soft">
+                  {(used.get(a.id) ?? 0).toFixed(1)} of {Number(a.hours_purchased).toFixed(1)} hours used
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-ink-soft">Pick them above with their deliverable to start.</p>
+        </section>
+      )}
+
+      <section className="mt-6 flex flex-col gap-3">
+        {inProgress.map((r) => {
+          const a = account.get(r.client_account_id)!;
+          const d = r.deliverable_id ? deliverable.get(r.deliverable_id) : undefined;
+          const steps = (r.steps as Record<string, string>) ?? {};
+          const count = OFFBOARDING_STEPS.filter((s) => steps[s.key]).length;
+          const late = d?.due_date && d.due_date < today;
+          return (
+            <ValueDetails
+              key={r.client_account_id}
+              id={`off-${a.id}`}
+              param="client"
+              value={a.id}
+              defaultOpen={openId === a.id}
+              className="group scroll-mt-24 rounded-xl border border-border bg-surface"
+              summaryClassName="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden"
+              summary={
+                <>
+                <DeliverableTitle id={d?.id ?? null} title={d?.title ?? "Offboarding"} company={a.name} />
+                <DeliverableDate id={d?.id ?? null} date={d?.due_date ?? null} late={Boolean(late)} />
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                    count === OFFBOARDING_STEPS.length ? "bg-success-soft text-success" : "bg-border-soft text-ink-soft"
+                  }`}
+                  title="Checklist steps done"
+                >
+                  {count}/{OFFBOARDING_STEPS.length}
+                </span>
+                </>
+              }
+            >
+
+              <div className="border-t border-border-soft px-4 py-3">{checklist(a, steps)}</div>
             </ValueDetails>
           );
         })}

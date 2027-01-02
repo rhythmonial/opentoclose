@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { deleteLibraryDoc } from "./actions";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 
-export const metadata: Metadata = { title: "Documents | OTC Setup with Josie" };
+export const metadata: Metadata = { title: "Contracts | OTC Setup with Josie" };
 
 type Row = {
   id: string;
@@ -135,7 +135,7 @@ export default async function DocumentsPage() {
 
   return (
     <main className="px-4 py-7 sm:px-6 sm:py-9 lg:px-12">
-      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Documents</h1>
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-[28px]">Contracts</h1>
       <p className="mt-1 text-sm text-ink-soft">
         Blank forms you have already set up. Save a client&apos;s reviewed contract from their page (Contract
         Documents &rsaquo; Save to library), then apply it to other setups in the same state or brokerage.

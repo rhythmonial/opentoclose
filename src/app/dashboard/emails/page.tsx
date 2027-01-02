@@ -113,7 +113,7 @@ export default async function EmailsPage({
           item(siteUrl("/dashboard/setups"), "Setups (founding application, hours expiring)"),
           item(siteUrl("/dashboard"), "Dashboard (support questions and replies)"),
           item(siteUrl("/dashboard/intake?form=[form]"), "The intake form's answers (intake form in)"),
-          item(siteUrl("/dashboard/offboarding?view=feedback"), "Feedback (client feedback in)"),
+          item(siteUrl("/dashboard/setups?view=feedback"), "Feedback (client feedback in)"),
           item(siteUrl("/dashboard/contacts?source=[program]"), "Contacts from a program (program sign-up)"),
           item(siteUrl("/dashboard/payments"), "Payments (invoice paid, no client found)"),
         ],

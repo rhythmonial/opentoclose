@@ -34,7 +34,7 @@ export async function submitFeedback(form: FormData) {
       name: name || "A client",
       rated: rating >= 1 ? `rated their setup ${rating} out of 5` : "left feedback",
       comment: comment ? `"${comment}"` : "",
-      link: `${site}/dashboard/offboarding?view=feedback`,
+      link: `${site}/dashboard/setups?view=feedback`,
     },
     {
     to: SUPPORT_INBOX,
@@ -42,7 +42,7 @@ export async function submitFeedback(form: FormData) {
     heading: "A client left feedback",
     body: `${name || "A client"}${rating >= 1 ? ` rated their setup ${rating} out of 5` : " left feedback"}.${comment ? `\n\n"${comment}"` : ""}`,
     ctaLabel: "See feedback",
-    ctaUrl: `${site}/dashboard/offboarding?view=feedback`,
+    ctaUrl: `${site}/dashboard/setups?view=feedback`,
   });
   redirect("/portal/feedback?sent=1");
 }

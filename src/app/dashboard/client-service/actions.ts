@@ -2,52 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email";
-import { easternToISO, staffUser } from "@/lib/staff";
+import { staffUser } from "@/lib/staff";
 import { OFFBOARDING_STEPS, type IntakeField } from "@/lib/clientService";
 import type { Json } from "@/lib/supabase/types";
 import { readPeople } from "@/lib/clientDirectory";
 
-// The Clients tab: communications, deliverables, feedback, offboarding and
-// intake forms. Staff only.
+// Deliverables, feedback, offboarding and forms. Staff only.
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const str = (f: FormData, k: string, max = 4000) => String(f.get(k) ?? "").trim().slice(0, max);
 
+// Setups (and its Deliverables and Feedback tabs) and the client pages
+// (their offboarding) always refresh too.
 function refresh(...paths: string[]) {
   for (const p of paths) revalidatePath(p);
   revalidatePath("/dashboard");
-}
-
-// --- Communications ---
-export async function logCommunication(form: FormData) {
-  const me = await staffUser();
-  const account = str(form, "client_account_id");
-  if (!me || !UUID.test(account)) return;
-  const channel = str(form, "channel");
-  const when = str(form, "occurred_at");
-  const supabase = await createClient();
-  await supabase.from("client_communications").insert({
-    client_account_id: account,
-    channel: ["email", "call", "meeting", "text", "note"].includes(channel) ? channel : "note",
-    direction: str(form, "direction") === "in" ? "in" : "out",
-    subject: str(form, "subject", 300),
-    body: str(form, "body"),
-    occurred_at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? easternToISO(when) : new Date().toISOString(),
-    created_by: me.id,
-    people: readPeople(form.get("people")) as unknown as Json,
-  });
-  refresh("/dashboard/communications", `/dashboard/clients/${account}`);
-}
-
-export async function deleteCommunication(form: FormData) {
-  const me = await staffUser();
-  const id = str(form, "id");
-  if (!me || !UUID.test(id)) return;
-  const supabase = await createClient();
-  await supabase.from("client_communications").delete().eq("id", id);
-  refresh("/dashboard/communications");
+  revalidatePath("/dashboard/setups");
+  revalidatePath("/dashboard/clients", "layout");
 }
 
 // --- Deliverables ---
@@ -66,7 +37,7 @@ export async function addDeliverable(form: FormData) {
     due_date: DATE.test(due) ? due : null,
     people: readPeople(form.get("people")) as unknown as Json,
   });
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function updateDeliverable(form: FormData) {
@@ -92,7 +63,7 @@ export async function updateDeliverable(form: FormData) {
     if (data?.delivered_at) patch.delivered_at = data.delivered_at;
   }
   await supabase.from("client_deliverables").update(patch).eq("id", id);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function deleteDeliverable(form: FormData) {
@@ -101,7 +72,7 @@ export async function deleteDeliverable(form: FormData) {
   if (!me || !UUID.test(id)) return;
   const supabase = await createClient();
   await supabase.from("client_deliverables").delete().eq("id", id);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 // --- Feedback (staff entering feedback they got another way) ---
@@ -119,7 +90,7 @@ export async function addFeedback(form: FormData) {
     source: "staff",
     people: readPeople(form.get("people")) as unknown as Json,
   });
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 // Our note on any feedback; feedback we added can also be changed.
@@ -138,7 +109,7 @@ export async function updateFeedback(form: FormData) {
     patch.comment = str(form, "comment");
   }
   await supabase.from("client_feedback").update(patch).eq("id", id);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function deleteFeedback(form: FormData) {
@@ -147,7 +118,7 @@ export async function deleteFeedback(form: FormData) {
   if (!me || !UUID.test(id)) return;
   const supabase = await createClient();
   await supabase.from("client_feedback").delete().eq("id", id);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 // --- Offboarding ---
@@ -169,7 +140,7 @@ export async function startOffboarding(form: FormData) {
   const { data: existing } = await supabase.from("client_offboarding").select("client_account_id").eq("client_account_id", account).maybeSingle();
   if (existing) await supabase.from("client_offboarding").update({ deliverable_id: d?.id ?? null }).eq("client_account_id", account);
   else await supabase.from("client_offboarding").insert({ client_account_id: account, people, deliverable_id: d?.id ?? null });
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function addOffboardingNote(form: FormData) {
@@ -179,7 +150,7 @@ export async function addOffboardingNote(form: FormData) {
   if (!me || !UUID.test(account) || !body) return;
   const supabase = await createClient();
   await supabase.from("client_offboarding_notes").insert({ client_account_id: account, body });
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function updateOffboardingNote(form: FormData) {
@@ -190,7 +161,7 @@ export async function updateOffboardingNote(form: FormData) {
   const supabase = await createClient();
   if (body) await supabase.from("client_offboarding_notes").update({ body }).eq("id", id);
   else await supabase.from("client_offboarding_notes").delete().eq("id", id);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function deleteOffboardingNote(form: FormData) {
@@ -199,7 +170,7 @@ export async function deleteOffboardingNote(form: FormData) {
   if (!me || !UUID.test(id)) return;
   const supabase = await createClient();
   await supabase.from("client_offboarding_notes").delete().eq("id", id);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 export async function toggleOffboardingStep(form: FormData) {
@@ -213,7 +184,7 @@ export async function toggleOffboardingStep(form: FormData) {
   if (steps[step]) delete steps[step];
   else steps[step] = new Date().toISOString();
   await supabase.from("client_offboarding").update({ steps }).eq("client_account_id", account);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 // Finished: the account is marked Completed (it moves to Setups > Finished).
@@ -233,7 +204,7 @@ export async function completeOffboarding(form: FormData) {
     .from("client_accounts")
     .update({ status: "completed", ...(outcome ? { outcome } : {}) })
     .eq("id", account);
-  refresh("/dashboard/offboarding", "/dashboard/setups", `/dashboard/clients/${account}`);
+  refresh();
 }
 
 export async function cancelOffboarding(form: FormData) {
@@ -245,7 +216,7 @@ export async function cancelOffboarding(form: FormData) {
   const { data: ob } = await supabase.from("client_offboarding").select("deliverable_id").eq("client_account_id", account).single();
   await supabase.from("client_offboarding").delete().eq("client_account_id", account);
   if (ob?.deliverable_id) await supabase.from("client_deliverables").delete().eq("id", ob.deliverable_id).is("delivered_at", null);
-  refresh("/dashboard/offboarding");
+  refresh();
 }
 
 // --- Intake forms ---
@@ -302,52 +273,4 @@ export async function deleteIntakeForm(form: FormData) {
   const supabase = await createClient();
   await supabase.from("intake_forms").delete().eq("id", id);
   refresh("/dashboard/intake");
-}
-
-// Emails the account owner a link to leave feedback, and logs it.
-export async function requestFeedback(form: FormData) {
-  const me = await staffUser();
-  const account = str(form, "client_account_id");
-  if (!me || !UUID.test(account)) return;
-  const db = createAdminClient();
-  // The people picked (checked against the account), or else the owner.
-  const picked = new Set(readPeople(form.get("people")).map((p) => p.id));
-  const { data: team } = await db.from("profiles").select("id, email, first_name, name, role").eq("client_account_id", account);
-  const to = (team ?? []).filter((p) => p.email && (picked.size ? picked.has(p.id) : p.role === "client_owner"));
-  if (!to.length) return;
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com").replace(/\/$/, "");
-  for (const person of to) {
-    const first = person.first_name || person.name?.split(" ")[0] || "there";
-    await sendEmail({
-      to: person.email!,
-      subject: "How did your OTC setup go?",
-      heading: "We'd love your feedback",
-      body: `Hi ${first},\n\nThank you for working with us on your Open to Close setup. Would you take a minute to tell us how it went? Your feedback helps us make every setup better.`,
-      ctaLabel: "Leave feedback",
-      ctaUrl: `${site}/portal/feedback`,
-    });
-  }
-  await db.from("client_communications").insert({
-    client_account_id: account,
-    channel: "email",
-    direction: "out",
-    subject: "Asked for feedback",
-    body: `Feedback request emailed to ${to.map((p) => p.email).join(", ")}.`,
-    created_by: me.id,
-    people: to.map((p) => ({ id: p.id, name: p.name || p.first_name || p.email, email: p.email })) as unknown as Json,
-  });
-  refresh("/dashboard/offboarding", "/dashboard/communications");
-}
-
-// --- Onboarding ---
-export async function setOnboarded(form: FormData) {
-  const me = await staffUser();
-  const account = str(form, "client_account_id");
-  if (!me || !UUID.test(account)) return;
-  const supabase = await createClient();
-  await supabase
-    .from("client_accounts")
-    .update({ onboarded_at: form.get("done") === "1" ? new Date().toISOString() : null })
-    .eq("id", account);
-  refresh("/dashboard/onboarding");
 }

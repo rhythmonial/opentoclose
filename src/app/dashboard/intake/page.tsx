@@ -10,7 +10,7 @@ import { NewFormButton } from "./NewFormButton";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
 import { siteOrigin } from "@/lib/site-origin";
 
-export const metadata: Metadata = { title: "Intake Forms | OTC Setup with Josie" };
+export const metadata: Metadata = { title: "Forms | OTC Setup with Josie" };
 
 const answerText = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : typeof v === "string" && v.trim() ? v : "\u2014");
 
@@ -130,7 +130,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
       form: "Client feedback",
       who: `${accountName.get(f.client_account_id ?? "") ?? f.name ?? "Client"}${f.rating ? ` · ${f.rating}/5` : ""}`,
       at: f.created_at,
-      href: "/dashboard/offboarding?view=feedback",
+      href: "/dashboard/setups?view=feedback",
     })),
     ...(eventRegs ?? []).map((r) => ({
       key: `e${r.id}`,
@@ -214,7 +214,7 @@ export default async function IntakePage({ searchParams }: { searchParams: Promi
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold text-navy">Intake Forms</h1>
+        <h1 className="font-display text-2xl font-bold text-navy">Forms</h1>
         {view === "existing" && <NewFormButton />}
       </div>
       <nav className="mt-5 flex gap-6 border-b border-border">

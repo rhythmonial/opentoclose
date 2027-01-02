@@ -149,8 +149,9 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
       <nav className="hidden min-w-0 items-center gap-5 lg:flex xl:gap-6">
         {topLink("/dashboard", "Dashboard")}
         {topLink("/dashboard/tasks", "Tasks", overdueCount, `${overdueCount} overdue task${overdueCount === 1 ? "" : "s"}`)}
-        {isDev && topLink("/dashboard/documents", "Documents")}
         {topLink("/dashboard/emails", "Emails")}
+        {isDev && topLink("/dashboard/documents", "Contracts")}
+        {topLink("/dashboard/intake", "Forms")}
         {groups.map((g) => {
           const b = groupBadge(g.items);
           return <NavMenu key={g.label} label={g.label} pathname={pathname} items={g.items} badge={b.n} badgeTitle={b.title} />;
@@ -203,8 +204,9 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
               <div className="mt-1 flex flex-col">
                 <div className="py-1">{topLink("/dashboard", "Dashboard")}</div>
                 <div className="py-1">{topLink("/dashboard/tasks", "Tasks", overdueCount)}</div>
-                {isDev && <div className="py-1">{topLink("/dashboard/documents", "Documents")}</div>}
                 <div className="py-1">{topLink("/dashboard/emails", "Emails")}</div>
+                {isDev && <div className="py-1">{topLink("/dashboard/documents", "Contracts")}</div>}
+                <div className="py-1">{topLink("/dashboard/intake", "Forms")}</div>
               </div>
             </div>
             {groups.map((g) => (

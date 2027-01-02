@@ -18,7 +18,9 @@ export function LogHoursButton({
   clientId,
   lessons,
   action,
+  small = false,
 }: {
+  small?: boolean;
   accountId: string;
   clientId: string;
   lessons: LessonOption[];
@@ -75,9 +77,9 @@ export function LogHoursButton({
         onClick={() => setOpen(true)}
         aria-label="Log hours"
         title="Log hours"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-white hover:opacity-90"
+        className={`flex shrink-0 items-center justify-center rounded-lg bg-accent text-white hover:opacity-90 ${small ? "h-6 w-6" : "h-9 w-9"}`}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
+        <svg width={small ? 12 : 16} height={small ? 12 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
