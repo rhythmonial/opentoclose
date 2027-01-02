@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      services: {
+        Row: {
+          id: string
+          name: string
+          description: string
+          price_cents: number | null
+          billing: string
+          hours: number | null
+          active: boolean
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name?: string
+          description?: string
+          price_cents?: number | null
+          billing?: string
+          hours?: number | null
+          active?: boolean
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string
+          price_cents?: number | null
+          billing?: string
+          hours?: number | null
+          active?: boolean
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
       event_registrations: {
         Row: {
           id: string

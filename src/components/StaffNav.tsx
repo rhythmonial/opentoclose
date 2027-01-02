@@ -194,13 +194,16 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
 
       {mobileOpen && (
         <div className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-64px)] overflow-y-auto border-b border-border bg-surface px-4 py-3 shadow-lg sm:px-6 lg:hidden">
-          <div className="flex flex-col gap-1">
-            {topLink("/dashboard", "Dashboard")}
-            <div className="py-1">{topLink("/dashboard/tasks", "Tasks", overdueCount)}</div>
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <div className="columns-2 gap-x-4 sm:columns-3">
+            <div className="mb-3 break-inside-avoid">
+              <div className="font-caption text-[11px] font-bold uppercase tracking-wide text-ink-faint">HQ</div>
+              <div className="mt-1 flex flex-col">
+                <div className="py-1">{topLink("/dashboard", "Dashboard")}</div>
+                <div className="py-1">{topLink("/dashboard/tasks", "Tasks", overdueCount)}</div>
+              </div>
+            </div>
             {groups.map((g) => (
-              <div key={g.label}>
+              <div key={g.label} className="mb-3 break-inside-avoid">
                 <div className="font-caption text-[11px] font-bold uppercase tracking-wide text-ink-faint">{g.label}</div>
                 <ul className="mt-1 flex flex-col">
                   {g.items.map((l) => (

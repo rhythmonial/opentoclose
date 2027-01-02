@@ -46,9 +46,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Finance",
     links: [
-      { href: "/dashboard/stripe", label: "Stripe", dev: true },
-      { href: "/dashboard/payments", label: "Payments", dev: true },
       { href: "/dashboard/revenue", label: "Revenue", dev: true },
+      { href: "/dashboard/services", label: "Services", dev: true },
+      { href: "/dashboard/payments", label: "Payments", dev: true },
+      { href: "/dashboard/stripe", label: "Stripe", dev: true },
     ],
   },
 ];
@@ -107,7 +108,7 @@ export function sitePages(under: Record<string, { href: string; label: string }[
     ]),
   ];
   return [
-    { group: "Main", pages: [{ href: "/dashboard", label: "Dashboard" }, { href: "/dashboard/tasks", label: "My Tasks" }].flatMap(withTabs) },
+    { group: "HQ", pages: [{ href: "/dashboard", label: "Dashboard" }, { href: "/dashboard/tasks", label: "My Tasks" }].flatMap(withTabs) },
     ...NAV_GROUPS.map((g) => ({ group: g.label, pages: g.links.flatMap(({ href, label }) => withTabs({ href, label })) })),
     { group: "Public site", pages: PUBLIC_PAGES.map((p) => ({ ...p, path: p.label, depth: 0 })) },
   ];
