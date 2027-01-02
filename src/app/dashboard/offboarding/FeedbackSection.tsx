@@ -108,6 +108,7 @@ export async function FeedbackSection() {
               rating={f.rating}
               comment={f.comment}
               note={f.note}
+              reviewed={Boolean(f.reviewed_at)}
             />
           </li>
         ))}

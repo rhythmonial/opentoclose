@@ -37,6 +37,7 @@ export type Database = {
       }
       company_files: {
         Row: {
+          url: string | null
           sort_order: number
           id: string
           parent_id: string | null
@@ -50,6 +51,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          url?: string | null
           sort_order?: number
           id?: string
           parent_id?: string | null
@@ -63,6 +65,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          url?: string | null
           sort_order?: number
           id?: string
           parent_id?: string | null
@@ -565,6 +568,7 @@ export type Database = {
       }
       client_feedback: {
         Row: {
+          reviewed_at: string | null
           note: string
           people: Json
           id: string
@@ -577,6 +581,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          reviewed_at?: string | null
           note?: string
           people?: Json
           id?: string
@@ -589,6 +594,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          reviewed_at?: string | null
           note?: string
           people?: Json
           id?: string
@@ -2275,6 +2281,7 @@ export type Database = {
       }
       contact_payments: {
         Row: {
+          dashboard_hidden_at: string | null
           undated: boolean
           refunded_at: string | null
           stripe_payment_intent: string | null
@@ -2293,6 +2300,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          dashboard_hidden_at?: string | null
           undated?: boolean
           refunded_at?: string | null
           stripe_payment_intent?: string | null
@@ -2311,6 +2319,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          dashboard_hidden_at?: string | null
           undated?: boolean
           refunded_at?: string | null
           stripe_payment_intent?: string | null

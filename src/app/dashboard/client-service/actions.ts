@@ -121,6 +121,16 @@ export async function deleteFeedback(form: FormData) {
   refresh();
 }
 
+// Checked: reviewed, so it's off the dashboard's Needs you.
+export async function setFeedbackReviewed(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("client_feedback").update({ reviewed_at: form.get("reviewed") === "1" ? new Date().toISOString() : null }).eq("id", id);
+  refresh();
+}
+
 // --- Offboarding ---
 // Starting offboarding adds the client's deliverable; its checklist and
 // notes sit under it.

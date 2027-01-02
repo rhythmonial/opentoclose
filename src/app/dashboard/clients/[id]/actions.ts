@@ -212,3 +212,24 @@ export async function copyAccessLink(input: { kind: "owner" | "welcome"; auditId
   if (accountId) revalidatePath(`/dashboard/clients/${accountId}`);
   return { url: `${await siteOrigin()}/${input.kind === "owner" ? "owner-details" : "welcome"}/${token}` };
 }
+
+// Onboarding's last step: the day they were onboarded (which also clears
+// their "Setup Initiation in" from the dashboard's Needs you). A blank date
+// takes it back off.
+export async function markOnboarded(formData: FormData) {
+  const accountId = String(formData.get("account_id") ?? "");
+  const date = String(formData.get("onboarded_on") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) return;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: me } = user ? await supabase.from("profiles").select("role").eq("id", user.id).single() : { data: null };
+  if (me?.role !== "dev" && me?.role !== "dev_admin") return;
+  await createAdminClient()
+    .from("client_accounts")
+    .update({ onboarded_at: /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T12:00:00-05:00` : null })
+    .eq("id", accountId);
+  revalidatePath(`/dashboard/clients/${accountId}`);
+  revalidatePath("/dashboard");
+}

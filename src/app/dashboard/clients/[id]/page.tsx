@@ -25,7 +25,7 @@ import {
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { FitText } from "@/components/FitText";
 import { OffboardingSection } from "@/app/dashboard/offboarding/OffboardingSection";
-import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog } from "./actions";
+import { logHours, logTimedHours, deleteClientAccount, deleteHoursLog, markOnboarded } from "./actions";
 import { AddTeamMemberButton } from "./AddTeamMemberButton";
 import { UrlDetails } from "@/components/UrlDetails";
 import { addAuditMembers } from "@/lib/auditClient";
@@ -976,37 +976,34 @@ export default async function ClientDetailPage({
             </p>
           )}
         </div>
-        {/* Their Setup Initiation form: light green once sent, light red until then. */}
-        {account.setup_path === "existing" && (
-          <a
-            href={`/portal/initiation?as=${account.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={
-              initiatedAt
-                ? `Sent ${new Date(initiatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}: ${
-                    Object.values(initiationAnswers).filter((x) => x === "confirm").length
-                  } go ahead, ${Object.values(initiationAnswers).filter((x) => x === "deny").length} to discuss`
-                : "Their Setup Initiation isn't sent yet"
-            }
-            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${
-              initiatedAt
-                ? "border-success/30 bg-success-soft text-success hover:border-success"
-                : "border-danger/30 bg-danger/10 text-danger hover:border-danger"
-            }`}
-          >
-            Preview Form
-          </a>
-        )}
       </div>
       <div className="border-t border-border-soft px-5 py-3">
-        <h3 className="text-sm font-bold text-ink">Onboarding</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-ink">Onboarding</h3>
+          {/* Their Setup Initiation form (sent once Setup Initiated has a date). */}
+          {account.setup_path === "existing" && (
+            <a
+              href={`/portal/initiation?as=${account.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Preview their Setup Initiation form"
+              aria-label="Preview their Setup Initiation form"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-accent/30 bg-accent-soft text-accent hover:border-accent"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </a>
+          )}
+        </div>
         <dl className="mt-1.5 flex flex-col gap-1 text-sm">
           {(
             [
               ["Date Paid", account.comped ? "Demo account" : paidAt ? longDate(paidAt) : null],
               ["Owner Registered", registeredAt ? longDate(registeredAt) : null],
               ["Setup Initiated", setupInitiatedAt ? longDate(setupInitiatedAt) : null],
+              ...(account.onboarded_at ? ([["Onboarded", longDate(account.onboarded_at)]] as const) : []),
             ] as const
           ).map(([label, value]) => (
             <div key={label} className="flex gap-1.5">
@@ -1015,6 +1012,20 @@ export default async function ClientDetailPage({
             </div>
           ))}
         </dl>
+        <form action={markOnboarded} className="mt-2 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="account_id" value={account.id} />
+          <input
+            type="date"
+            name="onboarded_on"
+            required={!account.onboarded_at}
+            defaultValue={account.onboarded_at ? new Date(account.onboarded_at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}
+            aria-label="Onboarded on"
+            className="rounded-lg border border-border bg-bg px-2.5 py-1 text-sm text-ink"
+          />
+          <button type="submit" className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-white">
+            {account.onboarded_at ? "Change" : "Onboard"}
+          </button>
+        </form>
       </div>
       <div className="border-t border-border-soft px-5 py-3">
         <h3 className="mb-2 text-sm font-bold text-ink">Offboarding</h3>
