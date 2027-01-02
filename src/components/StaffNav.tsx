@@ -20,6 +20,23 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
   // My tasks that are overdue.
   const [overdueCount, setOverdueCount] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The phone menu (and its button): a click or tap anywhere else closes it.
+  const mobileRef = useRef<HTMLDivElement>(null);
+  const mobileButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!mobileRef.current?.contains(t) && !mobileButtonRef.current?.contains(t)) setMobileOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const clear = () => setNewIdeaCount(0);
@@ -162,6 +179,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
         {/* Phones and tablets: one menu with everything. */}
         <button
           type="button"
+          ref={mobileButtonRef}
           onClick={() => setMobileOpen((o) => !o)}
           aria-expanded={mobileOpen}
           aria-label="Menu"
@@ -197,7 +215,7 @@ export function StaffNav({ isDev = false }: { isDev?: boolean }) {
       </div>
 
       {mobileOpen && (
-        <div className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-64px)] overflow-y-auto border-b border-border bg-surface px-4 py-3 shadow-lg sm:px-6 lg:hidden">
+        <div ref={mobileRef} className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-64px)] overflow-y-auto border-b border-border bg-surface px-4 py-3 shadow-lg sm:px-6 lg:hidden">
           <div className="columns-2 gap-x-4 sm:columns-3">
             <div className="mb-3 break-inside-avoid">
               <div className="font-caption text-[11px] font-bold uppercase tracking-wide text-ink-faint">HQ</div>
@@ -285,14 +303,14 @@ function NavMenu({
   // Close on a click or Escape outside it (or on picking a page).
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
