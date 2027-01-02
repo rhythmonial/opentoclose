@@ -3,7 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ClientPicker } from "@/components/ClientPicker";
 import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
 import { easternYmd } from "@/lib/audits";
-import { addFeedback, deleteFeedback } from "../client-service/actions";
+import { addFeedback } from "../client-service/actions";
+import { FeedbackFooter } from "./FeedbackFooter";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
 const mdy = (iso: string) => {
@@ -93,20 +94,21 @@ export async function FeedbackSection() {
                 {stars(f.rating)}
               </span>
             </div>
-            <div className="text-xs text-ink-faint">
-              Added by {f.source === "staff" ? "us" : "client"} on {mdy(f.created_at)}
-            </div>
             {f.comment && <p className="mt-1.5 whitespace-pre-wrap text-sm text-ink">{f.comment}</p>}
-            <form action={deleteFeedback} className="mt-1 flex justify-end">
-              <input type="hidden" name="id" value={f.id} />
-              <button type="submit" aria-label="Delete this feedback" title="Delete" className="flex h-7 w-7 items-center justify-center rounded-md text-ink-faint hover:bg-danger/10 hover:text-danger">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M3 6h18" />
-                  <path d="M8 6V4h8v2" />
-                  <path d="M19 6l-1 14H6L5 6" />
-                </svg>
-              </button>
-            </form>
+            {f.note && (
+              <p className="mt-1.5 whitespace-pre-wrap rounded-md bg-bg px-2.5 py-1.5 text-xs text-ink-soft">
+                <span className="font-semibold">Our note:</span> {f.note}
+              </p>
+            )}
+            <FeedbackFooter
+              id={f.id}
+              addedBy={`Added by ${f.source === "staff" ? "us" : "client"} on ${mdy(f.created_at)}`}
+              ours={f.source === "staff"}
+              name={f.name}
+              rating={f.rating}
+              comment={f.comment}
+              note={f.note}
+            />
           </li>
         ))}
         {(feedback ?? []).length === 0 && <li className="text-sm text-ink-faint">No feedback yet.</li>}

@@ -122,6 +122,25 @@ export async function addFeedback(form: FormData) {
   refresh("/dashboard/offboarding");
 }
 
+// Our note on any feedback; feedback we added can also be changed.
+export async function updateFeedback(form: FormData) {
+  const me = await staffUser();
+  const id = str(form, "id");
+  if (!me || !UUID.test(id)) return;
+  const supabase = await createClient();
+  const { data: row } = await supabase.from("client_feedback").select("source").eq("id", id).single();
+  if (!row) return;
+  const patch: { note: string; name?: string; rating?: number | null; comment?: string } = { note: str(form, "note") };
+  if (row.source === "staff" && form.has("comment")) {
+    const rating = Number(str(form, "rating"));
+    patch.name = str(form, "name", 200);
+    patch.rating = rating >= 1 && rating <= 5 ? rating : null;
+    patch.comment = str(form, "comment");
+  }
+  await supabase.from("client_feedback").update(patch).eq("id", id);
+  refresh("/dashboard/offboarding");
+}
+
 export async function deleteFeedback(form: FormData) {
   const me = await staffUser();
   const id = str(form, "id");

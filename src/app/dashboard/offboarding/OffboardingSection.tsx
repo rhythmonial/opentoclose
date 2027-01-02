@@ -162,6 +162,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                           &#10003;
                         </button>
                         <span className={`text-sm ${steps[s.key] ? "text-ink-faint line-through" : "text-ink"}`}>{s.label}</span>
+                        <span className="ml-auto flex items-center gap-1.5">
                         {(() => {
                           const email = emailFor(a.id, s.key);
                           return email ? (
@@ -182,6 +183,7 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                           ) : null;
                         })()}
                         {steps[s.key] && <span className="text-xs text-ink-faint">{mmdd(easternYmd(steps[s.key]))}</span>}
+                        </span>
                       </form>
                     </li>
                   ))}

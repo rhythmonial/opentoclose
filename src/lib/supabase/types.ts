@@ -487,6 +487,7 @@ export type Database = {
       }
       client_feedback: {
         Row: {
+          note: string
           people: Json
           id: string
           client_account_id: string | null
@@ -498,6 +499,7 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          note?: string
           people?: Json
           id?: string
           client_account_id?: string | null
@@ -509,6 +511,7 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          note?: string
           people?: Json
           id?: string
           client_account_id?: string | null
