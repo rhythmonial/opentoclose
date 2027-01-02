@@ -365,7 +365,7 @@ export async function ProductionSection({
               </button>
               <p className="w-full text-xs font-normal text-ink-faint">
                 Logging a post marks this Posted. Update its numbers on the{" "}
-                <Link href="/dashboard/content?view=published#posts" className="font-semibold text-accent">
+                <Link href="/dashboard/content?view=published&posts=open#posts" className="font-semibold text-accent">
                   Published tab
                 </Link>
                 .

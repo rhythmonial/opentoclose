@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { RESOURCE_CATEGORIES } from "@/lib/resourceCategories";
+import { UrlDetails } from "@/components/UrlDetails";
 
 // Production > Published, at the top: what's in the Resource Center, by
 // tab, each linked to its Creation item (where it's edited).
-export async function PublishedResources() {
+export async function PublishedResources({ open }: { open?: boolean }) {
   const supabase = await createClient();
   const [{ data: items }, { data: videos }] = await Promise.all([
     supabase.from("resource_items").select("id, category, title, viewer_emails, thumbnail_url").order("sort_order"),
@@ -12,8 +13,8 @@ export async function PublishedResources() {
   ]);
   const videoOf = new Map((videos ?? []).map((v) => [v.resource_item_id!, v.id]));
   return (
-    <section>
-      <h2 className="font-display text-lg font-bold text-ink">Resource Center</h2>
+    <UrlDetails param="rc" open={Boolean(open)} className="rounded-xl border border-border bg-surface p-4">
+      <summary className="cursor-pointer font-display text-lg font-bold text-ink">Resource Center</summary>
       <p className="mt-1 text-sm text-ink-soft">
         What clients see in their Resource Center. Add or change these from Creation (Finalizing); Library shows them the way
         clients do.
@@ -55,6 +56,6 @@ export async function PublishedResources() {
           );
         })}
       </div>
-    </section>
+    </UrlDetails>
   );
 }

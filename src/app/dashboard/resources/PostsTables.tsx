@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { UrlDetails } from "@/components/UrlDetails";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PLATFORMS, PLATFORM_LABELS } from "@/lib/socials";
@@ -14,7 +15,7 @@ const shortDate = (ymd: string | null) =>
 // Published > Social Media Postings: one table per platform, a row per item
 // with its numbers and leads. Clicking an item opens its planned date, views
 // and clicks under the row (?post=<id>, so a reload keeps it open).
-export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: string }) {
+export async function PostsTables({ openPost, tab, open }: { openPost?: string; tab?: string; open?: boolean }) {
   const supabase = await createClient();
   const [{ data: posts }, { data: items }, { data: leads }] = await Promise.all([
     supabase.from("social_posts").select("*"),
@@ -33,8 +34,8 @@ export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: 
   const base = `/dashboard/content?view=published${tab ? `&tab=${encodeURIComponent(tab)}` : ""}`;
 
   return (
-    <section id="posts" className="mt-12 scroll-mt-4">
-      <h2 className="font-display text-lg font-bold text-ink">Social Media Postings</h2>
+    <UrlDetails param="posts" open={Boolean(open || openPost)} className="mt-6 scroll-mt-4 rounded-xl border border-border bg-surface p-4">
+      <summary id="posts" className="cursor-pointer font-display text-lg font-bold text-ink">Social Media Postings</summary>
       <p className="mt-1 text-sm text-ink-soft">
         Everything from Production that&rsquo;s posted or planned, by platform. Click an item for its planned date, views
         and clicks. Update the numbers whenever you check, then Save the row.
@@ -203,6 +204,6 @@ export async function PostsTables({ openPost, tab }: { openPost?: string; tab?: 
           );
         })}
       </div>
-    </section>
+    </UrlDetails>
   );
 }
