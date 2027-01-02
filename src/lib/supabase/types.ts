@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       canned_emails: {
         Row: {
+          description: string
+          fields: string[]
           font: string
           sent_to: string | null
           id: string
@@ -30,6 +32,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          description?: string
+          fields?: string[]
           font?: string
           sent_to?: string | null
           id?: string
@@ -44,6 +48,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          description?: string
+          fields?: string[]
           font?: string
           sent_to?: string | null
           id?: string

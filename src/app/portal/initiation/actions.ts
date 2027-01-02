@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { INITIATION_STEP_KEY, loadInitiation, type InitiationAnswer, type InitiationNotes } from "@/lib/existingInitiation";
 import { linkFor } from "@/lib/accessLinks";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { siteOrigin } from "@/lib/site-origin";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -76,7 +77,19 @@ export async function submitInitiation(
   const { data: account } = await db.from("client_accounts").select("name").eq("id", accountId).single();
   const origin = await siteOrigin();
   const who = account?.name ?? "A client";
-  await sendEmail({
+  await sendCanned(
+    "auto_initiation_sent",
+    {
+      status: firstTime ? "Ready to start" : "Setup Initiation changed",
+      heading: firstTime ? `You can get started on ${who}` : `${who} changed their Setup Initiation`,
+      team: who,
+      name: me.name || "They",
+      go_ahead: String(confirmed.length),
+      discuss: String(discuss.length),
+      ready_note: confirmed.length ? "The go-ahead items are ready for you to start on." : "",
+      link: `${origin}/dashboard/clients/${accountId}`,
+    },
+    {
     to: SUPPORT_INBOX,
     subject: `${firstTime ? "Ready to start" : "Setup Initiation changed"}: ${who}`,
     heading: firstTime ? `You can get started on ${who}` : `${who} changed their Setup Initiation`,
@@ -138,7 +151,14 @@ export async function assignInitiation(requestedAccountId: string | null, member
     const { data: u } = await db.auth.admin.getUserById(member.id);
     const signedUp = Boolean(u.user?.last_sign_in_at);
     const token = signedUp ? null : await linkFor(db, "welcome", { userId: member.id, accountId: me.accountId });
-    await sendEmail({
+    await sendCanned(
+    "auto_initiation_assigned",
+    {
+        owner_name: me.name || "Your team owner",
+        password_note: signedUp ? "" : "You'll choose a password first.",
+        link: token ? `${origin}/welcome/${token}?next=initiation` : `${origin}/portal/initiation`,
+      },
+    {
       to: member.email,
       subject: "Your Setup Initiation is ready for you",
       heading: `${me.name || "Your team owner"} asked you to fill in the Setup Initiation`,

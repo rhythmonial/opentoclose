@@ -26,7 +26,10 @@ export async function sendEmail({
   ctaLabel,
   ctaUrl,
   links = [],
+  bodyHtml,
 }: {
+  // The body already formatted (a canned response); body is its plain text.
+  bodyHtml?: string;
   to: string;
   subject: string;
   heading: string;
@@ -43,7 +46,7 @@ export async function sendEmail({
 
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#0d1f3c">
   <h2 style="color:#00275e;margin:0 0 12px">${escapeHtml(heading)}</h2>
-  <div style="background:#e9eaec;border-radius:10px;padding:14px 16px;white-space:pre-wrap;font-size:14px;line-height:1.5">${escapeHtml(body)}</div>
+  <div style="background:#e9eaec;border-radius:10px;padding:14px 16px;${bodyHtml ? "" : "white-space:pre-wrap;"}font-size:14px;line-height:1.5">${bodyHtml ?? escapeHtml(body)}</div>
   <p style="margin:20px 0">
     <a href="${ctaUrl}" style="background:#00275e;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;font-size:14px">${escapeHtml(ctaLabel)}</a>
   </p>${links.length ? `

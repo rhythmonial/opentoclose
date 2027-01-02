@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hoursUsedBy, withRemaining } from "@/lib/hourLots";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { backfillContactPayments, syncRecentRefunds } from "@/lib/contactPayments";
 import { runRepeatingLaunches } from "@/lib/templateLaunch";
 import { ensureExpenseTasks } from "@/lib/expenses";
@@ -75,7 +76,21 @@ export async function GET(request: Request) {
   }
 
   if (warnings.length || expired.length) {
-    await sendEmail({
+    await sendCanned(
+    "auto_hours_expiring",
+    {
+        status: warnings.length ? "Setup hours expiring soon" : "Setup hours expired",
+        count: String(warnings.length || expired.length),
+        heading: warnings.length ? "Setup hours expire in a month" : "Setup hours expired",
+        list: [
+          warnings.length ? `These clients have hours that run out in about a month:\n\n${warnings.join("\n\n")}` : "",
+          expired.length ? `These ran out and were taken off their accounts:\n\n${expired.join("\n")}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+        link: `${site}/dashboard/clients`,
+      },
+    {
       to: SUPPORT_INBOX,
       subject: warnings.length ? `Setup hours expiring soon (${warnings.length})` : `Setup hours expired (${expired.length})`,
       heading: warnings.length ? "Setup hours expire in a month" : "Setup hours expired",

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { siteOrigin } from "@/lib/site-origin";
 import { cleanAttachments, type Attachment } from "@/lib/supportAttachments";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -123,7 +124,10 @@ export async function createTicket(formData: FormData) {
     .insert({ ticket_id: ticket.id, author_id: userId, body: message, attachments });
 
   const client = await clientLabel(supabase, userId);
-  await sendEmail({
+  await sendCanned(
+    "auto_support_question",
+    { name: client.label, question: subject, message: withAttachmentNote(message, attachments), link: `${await siteOrigin()}/dashboard/clients` },
+    {
     to: SUPPORT_INBOX,
     subject: `New support question: ${subject}`,
     heading: `${client.label} asked a question`,
@@ -169,7 +173,10 @@ export async function replyToTicket(formData: FormData) {
     const origin = await siteOrigin();
 
     if (isStaff && client.email) {
-      await sendEmail({
+      await sendCanned(
+    "auto_support_reply",
+    { question: ticket.subject, reply: withAttachmentNote(body, attachments), link: `${origin}/support` },
+    {
         to: client.email,
         subject: `Re: ${ticket.subject}`,
         heading: "Josie’s team replied to your question",
@@ -178,7 +185,10 @@ export async function replyToTicket(formData: FormData) {
         ctaUrl: `${origin}/support`,
       });
     } else if (!isStaff) {
-      await sendEmail({
+      await sendCanned(
+    "auto_support_client_reply",
+    { name: client.label, question: ticket.subject, message: withAttachmentNote(body, attachments), link: `${origin}/dashboard` },
+    {
         to: SUPPORT_INBOX,
         subject: `New reply: ${ticket.subject}`,
         heading: `${client.label} replied`,
@@ -281,7 +291,10 @@ export async function requestStepSetup(formData: FormData) {
   }
 
   const client = await clientLabel(supabase, userId);
-  await sendEmail({
+  await sendCanned(
+    "auto_setup_request",
+    { name: client.label, step: step.title, link: `${await siteOrigin()}/dashboard/clients/${accountId}` },
+    {
     to: SUPPORT_INBOX,
     subject: `Set up request: ${step.title}`,
     heading: `${client.label} requested a set up`,

@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { PROGRAMS, type ProgramKey } from "@/lib/programs";
 
 const text = (form: FormData, key: string, max = 200) =>
@@ -39,7 +40,23 @@ export async function submitProgramSignup(form: FormData) {
   if (error) redirect(`${back}?error=Something+went+wrong.+Please+try+again.`);
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app";
-  await sendEmail({
+  await sendCanned(
+    "auto_program_signup",
+    {
+      program: program.notifySubject,
+      name: row.name,
+      contact: [row.email, row.phone].filter(Boolean).join(", "),
+      details: [
+        row.company,
+        row.plan && `Plan: ${row.plan === "monthly" ? "Monthly ($19/month)" : "Yearly ($199/year)"}`,
+        row.setups_per_month && `Setups a month: ${row.setups_per_month}`,
+        row.notes && `\n${row.notes}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      link: `${site}/dashboard/contacts?source=${encodeURIComponent(program.source)}`,
+    },
+    {
     to: process.env.AUDIT_INBOX_EMAIL ?? SUPPORT_INBOX,
     subject: `${program.notifySubject}: ${row.name}`,
     heading: program.notifySubject,

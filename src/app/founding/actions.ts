@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sendEmail } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { COMPANY_STRUCTURES, QUESTIONS } from "./questions";
 
 const text = (form: FormData, key: string, max = 200) =>
@@ -49,7 +49,17 @@ export async function submitFoundingApplication(form: FormData) {
     row.states_serviced ? `States: ${row.states_serviced}` : "",
     ...QUESTIONS.filter((q) => answers[q.key]).map((q) => `${q.label} ${answers[q.key]}`),
   ].filter(Boolean);
-  await sendEmail({
+  await sendCanned(
+    "auto_founding_app",
+    {
+      name: `${first} ${last}`,
+      contact: [email, row.phone].filter(Boolean).join(", "),
+      team: business,
+      structure,
+      details: lines.slice(2).join("\n"),
+      link: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app"}/dashboard/clients`,
+    },
+    {
     to: process.env.FOUNDING_INBOX_EMAIL ?? "rhythmonial@gmail.com",
     subject: `Founding group application: ${business}`,
     heading: "New founding group application",

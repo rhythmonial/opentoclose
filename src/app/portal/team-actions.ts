@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { linkFor } from "@/lib/accessLinks";
-import { sendEmail } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { siteOrigin } from "@/lib/site-origin";
 
 // The owner invites someone already on their team (brought in from the
@@ -25,7 +25,14 @@ export async function inviteTeammate(memberId: string): Promise<{ ok: boolean; e
   const token = await linkFor(db, "welcome", { userId: memberId, accountId: me.client_account_id });
   if (!token) return { ok: false, error: "Something went wrong. Please try again." };
   const { data: account } = await db.from("client_accounts").select("name").eq("id", me.client_account_id).single();
-  await sendEmail({
+  await sendCanned(
+    "auto_team_invite",
+    {
+      owner_name: me.first_name || me.name || "Your team owner",
+      team: account?.name ?? "your team",
+      link: `${await siteOrigin()}/welcome/${token}`,
+    },
+    {
     to: member.email,
     subject: `You're invited to ${account?.name ?? "your team"}'s OTC Setup`,
     heading: `${me.first_name || me.name || "Your team owner"} invited you`,

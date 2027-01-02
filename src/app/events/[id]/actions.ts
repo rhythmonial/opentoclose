@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { eventWhen } from "@/lib/events";
 import { sendEventDateEmail } from "@/lib/eventEmails";
 
@@ -66,7 +66,15 @@ export async function registerForEvent(form: FormData) {
     redirect(`${back}?done=1`);
   }
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
-  await sendEmail({
+  await sendCanned(
+    "auto_event_registered",
+    {
+      first_name: first,
+      event: event.title,
+      times: picked.length > 0 ? `Times that work for you:\n${picked.map((id) => `• ${eventWhen(offered.get(id)!)}`).join("\n")}` : "",
+      link: `${site}${back}`,
+    },
+    {
     to: email,
     subject: `You're registered: ${event.title}`,
     heading: `Thanks for registering, ${first}!`,

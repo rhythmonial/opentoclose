@@ -32,10 +32,7 @@ const ORDER = [
   "Programs",
   "Other",
 ];
-const SENT_NOTE: Record<string, string> = {
-  client: "Sent automatically to clients. This is a copy to draft from; editing it doesn't change what the site sends.",
-  you: "Sent automatically to you. A copy for reference; editing it doesn't change what the site sends.",
-};
+const SENT_TO: Record<string, string> = { client: "Sent automatically to clients", you: "Sent automatically to you" };
 
 // HQ > Emails: Drafting (a canned response filled in for a client, sent from
 // your email app) and Canned responses (every email the site uses, by
@@ -83,18 +80,16 @@ export default async function EmailsPage({
           ...(payLinks ?? []).map((l) => item(l.url, `${l.description} (${(l.amount_cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })})`)),
         ],
       },
+      { group: "Site pages", links: [item(siteUrl("/"), "Home"), item(siteUrl("/pricing"), "Pricing"), item(siteUrl("/about"), "About")] },
       {
         group: "Sales pages",
         links: [
-          item(siteUrl("/"), "Home"),
-          item(siteUrl("/pricing"), "Pricing"),
           item(siteUrl("/audit"), "$55 OTC Audit"),
           item(siteUrl("/new-setup"), "New OTC Setup"),
           item(siteUrl("/existing-setup"), "Existing OTC Setup"),
           item(siteUrl("/founding"), "Founding Group application"),
           item(siteUrl("/alumni"), "OTC Alumni Program"),
           item(siteUrl("/consultants"), "OTC Consultant Early Access"),
-          item(siteUrl("/about"), "About"),
         ],
       },
       { group: "Event registration", links: openEvents.map((e) => item(siteUrl(`/events/${e.slug}`), e.title)) },
@@ -223,7 +218,18 @@ export default async function EmailsPage({
                       }
                     >
                       <div className="border-t border-border-soft px-4 py-3">
-                        {e.sent_to && <p className="mb-2 text-xs text-ink-faint">{SENT_NOTE[e.sent_to]}</p>}
+                        {(e.sent_to || e.description) && (
+                          <p className="mb-2 text-xs text-ink-soft">
+                            {e.sent_to && <span className="font-semibold">{SENT_TO[e.sent_to]}: </span>}
+                            {e.description}
+                            {e.sent_to && (
+                              <span className="block text-ink-faint">
+                                Edits here change what the site sends. The first line is the email&rsquo;s heading, and a link on its own last line is its button. Its
+                                own fill-ins are under &ldquo;This email&rdquo; in the merge field box.
+                              </span>
+                            )}
+                          </p>
+                        )}
                         <CannedEditor
                           id={e.id}
                           label={e.label}
@@ -231,6 +237,7 @@ export default async function EmailsPage({
                           subject={e.subject}
                           body={e.body}
                           font={e.font}
+                          fields={e.fields}
                           sections={sections}
                           links={links}
                           action={updateCannedEmail}

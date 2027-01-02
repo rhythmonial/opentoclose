@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseFields } from "@/lib/clientService";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import type { Json } from "@/lib/supabase/types";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -50,7 +51,18 @@ export async function submitIntake(form: FormData) {
   if (!isStaff) {
     const { data: account } = await db.from("client_accounts").select("name").eq("id", accountId).single();
     const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com").replace(/\/$/, "");
-    await sendEmail({
+    await sendCanned(
+    "auto_intake_in",
+    {
+        status: before ? "Intake form updated" : "Intake form in",
+        form: intake.title,
+        sent: before ? "updated" : "sent",
+        name: me?.first_name || me?.name || me?.email || "A client",
+        team: account?.name ?? "a client",
+        action: before ? "updated" : "filled in",
+        link: `${site}/dashboard/intake?form=${formId}`,
+      },
+    {
       to: SUPPORT_INBOX,
       subject: `${before ? "Intake form updated" : "Intake form in"}: ${account?.name ?? "a client"}`,
       heading: `${intake.title} ${before ? "updated" : "sent"}`,

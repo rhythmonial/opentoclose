@@ -1,7 +1,8 @@
 import "server-only";
 import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { convertAuditToClient, hoursFromSession } from "@/lib/auditClient";
 import { addHourLot } from "@/lib/hourLots";
 
@@ -131,7 +132,31 @@ export async function handleLinkPayment(session: Stripe.Checkout.Session): Promi
       : null;
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
-  await sendEmail({
+  await sendCanned(
+    "auto_payment_received",
+    {
+      name: payer,
+      payer: `${payer}${email && payer !== email ? ` (${email})` : ""}`,
+      amount: paid,
+      description: link.description,
+      details: [
+        auditName ? `Their audit, ${auditName}, is now marked Upsold and added to Existing OTC Setups.` : "",
+        credit?.accountId && !credit.created ? `${credit.hours} hours were added to their account (good for 12 months).` : "",
+        credit?.created
+          ? `We didn't recognize ${email}, so they're saved as a contact and a new client in Clients > Unassigned, with ${credit.hours} hours (good for 12 months). Open them to pick New or Existing setup.`
+          : "",
+        credit?.error ? `Their hours couldn't be added: ${credit.error} Please add them by hand.` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      button: auditId ? "Open the audit" : credit?.accountId ? "Open the client" : "See payments",
+      link: auditId
+        ? `${site}/admin/audits/${auditId}`
+        : credit?.accountId
+          ? `${site}/dashboard/clients/${credit.accountId}`
+          : `${site}/dashboard/payments`,
+    },
+    {
     to: SUPPORT_INBOX,
     subject: `Payment received: ${paid} from ${payer}`,
     heading: "Invoice link paid",
@@ -176,7 +201,17 @@ export async function handleAuditUpsellPayment(session: Stripe.Checkout.Session)
   const paid = ((session.amount_total ?? 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   const plan = session.metadata?.plan === "hourly" ? "pay as you go hours" : "the 10-hour bundle";
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
-  await sendEmail({
+  await sendCanned(
+    "auto_setup_paid",
+    {
+      name: payer,
+      payer: `${payer}${email && payer !== email ? ` (${email})` : ""}`,
+      amount: paid,
+      plan,
+      audit: `${audit.name} (${audit.team_name})`,
+      link: `${site}/admin/audits/${auditId}`,
+    },
+    {
     to: SUPPORT_INBOX,
     subject: `Setup paid: ${paid} from ${payer}`,
     heading: "Setup paid from an audit",

@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { ACCESS_METHODS, AUDIT_TEXT_NUMBER, auditClosed, auditFeeFor, isPastClientOffer } from "@/lib/audits";
 import { auditCheckoutUrl } from "@/lib/auditCheckout";
 import { siteOrigin } from "@/lib/site-origin";
@@ -83,7 +84,20 @@ export async function submitAuditRequest(form: FormData) {
 
   // The login itself stays out of email (it's on the admin page).
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://otcsetup.vercel.app";
-  await sendEmail({
+  await sendCanned(
+    "auto_new_audit",
+    {
+      offer: offer ? ` (past client, $${row.fee})` : "",
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      team: row.team_name,
+      owner: isOwner === "yes" ? "They're the account owner." : `Account owner: ${owner.first_name} ${owner.last_name} (${owner.email}, ${owner.phone})`,
+      login_note: access === "provide_below" ? "provided on the form (see the admin page)" : `they'll text it to ${AUDIT_TEXT_NUMBER}`,
+      frustrations: row.frustrations,
+      link: `${site}/admin/audits/${row.id}`,
+    },
+    {
     to: process.env.AUDIT_INBOX_EMAIL ?? SUPPORT_INBOX,
     subject: `New OTC Audit request${offer ? " (past client, $" + row.fee + ")" : ""}: ${row.team_name}`,
     heading: "New OTC Audit request",

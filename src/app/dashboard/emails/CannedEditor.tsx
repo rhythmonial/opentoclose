@@ -21,6 +21,7 @@ export function CannedEditor({
   subject: startSubject = "",
   body: startBody = "",
   font: startFont = "site",
+  fields = [],
   sections,
   links,
   action,
@@ -34,6 +35,8 @@ export function CannedEditor({
   subject?: string;
   body?: string;
   font?: string;
+  // This email's own fill-ins (the automatic ones).
+  fields?: string[];
   sections: string[];
   links: LinkGroup[];
   action: (form: FormData) => Promise<void>;
@@ -272,6 +275,15 @@ export function CannedEditor({
         <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Merge field" className={`${INPUT} py-1 text-xs`}>
           <option value="">Merge field or link&hellip;</option>
           <option value={LINK}>Link&hellip;</option>
+          {fields.length > 0 && (
+            <optgroup label="This email">
+              {fields.map((f) => (
+                <option key={f} value={f}>
+                  {f.replace(/_/g, " ")}
+                </option>
+              ))}
+            </optgroup>
+          )}
           {MERGE_FIELDS.map((g) => (
             <optgroup key={g.group} label={g.group}>
               {g.fields.map((f) => (

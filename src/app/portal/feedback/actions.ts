@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 
 // A client's feedback from their portal: saved and emailed to Josie.
 export async function submitFeedback(form: FormData) {
@@ -27,7 +28,15 @@ export async function submitFeedback(form: FormData) {
   });
   if (error) redirect("/portal/feedback?error=1");
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com").replace(/\/$/, "");
-  await sendEmail({
+  await sendCanned(
+    "auto_feedback_in",
+    {
+      name: name || "A client",
+      rated: rating >= 1 ? `rated their setup ${rating} out of 5` : "left feedback",
+      comment: comment ? `"${comment}"` : "",
+      link: `${site}/dashboard/offboarding?view=feedback`,
+    },
+    {
     to: SUPPORT_INBOX,
     subject: `New feedback from ${name || "a client"}`,
     heading: "A client left feedback",

@@ -5,7 +5,8 @@ import { linkFor, openLink } from "@/lib/accessLinks";
 import { setOwnerContact } from "@/lib/ownerContact";
 import { makeAccountOwner } from "@/lib/makeAccountOwner";
 import { encryptCredential } from "@/lib/auditCredentials";
-import { sendEmail, SUPPORT_INBOX } from "@/lib/email";
+import { SUPPORT_INBOX } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { siteOrigin } from "@/lib/site-origin";
 
 const clean = (v: FormDataEntryValue | null, max = 200) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -63,7 +64,10 @@ export async function submitOwnerDetails(
   // Their sign-up link (once there's a client account to sign in to).
   const welcome = ownerId ? await linkFor(db, "welcome", { userId: ownerId, accountId: audit.client_account_id }) : null;
   if (welcome && isOwner === "no") {
-    await sendEmail({
+    await sendCanned(
+    "auto_owner_welcome",
+    { first_name: p.first_name, team: audit.team_name, link: `${origin}/welcome/${welcome}` },
+    {
       to: p.email,
       subject: "Your OTC setup is ready for you",
       heading: `Welcome, ${p.first_name}!`,
@@ -78,7 +82,16 @@ export async function submitOwnerDetails(
     note += "\n\nThe audit isn't a client yet: once it is, send the owner their sign-up link from Team Members.";
   }
 
-  await sendEmail({
+  await sendCanned(
+    "auto_owner_details",
+    {
+      team: audit.team_name,
+      owner: `${p.first_name} ${p.last_name} (${p.email}, ${p.phone})`,
+      note: note.trim(),
+      button: audit.client_account_id ? "Open their client page" : "Open the audit",
+      link: audit.client_account_id ? `${origin}/dashboard/clients/${audit.client_account_id}` : `${origin}/admin/audits/${audit.id}`,
+    },
+    {
     to: SUPPORT_INBOX,
     subject: `Account owner details in: ${audit.team_name}`,
     heading: `${audit.team_name} sent their account owner's details`,

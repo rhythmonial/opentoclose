@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email";
+import { sendCanned } from "@/lib/cannedSend";
 import { eventWhen, googleCalendarUrl } from "@/lib/events";
 
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tcoptimize.com";
@@ -31,7 +31,18 @@ export async function sendEventDateEmail(eventId: string, only?: Registrant[]) {
     { label: "Add to Apple or Outlook calendar", url: `${page}/calendar` },
   ];
   for (const p of people) {
-    await sendEmail({
+    await sendCanned(
+    "auto_event_date",
+    {
+        first_name: p.first_name,
+        event: ev.title,
+        when,
+        minutes: String(ev.duration_minutes),
+        join_line: ev.join_url ? `Join here: ${ev.join_url}` : "",
+        button: ev.join_url ? "Join link" : "See the event",
+        link: ev.join_url || page,
+      },
+    {
       to: p.email,
       subject: `${ev.title}: ${when}`,
       heading: `It's set, ${p.first_name}!`,
