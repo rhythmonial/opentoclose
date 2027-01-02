@@ -37,9 +37,9 @@ export function TechSupportButton({
             : "Tech support"
         }
         title="Tech support"
-        className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-accent hover:text-accent"
+        className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink-soft hover:border-accent hover:text-accent"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 14v-3a9 9 0 0 1 18 0v3" />
           <path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2zM3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z" />
           <path d="M18 17v1a3 3 0 0 1-3 3h-3" />

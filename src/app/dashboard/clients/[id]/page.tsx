@@ -423,8 +423,6 @@ export default async function ClientDetailPage({
   const setupInitiatedAt = account.setup_path === "existing" ? initiatedAt : (initiation?.created_at ?? null);
   const longDate = (iso: string) =>
     new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric", timeZone: "America/New_York" });
-  const shortDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "2-digit", timeZone: "America/New_York" });
   const trim2 = (n: number) => String(Number(n.toFixed(2)));
   // Staff always see the full task list for a client regardless of plan;
   // free clients follow the DIY rules.
@@ -574,7 +572,6 @@ export default async function ClientDetailPage({
           <div className="mt-1 font-display text-xl font-bold text-ink">
             {trim2(hoursUsed)}/{trim2(Number(account.hours_purchased))}
           </div>
-          {hoursExpiring && <div className="mt-0.5 text-xs text-ink-faint">Expires {shortDate(hoursExpiring.on)}</div>}
         </div>
         <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
           <div className="text-sm text-ink-soft">Tasks complete</div>
@@ -968,10 +965,17 @@ export default async function ClientDetailPage({
         plan={
           <>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm text-ink">
-        <p>
-          <span className="font-semibold">Setup Type:</span>{" "}
-          {account.unassigned ? "Unassigned (pick it above)" : account.setup_path === "existing" ? "Existing Setup" : "New Setup"}
-        </p>
+        <div className="flex flex-col gap-1">
+          <p>
+            <span className="font-semibold">Setup Type:</span>{" "}
+            {account.unassigned ? "Unassigned (pick it above)" : account.setup_path === "existing" ? "Existing Setup" : "New Setup"}
+          </p>
+          {hoursExpiring && (
+            <p>
+              <span className="font-semibold">Hours Expire:</span> {longDate(hoursExpiring.on)} at 11:59PM
+            </p>
+          )}
+        </div>
         {/* Their Setup Initiation form: light green once sent, light red until then. */}
         {account.setup_path === "existing" && (
           <a
