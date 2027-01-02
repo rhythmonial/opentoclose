@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      canned_emails: {
+        Row: {
+          id: string
+          key: string | null
+          category: string
+          label: string
+          subject: string
+          body: string
+          automatic: boolean
+          sort_order: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          key?: string | null
+          category?: string
+          label?: string
+          subject?: string
+          body?: string
+          automatic?: boolean
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          key?: string | null
+          category?: string
+          label?: string
+          subject?: string
+          body?: string
+          automatic?: boolean
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       client_offboarding_notes: {
         Row: {
           id: string

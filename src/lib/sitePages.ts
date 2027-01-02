@@ -59,6 +59,10 @@ const TABS: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/tasks?view=completed", label: "Completed" },
     { href: "/dashboard/tasks?view=templates", label: "Templates" },
   ],
+  "/dashboard/emails": [
+    { href: "/dashboard/emails?view=drafting", label: "Drafting" },
+    { href: "/dashboard/emails?view=canned", label: "Canned emails" },
+  ],
   "/dashboard/intake": [
     { href: "/dashboard/intake?view=existing", label: "Existing" },
     { href: "/dashboard/intake?view=submitted", label: "Submitted" },
@@ -106,7 +110,7 @@ export function sitePages(under: Record<string, { href: string; label: string }[
     ]),
   ];
   return [
-    { group: "HQ", pages: [{ href: "/dashboard", label: "Dashboard" }, { href: "/dashboard/tasks", label: "My Tasks" }].flatMap(withTabs) },
+    { group: "HQ", pages: [{ href: "/dashboard", label: "Dashboard" }, { href: "/dashboard/tasks", label: "My Tasks" }, { href: "/dashboard/emails", label: "Emails" }].flatMap(withTabs) },
     ...NAV_GROUPS.map((g) => ({ group: g.label, pages: g.links.flatMap(({ href, label }) => withTabs({ href, label })) })),
     { group: "Public site", pages: PUBLIC_PAGES.map((p) => ({ ...p, path: p.label, depth: 0 })) },
   ];

@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AUDIT_EMAILS, emailHtml, emailPlain, fillAuditEmail, type AuditEmailFields } from "@/lib/auditEmails";
+import { emailHtml, emailPlain, fillAuditEmail, type AuditEmailFields } from "@/lib/auditEmails";
+
+export type AuditTemplate = { key: string; label: string; subject: string; body: string };
 import { EmailDraftLink } from "@/components/EmailDraftLink";
 import { logEmailSent, resetEmailDraft, saveEmailDraft } from "./emailActions";
 
@@ -31,7 +33,6 @@ const when = (iso: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
-const labelOf = (key: string) => AUDIT_EMAILS.find((t) => t.key === key)?.label ?? key;
 
 function Preview({ to, cc, subject, body }: { to: string | null; cc: string | null; subject: string; body: string }) {
   return (
@@ -69,7 +70,9 @@ export function AuditEmails({
   fields,
   drafts,
   history,
+  templates,
 }: {
+  templates: AuditTemplate[];
   auditId: string;
   email: string;
   cc?: string | null;
@@ -86,7 +89,8 @@ export function AuditEmails({
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const template = AUDIT_EMAILS.find((t) => t.key === key);
+  const template = templates.find((t) => t.key === key);
+  const labelOf = (k: string) => templates.find((t) => t.key === k)?.label ?? k;
   const base: Draft | null = template ? { subject: fillAuditEmail(template.subject, fields), body: fillAuditEmail(template.body, fields) } : null;
   const current = key ? (local[key] ?? base) : null;
   const edited = Boolean(key && local[key]);
@@ -184,7 +188,7 @@ export function AuditEmails({
           className={`rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent ${key ? "text-ink" : "text-ink-faint"}`}
         >
           <option value="">Choose an email template&hellip;</option>
-          {AUDIT_EMAILS.map((t) => (
+          {templates.map((t) => (
             <option key={t.key} value={t.key} className="text-ink">
               {t.label}
             </option>

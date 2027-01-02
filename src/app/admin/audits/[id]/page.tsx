@@ -15,6 +15,7 @@ import { CopyAccessLink } from "@/components/CopyAccessLink";
 import { auditReportLink } from "@/lib/auditReportFile";
 import { UpsellFields } from "./UpsellFields";
 import { AuditEmails } from "./AuditEmails";
+import { auditTemplates } from "@/lib/cannedEmails";
 import { auditPayLink } from "@/lib/auditCheckout";
 import { siteOrigin } from "@/lib/site-origin";
 
@@ -36,6 +37,7 @@ export default async function AuditRequestPage({
   const { saved, error } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await requireStaff();
+  const templates = await auditTemplates(supabase);
   const { data: r } = await supabase.from("audit_requests").select("*").eq("id", id).maybeSingle();
   if (!r) notFound();
   const { data: owner } = r.owner_contact_id
@@ -165,6 +167,7 @@ export default async function AuditRequestPage({
 
           {/* Emails: preview, edit, copy and send, and what was sent. */}
             <AuditEmails
+              templates={templates}
               auditId={r.id}
               drafts={drafts}
               history={history}
