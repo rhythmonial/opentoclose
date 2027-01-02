@@ -162,23 +162,25 @@ export async function OffboardingSection({ openId }: { openId?: string }) {
                           &#10003;
                         </button>
                         <span className={`text-sm ${steps[s.key] ? "text-ink-faint line-through" : "text-ink"}`}>{s.label}</span>
-                        {steps[s.key] && <span className="text-xs text-ink-faint">{mmdd(easternYmd(steps[s.key]))}</span>}
                         {(() => {
                           const email = emailFor(a.id, s.key);
                           return email ? (
-                            <span className="ml-auto">
-                              <SendEmailButton
-                                to={email.to}
-                                cc={email.cc}
-                                subject={email.subject}
-                                body={email.body}
-                                className="rounded-md border border-border px-2 py-0.5 text-xs font-semibold text-accent hover:border-accent"
-                              >
-                                {email.label}
-                              </SendEmailButton>
-                            </span>
+                            <SendEmailButton
+                              to={email.to}
+                              cc={email.cc}
+                              subject={email.subject}
+                              body={email.body}
+                              title={`${email.label}: ${s.label}`}
+                              className="flex h-6 w-6 items-center justify-center rounded-md text-accent hover:bg-accent/10"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                <path d="M22 2 11 13" />
+                                <path d="M22 2 15 22l-4-9-9-4Z" />
+                              </svg>
+                            </SendEmailButton>
                           ) : null;
                         })()}
+                        {steps[s.key] && <span className="text-xs text-ink-faint">{mmdd(easternYmd(steps[s.key]))}</span>}
                       </form>
                     </li>
                   ))}

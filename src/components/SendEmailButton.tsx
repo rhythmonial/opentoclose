@@ -17,8 +17,10 @@ export function SendEmailButton({
   subject,
   body,
   className,
+  title,
   children,
 }: {
+  title?: string;
   to: string[];
   cc: string[];
   subject: string;
@@ -56,7 +58,7 @@ export function SendEmailButton({
 
   return (
     <span className="relative inline-flex flex-col items-end">
-      <button type="button" onClick={send} className={className}>
+      <button type="button" onClick={send} title={title} aria-label={title} className={className}>
         {children}
       </button>
       {note && (

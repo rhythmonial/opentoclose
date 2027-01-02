@@ -2,10 +2,14 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ClientPicker } from "@/components/ClientPicker";
 import { clientDirectory, parsePeople } from "@/lib/clientDirectory";
-import { shortDay } from "@/lib/staff";
+import { easternYmd } from "@/lib/audits";
 import { addFeedback, deleteFeedback } from "../client-service/actions";
 
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
+const mdy = (iso: string) => {
+  const d = easternYmd(iso);
+  return `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`;
+};
 const stars = (n: number | null) => (n ? "\u2605".repeat(n) + "\u2606".repeat(5 - n) : "No rating");
 
 // Offboarding > Feedback: the average rating (the paper airplane drafts the
@@ -73,27 +77,34 @@ export async function FeedbackSection() {
       <ul className="mt-5 flex flex-col gap-2">
         {(feedback ?? []).map((f) => (
           <li key={f.id} className="rounded-xl border border-border bg-surface px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-sm tracking-wider text-gold" aria-label={f.rating ? `${f.rating} out of 5` : "No rating"}>
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1 text-sm font-semibold text-ink">
+                {f.name || parsePeople(f.people)[0]?.name || "Someone"}
+                {f.client_account_id && (
+                  <>
+                    <span className="font-normal text-ink-soft"> with </span>
+                    <Link href={`/dashboard/clients/${f.client_account_id}`} className="hover:text-accent">
+                      {accountName.get(f.client_account_id) ?? "their team"}
+                    </Link>
+                  </>
+                )}
+              </div>
+              <span className="shrink-0 text-sm tracking-wider text-gold" aria-label={f.rating ? `${f.rating} out of 5` : "No rating"}>
                 {stars(f.rating)}
               </span>
-              {f.client_account_id && (
-                <Link href={`/dashboard/clients/${f.client_account_id}`} className="font-semibold text-ink hover:text-accent">
-                  {accountName.get(f.client_account_id) ?? "Client"}
-                </Link>
-              )}
-              {f.name && <span className="text-ink-soft">{f.name}</span>}
-              <span className="text-ink-faint">{f.source === "staff" ? "Added by us" : "From their portal"}</span>
-              <span className="ml-auto text-ink-faint">{shortDay(f.created_at)}</span>
             </div>
-            {parsePeople(f.people).length > 0 && (
-              <div className="mt-0.5 text-xs text-ink-faint">With {parsePeople(f.people).map((p) => p.name).join(", ")}</div>
-            )}
-            {f.comment && <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{f.comment}</p>}
-            <form action={deleteFeedback} className="mt-1">
+            <div className="text-xs text-ink-faint">
+              Added by {f.source === "staff" ? "us" : "client"} on {mdy(f.created_at)}
+            </div>
+            {f.comment && <p className="mt-1.5 whitespace-pre-wrap text-sm text-ink">{f.comment}</p>}
+            <form action={deleteFeedback} className="mt-1 flex justify-end">
               <input type="hidden" name="id" value={f.id} />
-              <button type="submit" className="text-xs text-ink-faint hover:text-danger">
-                Delete
+              <button type="submit" aria-label="Delete this feedback" title="Delete" className="flex h-7 w-7 items-center justify-center rounded-md text-ink-faint hover:bg-danger/10 hover:text-danger">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                </svg>
               </button>
             </form>
           </li>
