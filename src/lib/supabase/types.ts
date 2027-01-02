@@ -112,6 +112,7 @@ export type Database = {
       }
       task_template_items: {
         Row: {
+          anchor: string
           id: string
           template_id: string
           title: string
@@ -120,6 +121,7 @@ export type Database = {
           sort_order: number
         }
         Insert: {
+          anchor?: string
           id?: string
           template_id: string
           title: string
@@ -128,6 +130,7 @@ export type Database = {
           sort_order?: number
         }
         Update: {
+          anchor?: string
           id?: string
           template_id?: string
           title?: string

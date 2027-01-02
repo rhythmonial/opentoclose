@@ -4,7 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaffPage, todayISO } from "@/lib/staff";
 import { clientDirectory } from "@/lib/clientDirectory";
 import { ClientPicker } from "@/components/ClientPicker";
-import { SITE_PAGES, pageLabel } from "@/lib/sitePages";
+import { sitePages } from "@/lib/sitePages";
+import { easternYmd } from "@/lib/audits";
+import { WHEN_OPTIONS, whenLabel, whenValue } from "@/lib/taskTemplates";
 import { addTask, deleteTask, setTaskDone, updateTask } from "./actions";
 import {
   addTemplateItem,
@@ -24,7 +26,6 @@ const VIEWS = [
   ["templates", "Templates"],
 ] as const;
 type View = (typeof VIEWS)[number][0];
-const RECUR_LABEL: Record<string, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 const INPUT = "rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-ink";
 const BTN = "rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white";
 
@@ -33,17 +34,6 @@ function Pencil() {
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  );
-}
-
-function RepeatIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="m17 2 4 4-4 4" />
-      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-      <path d="m7 22-4-4 4-4" />
-      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
     </svg>
   );
 }
@@ -58,12 +48,15 @@ function LinkIcon() {
   );
 }
 
-// "Tu 01/05" (with the year when it isn't this year). Dates are Eastern.
+// A task's date: "01/05" (with the year when it isn't this year) and its
+// day of the week ("Tu"). Dates are Eastern.
 const DOW = ["Su", "M", "Tu", "W", "Th", "F", "Sa"];
-function taskDay(d: string, thisYear: string) {
+function taskDate(d: string, thisYear: string) {
   const ymd = d.length === 10 ? d : new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const dow = DOW[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
-  return `${dow} ${ymd.slice(5, 7)}/${ymd.slice(8, 10)}${ymd.slice(0, 4) === thisYear ? "" : `/${ymd.slice(2, 4)}`}`;
+  return {
+    dow: DOW[new Date(`${ymd}T12:00:00Z`).getUTCDay()],
+    md: `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}${ymd.slice(0, 4) === thisYear ? "" : `/${ymd.slice(2, 4)}`}`,
+  };
 }
 
 function EditPopover({ label, children }: { label: string; children: React.ReactNode }) {
@@ -93,25 +86,30 @@ export default async function MyTasksPage({
   const params = await searchParams;
   const view: View = params.view === "templates" ? "templates" : params.view === "completed" ? "completed" : "due";
   const supabase = await createClient();
-  const [{ data: tasks }, directory, { data: templates }, { data: events }] = await Promise.all([
+  const [{ data: tasks }, directory, { data: templates }, { data: eventRows }, { data: eventDates }] = await Promise.all([
     supabase.from("staff_tasks").select("*").eq("owner_id", me.id).order("due_date", { ascending: true, nullsFirst: false }),
     clientDirectory(),
     supabase.from("task_templates").select("id, name, created_at").eq("owner_id", me.id).order("name"),
-    supabase.from("events").select("id, slug, title").order("created_at", { ascending: false }),
+    supabase.from("events").select("id, slug, title, poll_closes_at, chosen_date_id, duration_minutes").order("created_at", { ascending: false }),
+    supabase.from("event_dates").select("id, starts_at"),
   ]);
-  // The pages a task can link to, with each event's page and registration form.
-  const pages = [
-    ...SITE_PAGES,
-    {
-      group: "Events",
-      pages: (events ?? []).flatMap((e) => [
-        { href: `/dashboard/socials?tab=events&event=${e.id}#event-${e.id}`, label: `${e.title} (Events tab)` },
-        { href: `/events/${e.slug}`, label: `${e.title} (registration form)` },
-      ]),
-    },
-  ].filter((g) => g.pages.length > 0);
-  const labelOf = (href: string) =>
-    pages.flatMap((g) => g.pages).find((p) => p.href === href)?.label ?? pageLabel(href);
+  // Planned (no date chosen yet) and upcoming events: their pages go under
+  // Social Media > Events in the page dropdown, and templates can launch
+  // against them.
+  const nowMs = Date.parse(new Date().toISOString());
+  const events = (eventRows ?? [])
+    .map((e) => {
+      const chosen = (eventDates ?? []).find((d) => d.id === e.chosen_date_id);
+      return { ...e, startsAt: chosen?.starts_at ?? null };
+    })
+    .filter((e) => !e.startsAt || Date.parse(e.startsAt) + e.duration_minutes * 60_000 > nowMs);
+  const pages = sitePages({
+    "/dashboard/socials?tab=events": events.flatMap((e) => [
+      { href: `/dashboard/socials?tab=events&event=${e.id}#event-${e.id}`, label: e.title },
+      { href: `/events/${e.slug}`, label: `${e.title} (registration form)` },
+    ]),
+  });
+  const labelOf = (href: string) => pages.flatMap((g) => g.pages).find((p) => p.href === href)?.path ?? href;
 
   const today = todayISO();
   const thisYear = today.slice(0, 4);
@@ -126,18 +124,19 @@ export default async function MyTasksPage({
     { key: "tomorrow", label: "Tomorrow", items: open.filter((t) => t.due_date === tomorrowISO) },
     { key: "future", label: "Later", items: open.filter((t) => !t.due_date || t.due_date > tomorrowISO) },
   ];
-  const overdueCount = groups[0].items.length;
+  const dueToday = groups[1].items.length;
   const accountName = new Map(directory.map((a) => [a.id, a.name]));
   const pickable = directory.filter((a) => a.status !== "churned");
 
-  const pageSelect = (value: string | null) => (
-    <select name="link" defaultValue={value ?? ""} className={INPUT} aria-label="Quick link">
+  const pageSelect = (value: string | null, full = false) => (
+    <select name="link" defaultValue={value ?? ""} className={`${INPUT} ${full ? "w-full" : "w-44"}`} aria-label="Page link">
       <option value="">No page link</option>
       {value && !pages.some((g) => g.pages.some((p) => p.href === value)) && <option value={value}>{value}</option>}
       {pages.map((g) => (
         <optgroup key={g.group} label={g.group}>
           {g.pages.map((p) => (
             <option key={p.href} value={p.href}>
+              {"\u00a0\u00a0\u00a0".repeat(p.depth)}
               {p.label}
             </option>
           ))}
@@ -191,32 +190,35 @@ export default async function MyTasksPage({
           )}
           {t.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-ink-soft">{t.notes}</p>}
         </div>
-        <span className={`mt-0.5 flex shrink-0 items-center gap-1 text-xs tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>
+        {t.link && (
+          <Link
+            href={t.link}
+            title={`Open ${labelOf(t.link)}`}
+            aria-label={`Open ${labelOf(t.link)}`}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-accent hover:bg-bg"
+          >
+            <LinkIcon />
+          </Link>
+        )}
+        <div className={`w-14 shrink-0 text-right text-xs leading-tight tabular-nums ${late ? "font-semibold text-danger" : "text-ink-soft"}`}>
           {t.done_at ? (
+            <div className="pt-1.5">{taskDate(t.done_at, thisYear).md}</div>
+          ) : t.due_date ? (
             <>
-              <span className="text-success" aria-label="Done" title="Done">
-                &#10003;
-              </span>
-              {taskDay(t.done_at, thisYear)}
+              <div className="font-semibold">{taskDate(t.due_date, thisYear).dow}</div>
+              <div>{taskDate(t.due_date, thisYear).md}</div>
             </>
           ) : (
-            <>
-              {t.recurrence !== "none" && (
-                <span className="text-accent" title={`Repeats ${RECUR_LABEL[t.recurrence].toLowerCase()}`} aria-label={`Repeats ${RECUR_LABEL[t.recurrence].toLowerCase()}`}>
-                  <RepeatIcon />
-                </span>
-              )}
-              {t.due_date ? taskDay(t.due_date, thisYear) : "No date"}
-            </>
+            <div className="pt-1.5">No date</div>
           )}
-        </span>
+        </div>
         <EditPopover label="Edit task">
           <form action={updateTask} className="flex flex-col gap-2">
             <input type="hidden" name="id" value={t.id} />
             <input name="title" defaultValue={t.title} required className={INPUT} />
             <input type="date" name="due_date" defaultValue={t.due_date ?? ""} className={INPUT} aria-label="Due date" />
             {recurSelect(t.recurrence)}
-            {pageSelect(t.link)}
+            {pageSelect(t.link, true)}
             <ClientPicker accounts={pickable} people={false} defaultAccountId={t.client_account_id} placeholder="Client (optional)" />
             <textarea name="notes" defaultValue={t.notes} rows={3} placeholder="Notes" className={INPUT} />
             <button type="submit" className={BTN}>
@@ -230,18 +232,6 @@ export default async function MyTasksPage({
             </button>
           </form>
         </EditPopover>
-        {t.link ? (
-          <Link
-            href={t.link}
-            title={`Open ${labelOf(t.link)}`}
-            aria-label={`Open ${labelOf(t.link)}`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-accent hover:bg-bg"
-          >
-            <LinkIcon />
-          </Link>
-        ) : (
-          <span className="w-7 shrink-0" aria-hidden />
-        )}
       </li>
     );
   };
@@ -281,14 +271,12 @@ export default async function MyTasksPage({
             }`}
           >
             {label}
-            {key === "due" && open.length > 0 && (
+            {key === "due" && dueToday > 0 && (
               <span
-                className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 font-caption text-[10px] font-bold ${
-                  overdueCount > 0 ? "bg-danger text-white" : "bg-bg text-ink-soft"
-                }`}
-                title={overdueCount > 0 ? `${overdueCount} overdue` : undefined}
+                className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 font-caption text-[10px] font-bold text-white"
+                title={`${dueToday} due today`}
               >
-                {open.length}
+                {dueToday}
               </span>
             )}
           </Link>
@@ -318,7 +306,7 @@ export default async function MyTasksPage({
           <ul className="mt-4 divide-y divide-border-soft rounded-xl border border-border bg-surface">{completed.map(taskRow)}</ul>
         ))}
 
-      {view === "templates" && <Templates templates={templates ?? []} openId={params.template} accounts={pickable} today={today} />}
+      {view === "templates" && <Templates templates={templates ?? []} openId={params.template} accounts={pickable} today={today} events={events} />}
     </main>
   );
 }
@@ -328,11 +316,13 @@ async function Templates({
   openId,
   accounts,
   today,
+  events,
 }: {
   templates: { id: string; name: string }[];
   openId?: string;
   accounts: Awaited<ReturnType<typeof clientDirectory>>;
   today: string;
+  events: { id: string; title: string; poll_closes_at: string | null; startsAt: string | null }[];
 }) {
   const current = templates.find((t) => t.id === openId);
   const supabase = await createClient();
@@ -342,6 +332,27 @@ async function Templates({
   const { data: counts } = await supabase.from("task_template_items").select("template_id");
   const countBy = new Map<string, number>();
   for (const c of counts ?? []) countBy.set(c.template_id, (countBy.get(c.template_id) ?? 0) + 1);
+  const usesEvent = (items ?? []).some((i) => i.anchor !== "launch");
+  const usesLaunch = (items ?? []).some((i) => i.anchor === "launch");
+  const whenFields = (anchor = "launch", offset = 0) => {
+    const v = whenValue(anchor, offset);
+    return (
+      <span className="flex items-center gap-1.5">
+        <input type="number" name="days" min={0} defaultValue={v.days} className={`${INPUT} w-16`} aria-label="Days" />
+        <select name="when" defaultValue={v.when} className={INPUT} aria-label="From">
+          {WHEN_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </span>
+    );
+  };
+  const eventOn = (e: (typeof events)[number]) =>
+    [e.poll_closes_at && `voting closes ${easternYmd(e.poll_closes_at).slice(5).replace("-", "/")}`, e.startsAt && `event ${easternYmd(e.startsAt).slice(5).replace("-", "/")}`]
+      .filter(Boolean)
+      .join(", ");
 
   return (
     <div className="mt-5 grid gap-5 md:grid-cols-[220px_1fr]">
@@ -371,7 +382,9 @@ async function Templates({
 
       {!current ? (
         <p className="text-sm text-ink-faint">
-          {templates.length ? "Pick a template to edit or launch it." : "Make a template: a set of tasks, each due a number of days after you launch it."}
+          {templates.length
+            ? "Pick a template to edit or launch it."
+            : "Make a template: a set of tasks, each due a number of days after you launch it, or before or after an event's voting close or event date."}
         </p>
       ) : (
         <div className="min-w-0">
@@ -387,7 +400,7 @@ async function Templates({
             <table className="w-full text-sm">
               <thead className="bg-bg text-left text-xs text-ink-soft">
                 <tr>
-                  <th className="w-20 px-3 py-2 font-semibold">Day</th>
+                  <th className="w-44 px-3 py-2 font-semibold">When</th>
                   <th className="px-3 py-2 font-semibold">Task</th>
                   <th className="w-10" />
                 </tr>
@@ -395,7 +408,7 @@ async function Templates({
               <tbody className="divide-y divide-border-soft">
                 {(items ?? []).map((i) => (
                   <tr key={i.id}>
-                    <td className="px-3 py-2 align-top text-ink-soft">Day {i.day_offset}</td>
+                    <td className="px-3 py-2 align-top text-ink-soft">{whenLabel(i.anchor, i.day_offset)}</td>
                     <td className="px-3 py-2">
                       <div className="font-semibold text-ink">{i.title}</div>
                       {i.notes && <div className="whitespace-pre-wrap text-xs text-ink-soft">{i.notes}</div>}
@@ -404,10 +417,7 @@ async function Templates({
                       <EditPopover label="Edit task">
                         <form action={updateTemplateItem} className="flex flex-col gap-2">
                           <input type="hidden" name="id" value={i.id} />
-                          <label className="flex items-center gap-2 text-sm text-ink-soft">
-                            Day
-                            <input type="number" name="day_offset" min={0} defaultValue={i.day_offset} className={`${INPUT} w-20`} />
-                          </label>
+                          {whenFields(i.anchor, i.day_offset)}
                           <input name="title" defaultValue={i.title} required className={INPUT} />
                           <textarea name="notes" defaultValue={i.notes} rows={3} placeholder="Notes" className={INPUT} />
                           <button type="submit" className={BTN}>
@@ -427,7 +437,7 @@ async function Templates({
                 {(items ?? []).length === 0 && (
                   <tr>
                     <td colSpan={3} className="px-3 py-3 text-ink-faint">
-                      No tasks yet. Add the first one below (day 0 is the launch day).
+                      No tasks yet. Add the first one below (0 days after launch is the launch day).
                     </td>
                   </tr>
                 )}
@@ -435,10 +445,7 @@ async function Templates({
             </table>
             <form action={addTemplateItem} className="flex flex-wrap items-start gap-2 border-t border-border bg-bg/50 p-3">
               <input type="hidden" name="template_id" value={current.id} />
-              <label className="flex items-center gap-1.5 text-sm text-ink-soft">
-                Day
-                <input type="number" name="day_offset" min={0} defaultValue={0} className={`${INPUT} w-20`} />
-              </label>
+              {whenFields()}
               <input name="title" required placeholder="Task" className={`${INPUT} min-w-[180px] flex-1`} />
               <input name="notes" placeholder="Notes (optional)" className={`${INPUT} min-w-[160px] flex-1`} />
               <button type="submit" className={BTN}>
@@ -450,9 +457,29 @@ async function Templates({
           <form action={launchTemplate} className="mt-5 rounded-xl border border-border bg-surface p-4">
             <input type="hidden" name="template_id" value={current.id} />
             <h3 className="text-[15px] font-bold text-ink">Launch</h3>
-            <p className="mt-0.5 text-xs text-ink-soft">Adds these tasks to Due, each that many days after the start date.</p>
+            <p className="mt-0.5 text-xs text-ink-soft">
+              Adds these tasks to Due, each dated from the launch date{usesEvent ? " or the event you pick" : ""}.
+              {usesEvent && " Tasks from an event date with no date chosen yet have no due date until you set one."}
+            </p>
             <div className="mt-3 flex flex-wrap items-start gap-2">
-              <input type="date" name="start_date" required defaultValue={today} className={INPUT} aria-label="Start date" />
+              {usesLaunch || !usesEvent ? (
+                <input type="date" name="start_date" required defaultValue={today} className={INPUT} aria-label="Launch date" />
+              ) : (
+                <input type="hidden" name="start_date" value={today} />
+              )}
+              {usesEvent && (
+                <select name="event_id" required defaultValue="" className={INPUT} aria-label="Event">
+                  <option value="" disabled>
+                    Pick an event
+                  </option>
+                  {events.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.title}
+                      {eventOn(e) ? ` (${eventOn(e)})` : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
               <div className="w-72">
                 <ClientPicker accounts={accounts} people={false} placeholder="Client (optional)" />
               </div>
